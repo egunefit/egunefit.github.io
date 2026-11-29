@@ -392,7 +392,7 @@ const hoy = () => isoDe(new Date());
 const regHoy = id => estado.registros.find(r => r.fecha === hoy() && r.id === id);
 // Ejercicio que se hace en lugar de `id`: el cambio de hoy, el fijo o el del plan.
 const actual = id => regHoy(id)?.por ?? estado.cambios[id] ?? id;
-const kg = n => `${coma(n)} kg`;
+const kg = n => `${coma(n)} kg`;   // espacio que no corta: «20 / kg» no se parte (Iris, 2026-11-29)
 const numero = v => { const n = Number(String(v).replace(",", ".")); return Number.isFinite(n) && n >= 0 ? n : undefined; };
 const nSeries = e => e.series ?? 1;
 // Nombre corto de un día del plan («Día A · Cuerpo completo» → «Día A»): pestañas, «atrás» y el `dia` del registro.
@@ -404,9 +404,12 @@ const ficha = id => estado.plan.fichas[id] ?? estado.propios?.[id];
 // Tiempo (s) de un ejercicio de tiempo: el último que hizo el cliente con ese ejercicio (hoy incluido) o lo menos
 // de la pauta. Con series, es el de cada serie. Basti, 2026-11-24: que pueda subirlo para cumplir la progresión.
 // De otros días solo cuenta si se entrenó: tocar − y + sin hacerlo no sube el tiempo de mañana.
+// Si la fisio cambia la pauta, el historial anterior a esa revisión ya no rellena (desde, en nucleo.js).
+const conPautaActual = x => x.rev >= (estado.desde?.[x.id] ?? 0);
+
 function tiempo(e) {
   const id = actual(e.id), h = hoy();
-  const ult = estado.registros.filter(x => x.seg && (x.por ?? x.id) === id && (x.fecha === h || cuenta(x))).sort(recientes)[0];
+  const ult = estado.registros.filter(x => x.seg && (x.por ?? x.id) === id && (x.fecha === h || cuenta(x)) && conPautaActual(x)).sort(recientes)[0];
   return ult?.seg ?? tiempoDe(e.desc);
 }
 // Lo que suben − y + (y el botón de sumar del temporizador): minutos en cardio, segundos en lo corto.
@@ -414,14 +417,14 @@ const salto = s => (s >= 120 ? 60 : 5);
 const extra = s => (s >= 120 ? 60 : 10);
 const duracion = s => (s >= 60 && s % 60 === 0 ? `${s / 60} min` : s < 60 ? `${s} s` : minSeg(s));
 
-// Reps con que viene relleno: las de la fisio; con rango («8-12», doble progresión), las últimas que hizo el
-// cliente en un día entrenado, para que el objetivo sea superarlas (Iris y Dédalo, 2026-11-25), dentro del rango
-// (Basti, 2026-11-26). Sin historial, lo menos del rango.
+// Reps con que viene relleno: las últimas que hizo el cliente en un día entrenado (Basti, 2026-11-29; antes, con reps
+// fijas, las de la fisio); con rango («8-12», doble progresión), dentro del rango (Basti, 2026-11-26). Sin historial,
+// las de la fisio (con rango, lo menos); también si la fisio cambió la pauta después (Basti, 2026-11-29).
 function repsDe(e, id) {
   const rango = /(\d+)\s*(?:-|–|a)\s*(\d+)/.exec(e.reps ?? "");   // «8-12», «8–12» (autocorrector) o «8 a 12»
-  if (!rango) return parseInt(e.reps, 10) || undefined;
+  const ult = estado.registros.filter(x => x.reps != null && (x.por ?? x.id) === id && cuenta(x) && conPautaActual(x)).sort(recientes)[0];
+  if (!rango) return ult?.reps ?? (parseInt(e.reps, 10) || undefined);
   const [min, max] = [+rango[1], +rango[2]].sort((a, b) => a - b);
-  const ult = estado.registros.filter(x => x.reps != null && (x.por ?? x.id) === id && cuenta(x)).sort(recientes)[0];
   return ult ? Math.min(Math.max(ult.reps, min), max) : min;
 }
 
@@ -780,18 +783,18 @@ function lineaHistorial(r, e) {
 function pantallaEjercicio(e, foco) {
   const plan = estado.plan, id = actual(e.id), f = ficha(id), orig = plan.fichas[e.id];
   const r = regHoy(e.id) ?? deLaPauta(e);
-  const pesoActual = estado.pesos[id];
-  const presc = [[pauta(e, f, false), e.esf && `esfuerzo ${e.esf}`].filter(Boolean).join(", "),
-    f.reg === "srp" && `Peso: ${pesoActual == null ? "haz el test" : kg(pesoActual)}`].filter(Boolean).join(". ");
+  // Pauta de la fisio, solo lectura (Basti, 2026-11-29): su peso es el de empezar (plan.pesos), no el último del cliente.
+  const pesoFisio = f.reg === "srp" ? plan.pesos?.[id]?.kg : undefined;
+  const presc = [pauta(e, f, false), e.esf && `esfuerzo ${e.esf}`, pesoFisio != null && `empieza con ${kg(pesoFisio)}`].filter(Boolean).join(", ");
   const paso = (campo, etiqueta, valor) => `<div><label class="lbl" for="c-${campo}">${etiqueta}</label><div class="step">
     <button data-a="menos" data-c="${campo}" aria-label="Menos">−</button>
-    <input id="c-${campo}" inputmode="decimal" autocomplete="off" value="${valor == null ? "" : coma(valor)}">
+    <input id="c-${campo}" inputmode="decimal" autocomplete="off" placeholder="—" value="${valor == null ? "" : coma(valor)}">
     <button data-a="mas" data-c="${campo}" aria-label="Más">+</button></div></div>`;
   // Las alternativas de la fisio y los propios que el cliente ya ha usado en lugar de este ejercicio.
   const propios = Object.entries(estado.propios ?? {}).filter(([, p]) => p.o === e.id).map(([x]) => x);
   const opciones = [e.id, ...(orig.alt ?? []).filter(x => plan.fichas[x]), ...propios];
   const seg = f.reg === "t" ? tiempo(e) : 0;
-  const t = f.reg === "t" ? `<div><span class="lbl">${e.series ? "Tiempo de cada serie" : "Tiempo hecho"}</span><div class="step">
+  const t = f.reg === "t" ? `<div><span class="lbl">${e.series ? "Tiempo de cada serie" : "Tiempo"}</span><div class="step">
     <button data-a="tiempo" data-d="-1" aria-label="Menos tiempo">−</button>
     <input id="c-tiempo" readonly value="${seg ? duracion(seg) : "—"}" aria-label="Tiempo">
     <button data-a="tiempo" data-d="1" aria-label="Más tiempo">+</button></div></div>` : "";
@@ -800,14 +803,12 @@ function pantallaEjercicio(e, foco) {
   pintar(`<button class="atras" data-a="volver">← ${esc(nombreDia(plan.dias[dia]) ?? "Volver")}</button>
     <div class="card" style="display:grid;gap:10px">
       <div class="exh"><div><h1 class="exn">${esc(f.n)}</h1>${id !== e.id ? `<div class="via">En lugar de ${esc(orig.n)}</div>` : ""}<div class="rx">${esc(pauta(e, f))}</div></div>
-        ${f.reg === "srp" && pesoActual != null ? `<span class="pill">${kg(pesoActual)}</span>` : ""}</div>
+        </div>
       <div id="video">${video(f.vid)}</div>
       ${f.nota ? `<p class="note">${esc(f.nota)}</p>` : ""}
-      <div class="presc"><b>Pauta de tu fisio:</b> ${esc(presc)}.${e.nota ? ` ${esc(e.nota)}` : ""}</div>
-      ${f.reg === "srp" ? `<p class="note">Vienen rellenos con tu pauta. Cámbialos solo si hiciste otra cosa.</p>
-        <div class="adj">${paso("peso", "Peso hecho (kg)", r.peso)}${paso("reps", "Reps hechas", r.reps)}${paso("series", "Series hechas", r.series ?? 0)}</div>` : ""}
-      ${t ? `<p class="note">Empieza con lo que marca tu fisio y súbelo cuando te toque progresar.</p>
-        <div class="adj">${t}${e.series ? paso("series", "Series hechas", r.series ?? 0) : ""}</div>` : ""}
+      ${presc || e.nota ? `<div class="presc">${presc ? `<b>Pauta:</b> ${esc(presc)}${e.nota ? ". " : ""}` : ""}${e.nota ? esc(e.nota) : ""}</div>` : ""}
+      ${f.reg === "srp" ? `<div class="adj">${paso("series", "Series", r.series ?? 0)}${paso("reps", "Reps", r.reps)}${paso("peso", "Peso (kg)", r.peso)}</div>` : ""}
+      ${t ? `<div class="adj">${e.series ? paso("series", "Series", r.series ?? 0) : ""}${t}</div>` : ""}
       ${f.reg !== "chk" ? `<div><span class="lbl">Esfuerzo</span><div class="borg">${[5, 6, 7, 8, 9].map(n =>
         `<button data-a="esf" data-n="${n}" aria-pressed="${r.esf === n}" class="${n > ESFUERZO.tope ? "alto" : n >= ESFUERZO.zona[0] && n <= ESFUERZO.zona[1] ? "zona" : ""}">${n}</button>`).join("")}</div></div>` : ""}
       <div><label class="lbl" for="c-nota">Anotación de hoy (opcional)</label>
@@ -827,7 +828,7 @@ function pantallaEjercicio(e, foco) {
           : '<p class="note">El cambio vale solo para hoy; luego puedes dejarlo fijo. Lleva su propio peso y su historial.</p>'}</div>` : ""}
       <div><span class="lbl">Últimas sesiones</span>${historial.length
         ? `<ul class="hist">${historial.map(x => lineaHistorial(x, e)).join("")}</ul>`
-        : '<p class="note">Primera vez: empieza con la pauta.</p>'}</div>
+        : `<p class="note">${presc ? "Primera vez: empieza con la pauta." : "Primera vez."}</p>`}</div>
     </div>`, {
     volver: () => pantallaPlan(),
     video: () => {

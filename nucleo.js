@@ -87,7 +87,8 @@ const propioValido = p => esObjeto(p) && typeof p.n === "string" && REGISTROS.in
 export function validarEstado(e) {
   const ok = esObjeto(e) && e.v === 1 && esObjeto(e.pesos) && esObjeto(e.cambios) && Array.isArray(e.registros)
     && e.registros.every(registroValido)
-    && (e.propios === undefined || esObjeto(e.propios) && Object.values(e.propios).every(propioValido));
+    && (e.propios === undefined || esObjeto(e.propios) && Object.values(e.propios).every(propioValido))
+    && (e.desde === undefined || esObjeto(e.desde) && Object.values(e.desde).every(Number.isInteger));
   if (!ok) throw new ErrorPlan("Copia dañada");
   if (e.plan !== null) validarPlan(e.plan);
 }
@@ -122,11 +123,12 @@ export function diferencias(viejo, nuevo) {
 /* { v: 1, plan, pesos: { [id]: kg }, cambios: { [id]: idAlternativa (fijo) },
      registros: [{ fecha, rev, id, dia?, por?, hecho?, peso?, reps?, series?, esf?, seg?, nota?, dolor? }], ultimaCopia?,
      nombres?: { [id]: nombre de un ejercicio que ya no está en el plan },
-     propios?: { [id "c-…"]: { n, reg, o } } }
+     propios?: { [id "c-…"]: { n, reg, o } }, desde?: { [id]: rev } }
    Un registro por ejercicio y día; "por" = alternativa hecha ese día. El historial se enlaza por id de ejercicio.
    seg: tiempo hecho (por serie, si tiene series) en los ejercicios de tiempo. propios: ejercicios que el cliente
    escribe para sustituir a uno del plan (Basti, 2026-11-24); o = el del plan, reg = el suyo. Se conservan entre
-   planes. (min: campo antiguo sin uso, se sigue aceptando.) */
+   planes. desde: revisión desde la que el historial rellena reps y tiempo de un ejercicio cuya pauta cambió.
+   (min: campo antiguo sin uso, se sigue aceptando.) */
 
 export function estadoVacio() {
   return { v: 1, plan: null, pesos: {}, cambios: {}, registros: [] };
@@ -143,7 +145,22 @@ export function aplicarPlan(estado, plan) {
   // Nombres de los ejercicios que salen del plan: el historial (C5) los sigue enseñando.
   const nombres = { ...estado.nombres };
   for (const [id, f] of Object.entries(estado.plan?.fichas ?? {})) if (!plan.fichas[id]) nombres[id] = f.n;
-  return { ...estado, plan, pesos, cambios, nombres };
+  // Ejercicios cuya pauta (reps o duración) cambia: sus campos arrancan con la pauta nueva, como el peso (Basti,
+  // 2026-11-29). desde[id] = revisión a partir de la cual cuenta el historial para rellenarlos.
+  const desde = { ...estado.desde };
+  if (estado.plan) {
+    const antes = pautasDe(estado.plan), ahora = pautasDe(plan);
+    for (const [id, p] of ahora) if (antes.get(id) !== p) desde[id] = plan.rev;
+  }
+  return { ...estado, plan, pesos, cambios, nombres, desde };
+}
+
+// Pauta de cada ejercicio del plan (reps y duración de todas sus apariciones), comparable como texto.
+function pautasDe(plan) {
+  const m = new Map();
+  for (const e of plan.dias.flatMap(d => d.bloques.flatMap(b => b.ej)))
+    m.set(e.id, (m.has(e.id) ? m.get(e.id) + "|" : "") + JSON.stringify([e.reps ?? null, e.desc ?? null]));
+  return m;
 }
 
 // Solo con plan: la app no deja registrar sin él.
