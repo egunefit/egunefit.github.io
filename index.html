@@ -1,22 +1,9 @@
 <!doctype html>
 <html lang="es">
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#0d6b5b">
+<meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Plan de entreno</title>
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Plan de entreno">
-<link rel="apple-touch-icon" href="iconos/icono-192.png">
-<link rel="stylesheet" href="app.css">
-<script type="module" src="app.js"></script>
-
-<main id="app"></main>
-<div id="capa" hidden><div class="dim"></div><div class="sheet" role="dialog" aria-modal="true"></div></div>
-<div id="descanso" class="rest" role="timer" hidden>
-  <div><small>Descanso</small><div class="t"></div></div>
-  <div class="rest-b"><button data-a="mas15">+15 s</button><button data-a="saltar">Saltar</button></div>
-</div>
-<div id="crono" role="timer" hidden></div>
-<div id="aviso" role="status" hidden></div>
-<input id="archivo" type="file" accept=".plan,.json,application/json" hidden>
-<noscript>Esta app necesita JavaScript.</noscript>
+<!-- La app está en app/ y el editor en editor/ (Basti, 2026-11-29). Los enlaces de antes, con el plan en el #, apuntan
+     aquí: se pasan a app/ con el mismo ? y #. -->
+<script>location.replace("app/" + location.search + location.hash)</script>
+<p><a href="app/">Abrir la app</a></p>

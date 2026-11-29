@@ -1,7 +1,7 @@
 // Editor de la fisio. Pantallas de la maqueta de Iris: F1-F4 (escritorio). La lógica sin pantallas está en nucleo.js.
 import { ErrorPlan, TOPES, DESCANSO, editorVacio, validarEditor, nuevaFicha, borradorNuevo, ultimoPlan, revisarDesde,
   fijarPeso, generarPlan, guardarGenerado, aEnlace, exportarPlan, exportarEditor, leerArchivo, nuevoId, alternativas,
-  idYouTube, normal, largo } from "../nucleo.js";
+  idYouTube, normal, largo } from "../app/nucleo.js";
 import { SUPABASE_URL, SUPABASE_CLAVE } from "./config.js";
 import { clave, filasCambiadas, aplicarFilas, encolar, quitarSubidas, repartir, desde, idsAlSubir, cambiarIds, juntar } from "./nube.js";
 import { clinicaDe, nombresDe, nombresDeMiembros, traer, subir, idFicha, unirme, miembros, codigos, invitar, anular, quitar } from "./red.js";
@@ -777,7 +777,9 @@ A.pautaPropia = () => {
 // ---------- F3 · Generar ----------
 
 const MAX_ENLACE = 7 * 1024;   // lo que cabe con holgura en WhatsApp y correo (maqueta de Iris)
-const APP_URL = new URL("../", location.href).href;   // la app del cliente se publica junto al editor
+// La app del cliente se publica junto al editor, en carpetas hermanas: así se instalan por separado en el mismo
+// móvil (con la app en la raíz, el editor quedaba dentro de su ámbito y Android lo abría en ella; Basti, 2026-11-29).
+const APP_URL = new URL("../app/", location.href).href;
 const urlDe = async plan => `${APP_URL}#${await aEnlace(plan)}`;
 const kb = n => `${(n / 1024).toFixed(1).replace(".", ",")} KB`;
 const entradas = plan => plan.dias.flatMap(d => d.bloques.flatMap(b => b.ej));

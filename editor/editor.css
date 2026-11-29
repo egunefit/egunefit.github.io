@@ -1,9 +1,9 @@
 /* Editor de la fisio (escritorio y tablet). Tokens y piezas de la maqueta de Iris (design/proyectos/008-pwa-entreno/web, F1-F4). */
-@font-face{font-family:Barlow;font-weight:400;font-display:swap;src:url(../fuentes/barlow-400.woff2) format("woff2")}
-@font-face{font-family:Barlow;font-weight:500;font-display:swap;src:url(../fuentes/barlow-500.woff2) format("woff2")}
-@font-face{font-family:Barlow;font-weight:600;font-display:swap;src:url(../fuentes/barlow-600.woff2) format("woff2")}
-@font-face{font-family:"Barlow Condensed";font-weight:600;font-display:swap;src:url(../fuentes/barlow-condensed-600.woff2) format("woff2")}
-@font-face{font-family:"Barlow Condensed";font-weight:700;font-display:swap;src:url(../fuentes/barlow-condensed-700.woff2) format("woff2")}
+@font-face{font-family:Barlow;font-weight:400;font-display:swap;src:url(../app/fuentes/barlow-400.woff2) format("woff2")}
+@font-face{font-family:Barlow;font-weight:500;font-display:swap;src:url(../app/fuentes/barlow-500.woff2) format("woff2")}
+@font-face{font-family:Barlow;font-weight:600;font-display:swap;src:url(../app/fuentes/barlow-600.woff2) format("woff2")}
+@font-face{font-family:"Barlow Condensed";font-weight:600;font-display:swap;src:url(../app/fuentes/barlow-condensed-600.woff2) format("woff2")}
+@font-face{font-family:"Barlow Condensed";font-weight:700;font-display:swap;src:url(../app/fuentes/barlow-condensed-700.woff2) format("woff2")}
 
 :root{
   --bg:#eceee8; --card:#f8f9f5; --ink:#15211d; --mute:#5b6a64; --line:#d5dad2;
