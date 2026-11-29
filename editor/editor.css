@@ -1,0 +1,272 @@
+/* Editor de la fisio (escritorio y tablet). Tokens y piezas de la maqueta de Iris (design/proyectos/008-pwa-entreno/web, F1-F4). */
+@font-face{font-family:Barlow;font-weight:400;font-display:swap;src:url(../fuentes/barlow-400.woff2) format("woff2")}
+@font-face{font-family:Barlow;font-weight:500;font-display:swap;src:url(../fuentes/barlow-500.woff2) format("woff2")}
+@font-face{font-family:Barlow;font-weight:600;font-display:swap;src:url(../fuentes/barlow-600.woff2) format("woff2")}
+@font-face{font-family:"Barlow Condensed";font-weight:600;font-display:swap;src:url(../fuentes/barlow-condensed-600.woff2) format("woff2")}
+@font-face{font-family:"Barlow Condensed";font-weight:700;font-display:swap;src:url(../fuentes/barlow-condensed-700.woff2) format("woff2")}
+
+:root{
+  --bg:#eceee8; --card:#f8f9f5; --ink:#15211d; --mute:#5b6a64; --line:#d5dad2;
+  --accent:#0d6b5b; --accent-ink:#fff; --hot:#e0a300; --hot-ink:#241b00; --ok:#2f8f4e; --warn:#b03a0a;
+  --ok-text:#1d6f3a; --hot-text:#7a5900; --ctl:#76837d;
+  --head:'Barlow Condensed','Arial Narrow',sans-serif; --body:'Barlow',system-ui,sans-serif;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#0f1714; --card:#18231f; --ink:#e8efe9; --mute:#93a39b; --line:#2a3a34;
+  --accent:#3fc4a9; --accent-ink:#06201a; --hot:#f2b705; --ok:#5bd085; --warn:#fb923c; --ok-text:#5bd085; --hot-text:#f2b705; --ctl:#617a70; color-scheme:dark}}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 var(--body)}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+p{margin:0}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+/* Armazón: menú a la izquierda y panel */
+.ed{display:grid;grid-template-columns:210px minmax(0,1fr);min-height:100dvh}
+.side{background:var(--card);border-right:1px solid var(--line);padding:14px 10px;display:flex;flex-direction:column;gap:4px}
+.brand{font:700 20px/1 var(--head);text-transform:uppercase;padding:2px 8px 14px}
+.brand small{display:block;font:500 12px var(--body);text-transform:none;color:var(--mute);margin-top:4px}
+.nav{padding:8px 10px;border-radius:8px;font-weight:600;font-size:15px;border:0;background:none;text-align:left}
+.nav:hover{background:color-mix(in srgb,var(--accent) 10%,transparent)}
+.nav[aria-current="page"]{background:var(--accent);color:var(--accent-ink)}
+.side .grow{flex:1}
+.side .copia{border:0;background:none;text-align:left;padding:8px;border-radius:8px;font-size:13px;color:var(--mute)}
+.side .copia b{display:block;color:var(--ink);font-size:14px}
+.side .copia.vieja b{color:var(--warn)}
+.pane{padding:18px 24px 40px;min-width:0;max-width:1280px}
+.pane h2{font:700 28px/1 var(--head);text-transform:uppercase;letter-spacing:.03em;margin:0}
+.ph{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.ph .note{margin-top:4px}
+
+/* Piezas comunes */
+.two{display:grid;grid-template-columns:330px minmax(0,1fr);gap:16px;align-items:start}
+.list{background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.list .search{display:block;width:calc(100% - 20px);margin:10px}
+.fil{display:flex;gap:5px;flex-wrap:wrap;padding:0 10px 10px}
+.fil .chip{padding:3px 8px}   /* los 5 filtros en una línea a 330 px */
+.li{display:flex;gap:10px;align-items:center;width:100%;padding:8px 10px;border:0;border-top:1px solid var(--line);background:none;font-size:14px;text-align:left}
+.li:hover{background:color-mix(in srgb,var(--accent) 6%,transparent)}
+.li[aria-current="true"]{background:color-mix(in srgb,var(--accent) 14%,transparent)}
+.li .nm{font-weight:600;flex:1;overflow-wrap:anywhere}
+.li .nm.vacio{color:var(--mute);font-style:italic}
+.thumb{width:36px;height:28px;border-radius:5px;background:var(--line);flex:none;display:grid;place-items:center;color:var(--mute);font-size:12px}
+.thumb.v{background:linear-gradient(135deg,#9fb3aa,#53665e);color:#fff}
+.tag{font-size:11px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--mute)}
+.vacia{padding:16px 12px;color:var(--mute);font-size:14px;border-top:1px solid var(--line)}
+.form{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;display:grid;gap:14px}
+.f{display:grid;gap:4px;min-width:0;align-content:start}
+.f label,.lbl{display:block;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--mute)}
+.inp{border:1.5px solid var(--ctl);border-radius:8px;padding:7px 10px;background:var(--bg);font-size:15px;min-height:38px;width:100%;min-width:0}
+textarea.inp{min-height:76px;font-size:14px;resize:vertical}
+.cont{font-size:12px;color:var(--mute);text-align:right}
+.cont.over{color:var(--warn);font-weight:600}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.g3{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.chip{font-size:13px;font-weight:600;border:1.5px solid var(--accent);color:var(--accent);border-radius:20px;padding:3px 11px;background:transparent;overflow-wrap:anywhere}
+.chip[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
+.chip.add{border-style:dashed;border-color:var(--mute);color:var(--mute)}
+.chip .x{margin-left:6px;font-weight:700}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:42px;padding:0 16px;border-radius:9px;border:0;background:var(--accent);color:var(--accent-ink);font:700 17px var(--head);letter-spacing:.05em;text-transform:uppercase;white-space:nowrap}
+.btn.alt{background:transparent;color:var(--ink);border:1.5px solid var(--ctl)}
+.btn.peligro{background:transparent;color:var(--warn);border:1.5px solid var(--warn)}
+.btn.sm{min-height:34px;font-size:15px;padding:0 12px}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.btns{display:flex;gap:8px;flex-wrap:wrap}
+.note{font-size:13px;color:var(--mute)}
+.warn{color:var(--warn);font-weight:600}
+.okc{color:var(--ok-text);font-weight:600}
+.ico{border:0;background:none;width:28px;height:28px;border-radius:6px;color:var(--mute);font-size:15px;line-height:1}
+.ico:hover:not(:disabled){background:color-mix(in srgb,var(--accent) 12%,transparent);color:var(--ink)}
+.ico:disabled{opacity:.3;cursor:default}
+.bar-b{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-top:18px;padding-block:12px;border-top:1px solid var(--line);
+  position:sticky;bottom:0;z-index:4;background:var(--bg)}
+/* Sin el padding de abajo, al final del scroll la barra queda pegada al borde (gana a .pane bajo 900 px) */
+.pane:has(> .bar-b){padding-bottom:0}
+
+/* F2: días, bloques y tabla de ejercicios; pautas y nota a la derecha desde 1200 px */
+.cab{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:12px;margin-bottom:14px;align-items:start}
+.cab .inp{height:40px}
+.pgrid{display:grid;gap:0 20px}
+@media (min-width:1200px){
+  .pgrid{grid-template-columns:minmax(0,1fr) 260px;align-items:start}
+  .plado .blk:first-child{margin-top:14px}
+  .plado .pauta{grid-template-columns:minmax(0,1fr) auto}
+  .plado .pauta textarea{grid-column:1}
+}
+.daytabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.daytabs button{font:600 16px var(--head);text-transform:uppercase;letter-spacing:.04em;border:1.5px solid var(--ctl);background:var(--card);border-radius:8px;padding:5px 14px;max-width:16em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.daytabs button[aria-current="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.daytabs .add{border-style:dashed;color:var(--mute)}
+.diah{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:6px}
+.diah .inp{max-width:22em}
+.bloque{margin-top:14px}
+.bh{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:6px}
+.bh .inp{max-width:16em;font:600 13px var(--body);letter-spacing:.08em;text-transform:uppercase;color:var(--accent);min-height:32px}
+.bh label{font-size:14px;display:flex;gap:6px;align-items:center}
+.tw{overflow-x:auto;background:var(--card);border:1px solid var(--line);border-radius:10px}
+.bloque .tw{max-width:1000px}
+table.pt{width:100%;min-width:600px;table-layout:fixed;border-collapse:collapse;font-size:14px}
+.pt th{font:600 11px var(--body);letter-spacing:.06em;text-transform:uppercase;color:var(--mute);text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+.pt td{padding:5px 8px;border-bottom:1px solid var(--line);vertical-align:middle;font-variant-numeric:tabular-nums}
+.pt tr:last-child td{border-bottom:0}
+.pt td.mv{white-space:nowrap}
+/* Asa para ordenar arrastrando: sin touch-action el dedo desplazaría la página en vez de la fila */
+.pt .asa{cursor:grab;touch-action:none;font-size:18px}
+.pt .asa:disabled{visibility:hidden}
+.pt tr.arrastrando{background:color-mix(in srgb,var(--accent) 10%,var(--card));box-shadow:0 2px 10px rgba(0,0,0,.18);position:relative;z-index:1}
+.pt tr.arrastrando .asa{cursor:grabbing}
+.pt td.nm b{overflow-wrap:anywhere}
+.pt td.nm small{display:block;color:var(--mute);font-size:12px}
+.pt td.nm .inp{margin-top:4px;min-height:30px;font-size:13px;padding:4px 8px}
+.pt .inp.c{width:100%;min-height:32px;padding:4px 6px;text-align:center}
+.pt .nd{color:var(--mute);display:block;text-align:center}
+.add{position:relative;margin-top:6px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.add .inp{max-width:26em}
+.sug{position:absolute;top:100%;left:0;z-index:5;width:min(26em,100%);margin-top:2px;background:var(--card);border:1px solid var(--line);border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.15);overflow:hidden}
+.sug button{display:flex;justify-content:space-between;gap:8px;width:100%;padding:8px 10px;border:0;border-top:1px solid var(--line);background:none;text-align:left;font-size:14px}
+.sug button:first-child{border-top:0}
+.sug button:hover,.sug button:focus-visible{background:color-mix(in srgb,var(--accent) 10%,transparent)}
+.sug button[aria-selected="true"]{background:color-mix(in srgb,var(--accent) 18%,transparent);box-shadow:inset 3px 0 var(--accent)}
+.sug button:disabled{cursor:default;color:var(--mute)}
+.sug .crear{color:var(--accent);font-weight:600}
+.blk{font:600 12px var(--body);letter-spacing:.08em;text-transform:uppercase;color:var(--accent);margin:22px 0 6px}
+.pautas{display:grid;gap:8px}
+.pauta{display:grid;grid-template-columns:minmax(0,14em) minmax(0,1fr) auto;gap:8px;align-items:start}
+.pacc{display:flex;gap:4px}
+.nuevo{max-width:34em}
+.enCurso{display:grid;gap:6px;margin-top:20px;max-width:34em}
+
+/* F3: enlace, medidor y comprobaciones */
+.gen{display:grid;grid-template-columns:minmax(0,1fr) 280px;gap:18px;align-items:start}
+.link{font:500 13px/1.4 ui-monospace,Consolas,monospace;background:var(--bg);border:1.5px solid var(--line);border-radius:8px;padding:10px;word-break:break-all;color:var(--mute)}
+.meter{height:10px;border-radius:5px;background:var(--line);overflow:hidden;margin:0 0 6px}
+.meter i{display:block;height:100%;background:var(--accent)}
+.meter.over i{background:var(--warn)}
+.box{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.box .t{font-weight:700;margin-bottom:6px}
+.chk{display:grid;gap:6px;font-size:14px}
+.chk div{display:flex;gap:8px}
+.dlg ul{margin:0;padding-left:1.2em;display:grid;gap:4px}
+
+/* F4: Mis planes */
+table.mp{width:100%;min-width:640px;border-collapse:collapse;font-size:14px}
+.mp th{font:600 11px var(--body);letter-spacing:.06em;text-transform:uppercase;color:var(--mute);text-align:left;padding:8px 10px;border-bottom:1px solid var(--line)}
+.mp td{padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:middle;font-variant-numeric:tabular-nums}
+.mp tr:last-child td{border-bottom:0}
+.mp td b{overflow-wrap:anywhere}
+.mp td small{display:block;color:var(--mute);font-size:12px}
+.mp td small.warn{color:var(--warn)}
+.mp td.a{white-space:nowrap;text-align:right}
+.mp td.a .btn+.btn{margin-left:8px}
+.chip:disabled{border-color:var(--line);color:var(--mute);cursor:default}
+.mp .nd{color:var(--mute)}
+.banner{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;border:1.5px solid var(--hot);background:color-mix(in srgb,var(--hot) 12%,var(--card));border-radius:10px;padding:10px 14px;margin-bottom:14px;font-size:14px}
+
+/* Cuentas: entrar, quién soy, clínica y códigos (boceto del plan; el aspecto final es de Iris) */
+.entrada{grid-column:1/-1;width:min(26em,100%);margin:10dvh auto;padding:0 16px;display:grid;gap:14px;align-content:start}
+.entrada h2{font:700 28px/1 var(--head);text-transform:uppercase;letter-spacing:.03em;margin:0}
+.lnk{border:0;background:none;padding:0;color:var(--accent);font-weight:600;text-decoration:underline}
+.side .yo{display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:6px 8px;font-size:13px;border-top:1px solid var(--line)}
+.side .yo span{color:var(--ink);font-weight:600}
+.fisios{max-width:46em}
+.cods{display:grid;gap:8px;max-width:46em}
+.cod.caducado code{color:var(--mute)}
+#a-codigo{font-family:ui-monospace,Consolas,monospace;letter-spacing:.08em;text-transform:uppercase}
+#a-codigo::placeholder{text-transform:none;font-family:var(--body);letter-spacing:0}
+.pane .banner.local{max-width:46em}
+.cod{display:flex;gap:12px;align-items:center;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 12px}
+.cod code,.dlg .codigo{font:600 18px ui-monospace,Consolas,monospace;letter-spacing:.08em}
+.cod .note{flex:1}
+.dlg .codigo{font-size:28px;text-align:center;padding:8px;background:var(--bg);border-radius:8px}
+
+/* Diálogo y aviso */
+#capa{position:fixed;inset:0;z-index:10;display:grid;place-items:center;padding:16px}
+.dim{position:absolute;inset:0;background:rgba(10,17,14,.45)}
+.dlg{position:relative;width:min(30em,100%);max-height:90dvh;overflow-y:auto;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px;display:grid;gap:12px;box-shadow:0 12px 40px rgba(0,0,0,.25)}
+.dlg h3{font:700 24px/1.1 var(--head);text-transform:uppercase;margin:0}
+#aviso{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:20;max-width:min(30em,calc(100% - 32px));background:var(--ink);color:var(--bg);border-radius:10px;padding:10px 16px;font-size:15px;box-shadow:0 6px 20px rgba(0,0,0,.2)}
+
+@media (max-width:900px){
+  .ed{grid-template-columns:1fr;grid-template-rows:auto 1fr}
+  .side{flex-direction:row;flex-wrap:wrap;align-items:center;align-content:flex-start;border-right:0;border-bottom:1px solid var(--line)}
+  .side .yo{border-top:0}
+  .side .grow{display:none}
+  .two,.cab,.g2,.gen{grid-template-columns:1fr}
+  .pane{padding:14px 16px 32px}
+  .pauta{grid-template-columns:1fr auto}
+  .pauta textarea{grid-column:1}
+}
+#aviso .lnk{color:inherit;margin-left:8px;padding:6px 4px}
+
+/* Editor en tablet: uso con el dedo. Va al final de editor.css.
+   1) Biblioteca (F1): lista con su propio scroll y fija, para cualquier puntero y ancho de 700 px o más. */
+.list{position:sticky;top:12px;max-height:calc(100dvh - 24px);display:flex;flex-direction:column}
+.list #items{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain}
+@media (min-width:700px) and (max-width:900px){
+  .two{grid-template-columns:minmax(240px,300px) minmax(0,1fr)}
+}
+@media (max-width:699px){ .list{position:static;max-height:none} }
+
+/* 2) Solo con puntero grueso (tablet, móvil); en el ordenador no cambia nada.
+   Objetivos de 44 px o más; campos a 16 px (con menos, iOS hace zoom al tocarlos). */
+@media (pointer:coarse){
+  /* Menú */
+  .nav,.side .copia{min-height:44px}
+  .side .yo{align-items:center}
+  .side .yo .lnk{min-height:44px;padding:0 10px}
+
+  /* Botones, chips, pestañas y campos */
+  .btn,.btn.sm{min-height:44px}
+  .chip,.fil .chip{min-height:44px;padding:0 14px;display:inline-flex;align-items:center;font-size:14px}
+  .daytabs button{min-height:44px;padding:0 18px}
+  .inp,textarea.inp,.pt td.nm .inp{min-height:44px;font-size:16px}
+  .ico{width:44px;height:44px;font-size:18px;border-radius:8px}
+  .ico:active:not(:disabled){background:color-mix(in srgb,var(--accent) 18%,transparent)}
+
+  /* Cabecera del bloque: nombre, «el cliente elige uno» (fila entera tocable) y ↑ ↓ con aire; ✕ separado */
+  .bh{gap:6px}
+  .bh .inp{min-height:44px;font-size:16px;letter-spacing:.06em}
+  .bh label{min-height:44px;padding:0 10px;border-radius:8px;gap:10px}
+  .bh input[type="checkbox"]{width:22px;height:22px;margin:0;accent-color:var(--accent)}
+  .bh [data-a="bloqueBorrar"]{margin-left:14px}
+
+  /* Tabla del plan: ↑ encima de ↓ (no se tocan entre sí), celdas de 44 px, ✕ en su columna de 56 px.
+     Anchos de columna nuevos en COLS (también valen en el ordenador): ver la nota de la maqueta. */
+  .pt td{padding:6px}
+  .pt th{white-space:normal;padding:7px 6px;line-height:1.2}
+  .pt td.mv{white-space:normal}
+  .pt td.mv .ico{display:block}
+  .pt td.mv .ico+.ico{margin-top:6px}
+  .pt .inp.c{min-height:44px;padding:4px 2px}
+  .pt td:last-child{text-align:center}
+
+  /* Pautas */
+  .pacc{gap:6px}
+
+  /* Añadir ejercicio: botón que abre el panel «Añadir a…» en vez del buscador con sugerencias */
+  .anadir{margin-top:6px;width:min(26em,100%);min-height:48px;border:1.5px dashed var(--ctl);border-radius:8px;background:none;
+    color:var(--accent);font-weight:600;text-align:left;padding:0 14px}
+  #capa:has(.pick){place-items:start center}
+  .dlg.pick{width:min(38em,100%);height:calc(100dvh - 32px);max-height:none;overflow:hidden;grid-template-rows:auto auto auto minmax(0,1fr) auto;gap:10px;padding:16px}
+  .pick .ph{margin:0}
+  .pick .ph h3{font-size:22px}
+  .pick .opc{overflow-y:auto;overscroll-behavior:contain;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
+  .pick .op{display:flex;gap:10px;align-items:center;width:100%;min-height:52px;padding:6px 12px;border:0;border-top:1px solid var(--line);background:none;text-align:left;font-size:15px}
+  .pick .op:first-child{border-top:0}
+  .pick .op .nm{flex:1;font-weight:600;overflow-wrap:anywhere}
+  .pick .op .mas{flex:none;width:36px;height:36px;border-radius:50%;border:1.5px solid var(--accent);color:var(--accent);display:grid;place-items:center;font:700 20px/1 var(--body)}
+  .pick .op.hecho{background:color-mix(in srgb,var(--accent) 10%,transparent)}
+  .pick .op.hecho .mas{background:var(--accent);color:var(--accent-ink)}
+  .pick .op:disabled{color:var(--mute);cursor:default}
+  .pick .op:disabled .mas{border-color:var(--line);color:var(--mute)}
+  .pick .op.crear{color:var(--accent)}
+  .pick .pie{display:flex;justify-content:space-between;align-items:center;gap:12px}
+
+  /* Aviso con «Deshacer»: una fila, texto de 2 líneas como mucho y botón de 44 px a la derecha (su bottom, por
+     encima de la barra fija del plan, lo pone aviso() en editor.js) */
+  #aviso{display:flex;align-items:center;gap:12px}
+  #aviso:has(.lnk) .txt{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  #aviso .lnk{flex:none;margin-left:auto;min-height:44px;padding:0 12px;font-weight:600;white-space:nowrap}
+}

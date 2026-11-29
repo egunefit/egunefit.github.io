@@ -1,0 +1,84 @@
+// Lo que habla con Supabase: tabla `datos` y funciones de supabase/esquema.sql. `sb` es el cliente de supabase-js
+// (en el navegador, el de vendor/supabase.js). Cada función lanza el error de Supabase si falla (sin conexión, sesión
+// caducada, regla que no deja); qué hacer con él lo decide el editor. La lógica sin red está en nube.js.
+
+const POR_PAGINA = 1000;   // lo más que devuelve Supabase en una consulta
+
+const comprobar = ({ data, error }) => { if (error) throw error; return data; };
+
+// La clínica de la fisio (la primera en la que entró) o null si aún no es de ninguna.
+export async function clinicaDe(sb, yo) {
+  const filas = comprobar(await sb.from("miembros").select("clinica_id, rol, clinicas(nombre)")
+    .eq("usuario", yo).order("alta").limit(1));
+  return filas[0] ? { id: filas[0].clinica_id, nombre: filas[0].clinicas.nombre, rol: filas[0].rol } : null;
+}
+
+// Nombres de las fisios: { usuario: nombre }, de la lista de `miembros` o pidiéndola.
+export const nombresDeMiembros = ms => Object.fromEntries(ms.map(m => [m.usuario, m.nombre]));
+export const nombresDe = async (sb, clinica) => nombresDeMiembros(await miembros(sb, clinica));
+
+// Filas de la clínica cambiadas después de `desde` (todas si es null), por orden de creación.
+// Las páginas siguen a la última fila (cambiado, tipo, id), no un desplazamiento: una fila que cambia mientras se
+// pide pasa al final, sin correr las demás (con desplazamiento, la siguiente página se saltaría una).
+export async function traer(sb, clinica, desde) {
+  const filas = [];
+  for (let ultima = null; ;) {
+    let q = sb.from("datos").select("tipo, id, datos, borrado, cambiado, cambiado_por, creado").eq("clinica_id", clinica);
+    if (desde) q = q.gt("cambiado", desde);
+    if (ultima) {
+      const [c, t, i] = [ultima.cambiado, ultima.tipo, ultima.id].map(x => `"${x}"`);
+      q = q.or(`cambiado.gt.${c},and(cambiado.eq.${c},tipo.gt.${t}),and(cambiado.eq.${c},tipo.eq.${t},id.gt.${i})`);
+    }
+    const pagina = comprobar(await q.order("cambiado").order("tipo").order("id").limit(POR_PAGINA));
+    filas.push(...pagina);
+    if (pagina.length < POR_PAGINA) break;
+    ultima = pagina.at(-1);
+  }
+  const cmp = (x, y) => (x < y ? -1 : x > y ? 1 : 0);
+  return filas.sort((a, b) => cmp(a.creado, b.creado) || cmp(a.tipo, b.tipo) || cmp(a.id, b.id))
+    .map(({ creado, ...f }) => f);
+}
+
+// Sube filas de la cola ({ tipo, id, datos } o { tipo, id, borrado }). Devuelve [{ tipo, id, cambiado }].
+// Borrar marca la fila (no la quita): un plan ya enviado se puede seguir reenviando y los ids no se reutilizan.
+export async function subir(sb, clinica, filas) {
+  const subir = filas.map(f => ({ clinica_id: clinica, tipo: f.tipo, id: f.id, datos: f.borrado ? null : f.datos, borrado: !!f.borrado }));
+  return comprobar(await sb.from("datos").upsert(subir, { onConflict: "clinica_id,tipo,id" }).select("tipo, id, cambiado"));
+}
+
+// Id de una ficha nueva (e1, e2… de la clínica).
+export async function idFicha(sb, clinica) {
+  return comprobar(await sb.rpc("siguiente_ficha", { c: clinica }));
+}
+
+// ---------- Clínica: compañeras y códigos de invitación ----------
+
+// Entrar en una clínica con un código (lo gasta). Devuelve el id de la clínica.
+export async function unirme(sb, codigo, nombre) {
+  return comprobar(await sb.rpc("unirme", { cod: codigo, nom: nombre }));
+}
+
+// Fisios de la clínica por orden de alta: [{ usuario, nombre, rol, alta }].
+export async function miembros(sb, clinica) {
+  return comprobar(await sb.from("miembros").select("usuario, nombre, rol, alta").eq("clinica_id", clinica).order("alta"));
+}
+
+// Códigos sin usar de la clínica (solo los ve la admin; a las demás, []): [{ codigo, caduca }].
+export async function codigos(sb, clinica) {
+  return comprobar(await sb.from("invitaciones").select("codigo, caduca").eq("clinica_id", clinica).order("caduca"));
+}
+
+// Código nuevo para una compañera (solo la admin).
+export async function invitar(sb, clinica) {
+  return comprobar(await sb.rpc("invitar", { c: clinica }));
+}
+
+// Anular un código y quitar a una compañera (solo la admin). Las reglas no dan error si no dejan: no borran nada, y
+// entonces se lanza un error.
+const borrada = filas => { if (!comprobar(filas).length) throw new Error("No se ha borrado nada"); };
+export async function anular(sb, codigo) {
+  borrada(await sb.from("invitaciones").delete().eq("codigo", codigo).select("codigo"));
+}
+export async function quitar(sb, clinica, usuario) {
+  borrada(await sb.from("miembros").delete().eq("clinica_id", clinica).eq("usuario", usuario).select("usuario"));
+}
