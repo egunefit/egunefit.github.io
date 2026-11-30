@@ -1,4 +1,3 @@
-// Proyecto de Supabase del editor (región UE). La clave publicable es pública a propósito: sin la sesión de una
-// fisio, las reglas de la base de datos (supabase/esquema.sql) no dejan ver ni tocar nada.
-export const SUPABASE_URL = "https://bvmyekbvhtliodggnhif.supabase.co";
-export const SUPABASE_CLAVE = "sb_publishable_fgGv9FRmafxdvdfTIDCpOg_Q-L0f2Zx";
+// La configuración vive en la app (su service worker la guarda para abrir sin red); aquí se reexporta para el editor
+// y los scripts de supabase/.
+export { SUPABASE_URL, SUPABASE_CLAVE } from "../app/config.js";

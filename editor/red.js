@@ -51,6 +51,11 @@ export async function idFicha(sb, clinica) {
   return comprobar(await sb.rpc("siguiente_ficha", { c: clinica }));
 }
 
+// Guarda un enlace cifrado (nucleo.js, cifrar) y devuelve su id para el enlace corto.
+export async function guardarEnlace(sb, clinica, cifrado) {
+  return comprobar(await sb.rpc("guardar_enlace", { c: clinica, cif: cifrado }));
+}
+
 // ---------- Clínica: compañeras y códigos de invitación ----------
 
 // Entrar en una clínica con un código (lo gasta). Devuelve el id de la clínica.

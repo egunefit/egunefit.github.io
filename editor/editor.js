@@ -1,10 +1,10 @@
 // Editor de la fisio. Pantallas de la maqueta de Iris: F1-F4 (escritorio). La lógica sin pantallas está en nucleo.js.
 import { ErrorPlan, TOPES, DESCANSO, editorVacio, validarEditor, nuevaFicha, borradorNuevo, ultimoPlan, revisarDesde,
-  fijarPeso, generarPlan, guardarGenerado, aEnlace, exportarPlan, exportarEditor, leerArchivo, nuevoId, alternativas,
+  fijarPeso, generarPlan, guardarGenerado, aEnlace, cifrar, aCorto, exportarPlan, exportarEditor, leerArchivo, nuevoId, alternativas,
   idYouTube, normal, largo } from "../app/nucleo.js";
 import { SUPABASE_URL, SUPABASE_CLAVE } from "./config.js";
 import { clave, filasCambiadas, aplicarFilas, encolar, quitarSubidas, repartir, desde, idsAlSubir, cambiarIds, juntar } from "./nube.js";
-import { clinicaDe, nombresDe, nombresDeMiembros, traer, subir, idFicha, unirme, miembros, codigos, invitar, anular, quitar } from "./red.js";
+import { clinicaDe, nombresDe, nombresDeMiembros, traer, subir, idFicha, guardarEnlace, unirme, miembros, codigos, invitar, anular, quitar } from "./red.js";
 
 // Lo que el editor guardaba en este navegador antes de las cuentas: ya solo se lee para subirlo a la clínica.
 const CLAVE = "plan-entreno-editor";
@@ -781,6 +781,18 @@ const MAX_ENLACE = 7 * 1024;   // lo que cabe con holgura en WhatsApp y correo (
 // móvil (con la app en la raíz, el editor quedaba dentro de su ámbito y Android lo abría en ella; Basti, 2026-11-29).
 const APP_URL = new URL("../app/", location.href).href;
 const urlDe = async plan => `${APP_URL}#${await aEnlace(plan)}`;
+// Enlace corto (Basti, 2026-11-30): el largo, cifrado en Supabase (30 días). Sin sesión o si Supabase no responde,
+// null, y se envía el largo.
+async function cortoDe(url) {
+  const n = nube;
+  if (!vigente(n)) return null;
+  try {
+    const { cifrado, clave } = await cifrar(url.slice(url.indexOf("#") + 1));
+    return `${APP_URL}#${aCorto(await guardarEnlace(n.sb, n.clinica, cifrado), clave)}`;
+  } catch {
+    return null;
+  }
+}
 const kb = n => `${(n / 1024).toFixed(1).replace(".", ",")} KB`;
 const entradas = plan => plan.dias.flatMap(d => d.bloques.flatMap(b => b.ej));
 
@@ -813,25 +825,28 @@ A.generar = async () => {
 
 // v.gen: el plan generado que enseña F3 y su enlace (también para «Reenviar» desde Mis planes).
 async function mostrarGenerado(plan) {
-  v.gen = { plan, url: await urlDe(plan) };
+  const url = await urlDe(plan);
+  v.gen = { plan, url, corto: await cortoDe(url) };
   v.pant = "gen";
   pintar();
   scrollTo(0, 0);
 }
 
 function pantGenerar() {
-  const { plan, url } = v.gen, n = new TextEncoder().encode(url).length, cabe = n <= MAX_ENLACE;
-  const corto = url.length > 140 ? `${url.slice(0, 90)}…${url.slice(-30)}` : url;
+  const { plan, url, corto } = v.gen, n = new TextEncoder().encode(url).length, cabe = !!corto || n <= MAX_ENLACE;
+  const enviar = corto ?? url, visto = enviar.length > 140 ? `${enviar.slice(0, 90)}…${enviar.slice(-30)}` : enviar;
   const total = entradas(plan).length;
   return `<div class="ph"><div><h2>Plan de ${esc(plan.cli)} · listo</h2>
       <p class="note">Revisión ${plan.rev} · ${fecha(plan.fecha)} · ${plan.dias.length} ${plan.dias.length === 1 ? "día" : "días"} · ${total} ${total === 1 ? "ejercicio" : "ejercicios"} · ${plan.pautas.length} ${plan.pautas.length === 1 ? "pauta" : "pautas"}</p></div>
       <button class="btn alt sm" data-a="volverEditar">← Volver a editar</button></div>
     <div class="gen">
       <div class="form">
-        <div class="f"><span class="lbl">Enlace del plan</span><div class="link" title="${esc(url)}">${esc(corto)}</div></div>
-        <div><div class="meter${cabe ? "" : " over"}" role="meter" aria-valuemin="0" aria-valuemax="${MAX_ENLACE}" aria-valuenow="${n}" aria-label="Tamaño del enlace">
+        <div class="f"><span class="lbl">Enlace del plan</span><div class="link" title="${esc(enviar)}">${esc(visto)}</div></div>
+        ${corto ? '<p class="note">Caduca en 30 días. Si no lo abre a tiempo, reenvíalo desde Mis planes.</p>'
+        : `<div><div class="meter${cabe ? "" : " over"}" role="meter" aria-valuemin="0" aria-valuemax="${MAX_ENLACE}" aria-valuenow="${n}" aria-label="Tamaño del enlace">
           <i style="width:${Math.min(100, (n / MAX_ENLACE) * 100)}%"></i></div>
-          <p class="note">${kb(n)} de ${kb(MAX_ENLACE)} · ${cabe ? "cabe en WhatsApp y correo." : '<span class="warn">demasiado largo para enviarlo como enlace. Envía el archivo .plan o quita ejercicios o pautas.</span>'}</p></div>
+          <p class="note">${kb(n)} de ${kb(MAX_ENLACE)} · ${cabe ? "cabe en WhatsApp y correo." : '<span class="warn">demasiado largo para enviarlo como enlace. Envía el archivo .plan o quita ejercicios o pautas.</span>'}</p>
+          <p class="note">Sin conexión no se ha podido hacer el enlace corto. Este es el largo: funciona igual.</p></div>`}
         <div class="btns">
           ${cabe ? '<button class="btn" data-a="copiarEnlace">Copiar enlace</button>' : ""}
           ${cabe && navigator.share ? '<button class="btn alt" data-a="compartirEnlace">Compartir…</button>' : ""}
@@ -841,7 +856,8 @@ function pantGenerar() {
       </div>
       <div class="box"><p class="t">Antes de enviarlo</p><div class="chk">
         <div><span class="okc">✓</span>Guardado en Mis planes como revisión&nbsp;${plan.rev}</div>
-        <div><span class="okc">✓</span>Fichas, pautas y nota van dentro del enlace: no hay nada que publicar</div>
+        <div><span class="okc">✓</span>${corto ? "Fichas, pautas y nota van cifradas: solo las lee quien tenga el enlace"
+          : "Fichas, pautas y nota van dentro del enlace: no hay nada que publicar"}</div>
         ${plan.rev > 1 ? '<div><span class="okc">✓</span>Los ejercicios que siguen conservan su historial en el móvil del cliente</div>' : ""}
         <div><span class="warn">!</span>Un enlace abierto después sustituye el plan: si envías dos, vale el más reciente</div>
       </div></div>
@@ -858,14 +874,14 @@ A.volverEditar = () => {
 };
 A.copiarEnlace = async () => {
   try {
-    await navigator.clipboard.writeText(v.gen.url);
+    await navigator.clipboard.writeText(v.gen.corto ?? v.gen.url);
     aviso("Enlace copiado. Pégalo en WhatsApp o en un correo.");
   } catch {
     aviso("No se ha podido copiar. Usa «Descargar archivo .plan».");
   }
 };
 A.compartirEnlace = async () => {
-  try { await navigator.share({ title: "Tu plan de entreno", url: v.gen.url }); } catch {}
+  try { await navigator.share({ title: "Tu plan de entreno", url: v.gen.corto ?? v.gen.url }); } catch {}
 };
 A.descargarPlan = () => {
   const { plan } = v.gen;
@@ -892,7 +908,7 @@ function pantPlanes() {
         <td class="a"><button class="btn sm" data-a="revisar" data-id="${c.id}">${ed.borradores[c.id] ? "Seguir" : "Revisar"}</button>
           <button class="btn alt sm" data-a="reenviar" data-id="${c.id}">Reenviar</button></td></tr>`).join("")}
       </tbody></table></div>
-      <p class="note" style="margin-top:8px">«Reenviar» vuelve a generar el mismo enlace (por si el cliente lo perdió). «Revisar» abre el plan con una revisión nueva.</p>`
+      <p class="note" style="margin-top:8px">«Reenviar» hace un enlace nuevo, válido 30 días (por si el cliente lo perdió o caducó). «Revisar» abre el plan con una revisión nueva.</p>`
     : '<p class="note">Aún no has generado ningún plan. Empieza en «Nuevo plan».</p>'}`;
 }
 C.buscarCli = c => { for (const tr of document.querySelectorAll(".mp tbody tr")) tr.hidden = !tr.dataset.n.includes(normal(c.value)); };

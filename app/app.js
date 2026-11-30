@@ -1,5 +1,6 @@
 // App del cliente. Pantallas de la maqueta de Iris: C1-C8 y E1-E5. La lógica sin pantallas está en nucleo.js.
-import { ErrorPlan, DESCANSO, TOPES, deEnlace, leerArchivo, comparar, diferencias, aplicarPlan, estadoVacio, validarEstado, registrar, exportarCopia, exportarTabla, idYouTube, urlVideo, tiempoDe, idPropio, cuenta, coma } from "./nucleo.js";
+import { ErrorPlan, DESCANSO, TOPES, deEnlace, deCorto, descifrar, leerArchivo, comparar, diferencias, aplicarPlan, estadoVacio, validarEstado, registrar, exportarCopia, exportarTabla, idYouTube, urlVideo, tiempoDe, idPropio, cuenta, coma } from "./nucleo.js";
+import { SUPABASE_URL, SUPABASE_CLAVE } from "./config.js";
 
 const CLAVE = "plan-entreno";
 // Zona de esfuerzo buscada y tope (Basti, 2026-11-18: fijos en la v1; que los decida la fisio, en otra revisión).
@@ -124,14 +125,17 @@ async function inicio() {
   if (estado.plan) dia = diaSugerido();
   const n = sesiones(estado);
   hitoInstalar = n >= 3 ? 2 : n >= 1 ? 1 : 0;
-  if (location.hash.startsWith("#p")) {
-    let plan;
+  if (/^#[pc]/.test(location.hash)) {
+    let plan, largo;
     try {
-      plan = await deEnlace(location.hash);
+      ({ plan, largo } = await abrirEnlace(location.hash));
     } catch (e) {
       if (e instanceof ErrorPlan) return pantallaIncompleto();
+      if (e instanceof SinCorto) return pantallaSinCorto(e.message, inicio);
       throw e;
     }
+    // El corto, cambiado por el largo: el icono del iPhone y las recargas ya no dependen de Supabase.
+    if (largo) history.replaceState(null, "", "#" + largo);
     if (ios && !instalada && !vista) return pantallaInstalar(plan);
     return llega(plan, false);
   }
@@ -162,12 +166,53 @@ function usar(plan) {
 async function pegado(texto) {
   let plan;
   try {
-    plan = await deEnlace(texto);
+    ({ plan } = await abrirEnlace(texto));
   } catch (e) {
     if (e instanceof ErrorPlan) return pantallaIncompleto();
+    if (e instanceof SinCorto) return pantallaSinCorto(e.message, () => pegado(texto));
     throw e;
   }
   llega(plan, true);
+}
+
+// ---------- Enlace corto: el plan cifrado está en Supabase (abrir_enlace, sin sesión) ----------
+
+// Mensaje "red" (sin conexión o Supabase sin responder, p. ej. pausado) o "caducado" (más de 30 días, o no existe).
+class SinCorto extends Error {}
+
+async function traerCorto(id) {
+  let r;
+  try {
+    r = await fetch(`${SUPABASE_URL}/rest/v1/rpc/abrir_enlace`, { method: "POST",
+      headers: { apikey: SUPABASE_CLAVE, "Content-Type": "application/json" }, body: JSON.stringify({ i: id }),
+      signal: AbortSignal.timeout(20_000) });
+  } catch { throw new SinCorto("red"); }
+  if (!r.ok) throw new SinCorto("red");
+  return (await r.json()) ?? Promise.reject(new SinCorto("caducado"));
+}
+
+// Plan de un enlace largo o corto; del corto, también el texto del largo (largo).
+async function abrirEnlace(texto) {
+  const c = deCorto(texto);
+  if (!c) return { plan: await deEnlace(texto) };
+  const largo = await descifrar(await traerCorto(c.id), c.clave);
+  return { plan: await deEnlace(largo), largo };
+}
+
+// E6 · Enlace corto que no abre. otra: volver a intentarlo.
+function pantallaSinCorto(motivo, otra) {
+  const red = motivo === "red";
+  pintar(`<div class="center">
+    <h1 class="big">${red ? "No se ha podido abrir el plan" : "Este enlace ha caducado"}</h1>
+    <p>${red ? "Comprueba que tienes conexión e inténtalo otra vez. Si sigue sin abrir, pide que te lo reenvíen."
+      : "Los enlaces del plan duran 30 días. Pide que te lo reenvíen."}</p>
+    ${red ? '<button class="mbtn" data-a="otra">Intentar otra vez</button>' : ""}
+    ${estado.plan ? `<button class="mbtn${red ? " alt" : ""}" data-a="volver">Volver a mi plan</button>` : ""}
+    ${estado.plan ? '<p class="note c">Tu plan actual y tu historial no se han tocado.</p>' : ""}
+  </div>`, {
+    otra,
+    volver: () => { history.replaceState(null, "", location.pathname + location.search); pantallaPlan(); },
+  });
 }
 
 // .plan o copia elegidos por el cliente. Si no sirve, E4 (no se toca nada).
