@@ -45,7 +45,8 @@ code{font-size:.9em}
 .mbtn.alt{background:transparent;color:var(--ink);border:1.5px solid var(--ctl)}
 .lnk{background:none;border:0;padding:10px 0;font-weight:700;text-decoration:underline;color:var(--ink)}
 .center{flex:1;display:flex;flex-direction:column;justify-content:center;gap:12px}
-.logo{width:58px;height:58px;border-radius:16px;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center;font:700 26px var(--head)}
+.logo{width:58px;height:58px;border-radius:16px;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center}
+.logo svg{width:34px;height:34px}
 .big{font:700 34px/1 var(--head);text-transform:uppercase;margin:0}
 .steps{display:grid;gap:10px;counter-reset:s}
 .steps div{display:flex;gap:10px;align-items:flex-start;font-size:15px}

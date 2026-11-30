@@ -83,7 +83,7 @@ function actualizarContador(id, texto, tope) {
 
 // ---------- Armazón ----------
 
-const NAV = [["bib", "Biblioteca"], ["plan", "Nuevo plan"], ["planes", "Mis planes"], ["pautas", "Pautas guardadas"], ["clinica", "Clínica"]];
+const NAV = [["bib", "Biblioteca"], ["plan", "Nuevo plan"], ["planes", "Mis planes"], ["pautas", "Pautas guardadas"], ["clinica", "Equipo"]];
 
 function pintar() {
   if (v.acceso) { raiz.innerHTML = pantAcceso(); return; }
@@ -94,10 +94,10 @@ function pintar() {
   const activa = v.pant === "gen" ? "plan" : v.pant;
   const scrollLista = $("items")?.scrollTop;   // la lista de la biblioteca no vuelve arriba al repintar
   raiz.innerHTML = `<nav class="side" aria-label="Editor">
-      <div class="brand">Plan de entreno<small>${esc(nube.nombreClinica)}</small></div>
+      <div class="brand">EguneEdit<small>${esc(nube.nombreClinica)}</small></div>
       ${NAV.map(([p, t]) => `<button class="nav" data-a="ir" data-p="${p}" ${p === activa ? 'aria-current="page"' : ""}>${t}</button>`).join("")}
       <div class="grow"></div>
-      <button class="copia${copiaVieja() ? " vieja" : ""}" data-a="copia"><b>Copia de la clínica</b>${textoCopia()}</button>
+      <button class="copia${copiaVieja() ? " vieja" : ""}" data-a="copia"><b>Copia del equipo</b>${textoCopia()}</button>
       <div class="yo"><span>${esc(nube.nombres[nube.yo] ?? "")}</span><button class="lnk" data-a="salir">Salir</button></div>
     </nav>
     <main class="pane">${pantallas[v.pant]()}</main>`;
@@ -928,17 +928,17 @@ function textoCopia() {
   return `Última copia: ${n === 0 ? "hoy" : n === 1 ? "ayer" : `hace ${n} días`}`;
 }
 // La copia es de cada navegador (`ultimaCopia` no es una fila): el aviso le sale a cada fisio.
-const bannerCopia = () => `<div class="banner"><span><b>Haz una copia de la clínica.</b> Descárgala cada semana y guárdala en tu nube o en un pendrive.</span>
+const bannerCopia = () => `<div class="banner"><span><b>Haz una copia del equipo.</b> Descárgala cada semana y guárdala en tu nube o en un pendrive.</span>
   <button class="btn sm" data-a="descargarCopia">Descargar copia</button></div>`;
 const resumenEditor = e => `${plural(Object.values(e.biblioteca).filter(f => !f.archivada).length, "ejercicio", "ejercicios")}, `
   + `${plural(e.pautas.length, "pauta", "pautas")}, ${plural(e.clientes.length, "cliente", "clientes")} y ${plural(e.planes.length, "plan", "planes")}`;
 
-A.copia = () => abrirDialogo(`<h3>Copia de la clínica</h3>
-  <p>Biblioteca, pautas y planes están guardados en la nube de ${esc(nube.nombreClinica)}. Una copia de la clínica en archivo los protege si algo falla.</p>
-  <p class="note">${textoCopia()}. La clínica tiene ${resumenEditor(ed)}.</p>
+A.copia = () => abrirDialogo(`<h3>Copia del equipo</h3>
+  <p>Biblioteca, pautas y planes están guardados en la nube de ${esc(nube.nombreClinica)}. Una copia del equipo en archivo los protege si algo falla.</p>
+  <p class="note">${textoCopia()}. El equipo tiene ${resumenEditor(ed)}.</p>
   <div class="btns"><button class="btn" data-a="descargarCopia">Descargar copia</button>
   <button class="btn alt" data-a="cerrar">Cerrar</button></div>
-  <p class="note">¿Tienes una copia de antes? <button class="lnk" data-a="importarCopia">Subir una copia a la clínica</button></p>`);
+  <p class="note">¿Tienes una copia de antes? <button class="lnk" data-a="importarCopia">Subir una copia al equipo</button></p>`);
 
 function descargar(nombre, texto) {
   const a = document.createElement("a");
@@ -965,22 +965,22 @@ $("archivo").onchange = async ev => {
   } catch (e) {
     if (!(e instanceof ErrorPlan)) throw e;
     return abrirDialogo(`<h3>No es una copia</h3>
-      <p>«${esc(f.name)}» no es una copia de la clínica (o del editor de antes) o está dañada. No se ha cambiado nada.</p>
+      <p>«${esc(f.name)}» no es una copia del equipo (o del editor de antes) o está dañada. No se ha cambiado nada.</p>
       <div class="btns"><button class="btn" data-a="cerrar">Entendido</button></div>`);
   }
   // En la nube no sustituye nada (borraría lo de las compañeras): se añade a la clínica.
-  abrirDialogo(`<h3>¿Subir esta copia a la clínica?</h3>
+  abrirDialogo(`<h3>¿Subir esta copia al equipo?</h3>
     <p>La copia${leido.fecha ? ` del ${fecha(leido.fecha)}` : ""} tiene ${resumenEditor(leido.editor)}.</p>
     <p>Se añade a lo que ya tiene ${esc(nube.nombreClinica)}: no se borra ni se cambia nada.</p>
     <p class="note">Si ya la habías subido, sus ejercicios saldrían repetidos.</p>
-    <div class="btns"><button class="btn" data-a="importarSi">Subir a la clínica</button>
+    <div class="btns"><button class="btn" data-a="importarSi">Subir al equipo</button>
     <button class="btn alt" data-a="cerrar">Cancelar</button></div>`);
 };
 A.importarSi = async b => {
   b.disabled = true;
   if (!await subirEditor(leido.editor)) { b.disabled = false; return; }
   cerrarDialogo();
-  aviso(`Copia subida a la clínica: ${resumenEditor(leido.editor)}`);
+  aviso(`Copia subida al equipo: ${resumenEditor(leido.editor)}`);
 };
 
 // ---------- Nube ----------
@@ -1017,7 +1017,7 @@ function textoGuardado() {
   const n = Object.keys(nube.cola).length;
   if (!n) return "Guardado en la nube";
   const esperando = plural(n, "cambio esperando", "cambios esperando");
-  if (nube.choques.length) return `Cambios de una compañera sin decidir · ${esperando}`;
+  if (nube.choques.length) return `Cambios de alguien del equipo sin decidir · ${esperando}`;
   // Sin red, supabase-js reintenta las lecturas ~7 s antes de fallar: si el navegador ya lo sabe, se dice al momento.
   if (!navigator.onLine) return `Sin conexión · ${esperando}`;
   if (nube.error) return `No se ha podido guardar en la nube · ${esperando}`;
@@ -1122,7 +1122,7 @@ function queEs(f) {
 // Una compañera ha guardado algo que tengo cambiado sin subir: se queda una de las dos versiones, no se mezclan.
 function mostrarChoques() {
   const cs = nube.choques;
-  const quien = [...new Set(cs.map(c => nube.nombres[c.cambiado_por] ?? "Una compañera"))].join(" y ");
+  const quien = [...new Set(cs.map(c => nube.nombres[c.cambiado_por] ?? "Alguien del equipo"))].join(" y ");
   abrirDialogo(`<h3>${esc(quien)} ha cambiado lo mismo que tú</h3>
     <p>Mientras lo editabas, ha guardado:</p>
     <ul>${cs.map(c => `<li>${esc(queEs(c))}${c.borrado ? " (lo ha quitado)" : ""}</li>`).join("")}</ul>
@@ -1177,7 +1177,7 @@ async function conectar() {
     return nube?.yo === yo ? abrirNube() : mostrarAcceso("sinred");
   }
   if (!c) {
-    const msg = nube?.yo === yo ? `Ya no eres de ${nube.nombreClinica}. Si es un error, pide un código nuevo a la admin.` : "";
+    const msg = nube?.yo === yo ? `Ya no eres de ${nube.nombreClinica}. Si es un error, pide un código nuevo a quien administra el equipo.` : "";
     if (nube?.yo === yo) olvidarNube();
     return mostrarAcceso("codigo", msg);
   }
@@ -1238,33 +1238,33 @@ function pantAcceso() {
   const correo = campo("a-correo", "Correo", 'type="email" autocomplete="username" required');
   const contrasena = nueva => campo("a-clave", "Contraseña", `type="password" required ${nueva ? 'minlength="8" autocomplete="new-password"' : 'autocomplete="current-password"'}`);
   const tuNombre = campo("a-nombre", "Tu nombre", `autocomplete="name" maxlength="${TOPES.nombre}" required value="${esc(nombre)}"`)
-    + '<p class="note">Así te verán tus compañeras.</p>';
-  const cod = campo("a-codigo", "Código de la clínica", `autocomplete="off" spellcheck="false" required placeholder="p. ej. K7Q-4MZ-P2X" value="${esc(codigo)}"`);
+    + '<p class="note">Así te verá el resto del equipo.</p>';
+  const cod = campo("a-codigo", "Código del equipo", `autocomplete="off" spellcheck="false" required placeholder="p. ej. K7Q-4MZ-P2X" value="${esc(codigo)}"`);
   const error = `<p class="warn" id="a-error" role="alert" ${msg ? "" : "hidden"}>${esc(msg)}</p>`;
   const lnk = (a, t, m = "") => `<button type="button" class="lnk" data-a="${a}" ${m && `data-m="${m}"`}>${t}</button>`;
   const formas = {
     entrar: `<h2>Entrar</h2>${error}${correo}${contrasena(false)}<div class="btns"><button class="btn">Entrar</button></div>
-      <p class="note">¿Primera vez? ${lnk("acceso", "Crear cuenta", "crear")} con el código que te dio tu clínica.</p>
+      <p class="note">¿Primera vez? ${lnk("acceso", "Crear cuenta", "crear")} con el código de tu equipo.</p>
       <p class="note">${lnk("olvido", "He olvidado la contraseña")}</p>`,
     crear: `<h2>Crear cuenta</h2>${error}${tuNombre}${correo}${contrasena(true)}<p class="note">Al menos 8 caracteres.</p>${cod}
       <div class="btns"><button class="btn">Crear cuenta</button></div>
       <p class="note">¿Ya tienes cuenta? ${lnk("acceso", "Entrar", "entrar")}</p>`,
-    codigo: `<h2>Entrar en una clínica</h2>${error}
-      <p>Tu cuenta aún no es de ninguna clínica. Escribe el código que te dio la admin.</p>${tuNombre}${cod}
-      <div class="btns"><button class="btn">Entrar en la clínica</button></div>
+    codigo: `<h2>Entrar en un equipo</h2>${error}
+      <p>Tu cuenta aún no es de ningún equipo. Escribe el código que te dieron.</p>${tuNombre}${cod}
+      <div class="btns"><button class="btn">Entrar en el equipo</button></div>
       <p class="note">${lnk("salir", "Salir")}</p>`,
-    sinred: `<h2>No se ha podido abrir la clínica</h2><p>Comprueba la conexión y vuelve a intentarlo.</p>
+    sinred: `<h2>No se ha podido abrir el equipo</h2><p>Comprueba la conexión y vuelve a intentarlo.</p>
       <div class="btns"><button type="button" class="btn" data-a="reintentar">Reintentar</button>
       <button type="button" class="btn alt" data-a="salir">Salir</button></div>`,
   };
-  return `<main class="entrada"><div class="brand">Plan de entreno<small>Editor</small></div>
+  return `<main class="entrada"><div class="brand">EguneEdit</div>
     <form class="form" id="form-acceso" data-m="${modo}">${formas[modo]}</form></main>`;
 }
 
 A.acceso = b => mostrarAcceso(b.dataset.m);
 A.reintentar = () => conectar();
 A.olvido = () => abrirDialogo(`<h3>Contraseña olvidada</h3>
-  <p>Todavía no se puede recuperar por correo. Pide a quien dio de alta a tu clínica en el editor que te ponga una nueva.</p>
+  <p>Todavía no se puede recuperar por correo. Pide a quien dio de alta a tu equipo en el editor que te ponga una nueva.</p>
   <div class="btns"><button class="btn" data-a="cerrar">Entendido</button></div>`);
 
 const errorDeRed = e => (!navigator.onLine ? "Sin conexión. Comprueba la red y vuelve a intentarlo."
@@ -1282,7 +1282,7 @@ async function unirseCon(codigo, nombre) {
   try {
     await unirme(sb, codigo, nombre);
   } catch (e) {
-    return /no válido o caducado/.test(e.message) ? "Código no válido o caducado. Pide uno nuevo a la admin de tu clínica." : errorDeRed(e);
+    return /no válido o caducado/.test(e.message) ? "Código no válido o caducado. Pide uno nuevo a quien administra tu equipo." : errorDeRed(e);
   }
 }
 
@@ -1311,7 +1311,7 @@ document.addEventListener("submit", async ev => {
   const d = { correo: $("a-correo")?.value.trim(), clave: $("a-clave")?.value, nombre: $("a-nombre")?.value.trim(), codigo: $("a-codigo")?.value.trim() };
   let mal;
   // `required` deja pasar un nombre de solo espacios.
-  if (d.nombre === "") mal = "Escribe tu nombre: es el que verán tus compañeras.";
+  if (d.nombre === "") mal = "Escribe tu nombre: es el que verá el resto del equipo.";
   else {
     boton.disabled = true;
     try { mal = await ACCESO[form.dataset.m](d); } catch (e) { mal = errorDeRed(e); }
@@ -1342,7 +1342,7 @@ A.salir = async b => {
   if (!n) return salir();
   abrirDialogo(`<h3>Hay cambios sin subir</h3>
     <p>${nube.choques.length
-      ? "Tienes cambios que chocan con los de una compañera y aún no has decidido cuál se queda."
+      ? "Tienes cambios que chocan con los de alguien del equipo y aún no has decidido cuál se queda."
       : `${plural(n, "cambio no se ha", "cambios no se han")} podido guardar en la nube. Comprueba la conexión y vuelve a intentarlo.`}
     Si sales ahora, se pierden.</p>
     <div class="btns"><button class="btn" data-a="cerrar">Quedarme</button>
@@ -1380,30 +1380,30 @@ function pantClinica() {
       <span class="note">${caducado(x) ? "caducado" : `sin usar · caduca el ${fechaTs(x.caduca)}`}</span>
       <button class="btn alt sm" data-a="anular" data-cod="${esc(x.codigo)}" ${caducado(x) ? "data-caducado" : ""}>${caducado(x) ? "Borrar" : "Anular"}</button></div>`).join("");
   const cuerpo = !c ? '<p class="note">Cargando…</p>'
-    : c.error ? `<p class="warn">No se ha podido cargar la clínica. Comprueba la conexión.</p>
+    : c.error ? `<p class="warn">No se ha podido cargar el equipo. Comprueba la conexión.</p>
       <div class="btns"><button class="btn alt sm" data-a="ir" data-p="clinica">Reintentar</button></div>`
-    : `<div class="tw fisios"><table class="mp"><thead><tr><th>Fisio</th><th>Rol</th><th>Desde</th><th></th></tr></thead><tbody>
+    : `<div class="tw fisios"><table class="mp"><thead><tr><th>Miembro</th><th>Rol</th><th>Desde</th><th></th></tr></thead><tbody>
       ${c.miembros.map(m => `<tr><td><b>${esc(m.nombre)}</b>${m.usuario === nube.yo ? ' <span class="tag">· tú</span>' : ""}</td>
-        <td>${m.rol === "admin" ? "Admin" : "Fisio"}</td><td>${fechaTs(m.alta)}</td>
+        <td>${m.rol === "admin" ? "Admin" : "Miembro"}</td><td>${fechaTs(m.alta)}</td>
         <td class="a">${admin && m.usuario !== nube.yo ? `<button class="btn alt sm" data-a="quitar" data-u="${m.usuario}">Quitar</button>` : ""}</td></tr>`).join("")}
       </tbody></table></div>
-      ${admin ? `<h3 class="blk">Invitar a una compañera</h3>
+      ${admin ? `<h3 class="blk">Invitar a alguien</h3>
         <div class="cods"><p class="note">Se lo pasas en persona o por WhatsApp y con él crea su cuenta. Sirve una vez y caduca a los 7 días.</p>
         <div class="btns"><button class="btn sm" data-a="invitar">Crear código</button></div>${cods()}</div>`
-        : '<p class="note" style="margin-top:8px">Solo la admin de la clínica invita a compañeras.</p>'}`;
-  return `<div class="ph"><div><h2>Clínica · ${esc(nube.nombreClinica)}</h2>
-      <p class="note">Todas las fisios de la clínica ven y editan los mismos ejercicios, pautas y planes.</p></div></div>
+        : '<p class="note" style="margin-top:8px">Solo quien administra el equipo invita a otras personas.</p>'}`;
+  return `<div class="ph"><div><h2>Equipo · ${esc(nube.nombreClinica)}</h2>
+      <p class="note">Todo el equipo ve y edita los mismos ejercicios, pautas y planes.</p></div></div>
     ${cuerpo}
     ${local ? `<h3 class="blk">Datos de este navegador</h3>
       <div class="banner local"><span>Este navegador tiene ${resumenEditor(local)} de antes de entrar con tu cuenta.</span>
-      <button class="btn sm" data-a="subirLocal">Subir a la clínica</button></div>` : ""}`;
+      <button class="btn sm" data-a="subirLocal">Subir al equipo</button></div>` : ""}`;
 }
 
 A.invitar = async b => {
   b.disabled = true;
   let cod;
   try { cod = await invitar(sb, nube.clinica); } catch { b.disabled = false; return aviso("No se ha podido crear el código. Comprueba la conexión."); }
-  abrirDialogo(`<h3>Código para tu compañera</h3><p class="codigo">${esc(cod)}</p>
+  abrirDialogo(`<h3>Código para invitar</h3><p class="codigo">${esc(cod)}</p>
     <p>Pásaselo en persona o por WhatsApp: con él crea su cuenta en el editor. Sirve una vez y caduca a los 7 días.</p>
     <div class="btns"><button class="btn" data-a="copiarCodigo" data-cod="${esc(cod)}">Copiar</button>
     <button class="btn alt" data-a="cerrar">Cerrar</button></div>`);
@@ -1420,7 +1420,7 @@ A.anular = async b => {
 A.quitar = b => {
   const m = v.clin.miembros.find(x => x.usuario === b.dataset.u);
   abrirDialogo(`<h3>¿Quitar a ${esc(m.nombre)}?</h3>
-    <p>Deja de ver y editar los datos de la clínica al momento. Lo que ha hecho se queda.</p>
+    <p>Deja de ver y editar los datos del equipo al momento. Lo que ha hecho se queda.</p>
     <p class="note">Para que vuelva, crea un código nuevo.</p>
     <div class="btns"><button class="btn alt" data-a="cerrar">Cancelar</button>
     <button class="btn peligro" data-a="quitarSi" data-u="${m.usuario}">Quitar</button></div>`);
@@ -1430,7 +1430,7 @@ A.quitarSi = async b => {
   b.disabled = true;
   try { await quitar(sb, nube.clinica, b.dataset.u); } catch { b.disabled = false; return aviso("No se ha podido quitar. Comprueba la conexión."); }
   cerrarDialogo();
-  aviso(`${nombre} ya no es de la clínica`);
+  aviso(`${nombre} ya no es del equipo`);
   cargarClinica();
 };
 
@@ -1465,7 +1465,7 @@ async function subirEditor(origen) {
       }
     }
   } catch {
-    aviso("Para subir a la clínica hace falta conexión. Inténtalo en un momento.");
+    aviso("Para subir al equipo hace falta conexión. Inténtalo en un momento.");
     return false;
   }
   guardar(juntar(ed, cambiarIds(origen, mapa)));
@@ -1483,7 +1483,7 @@ A.subirLocal = async b => {
   try { localStorage.removeItem(CLAVE); } catch {}
   cerrarDialogo();
   repintar();
-  aviso(`Subido a la clínica: ${resumenEditor(local)}`);
+  aviso(`Subido al equipo: ${resumenEditor(local)}`);
 };
 
 // Al entrar, una vez por sesión del navegador: si hay datos de antes de las cuentas, se ofrece subirlos.
@@ -1497,8 +1497,8 @@ function ofrecerLocal() {
   } catch {}
   abrirDialogo(`<h3>Este navegador tiene datos del editor</h3>
     <p>Hay ${resumenEditor(local)} guardados aquí de antes de entrar con tu cuenta. ¿Los subo a ${esc(nube.nombreClinica)}?</p>
-    <p class="note">Se añaden a lo que ya tiene la clínica: no se borra nada. También puedes subirlos más tarde desde «Clínica».</p>
-    <div class="btns"><button class="btn" data-a="subirLocal">Subir a la clínica</button>
+    <p class="note">Se añaden a lo que ya tiene el equipo: no se borra nada. También puedes subirlos más tarde desde «Equipo».</p>
+    <div class="btns"><button class="btn" data-a="subirLocal">Subir al equipo</button>
     <button class="btn alt" data-a="cerrar">Ahora no</button></div>`);
 }
 

@@ -1,6 +1,6 @@
 {
-  "name": "Editor de planes",
-  "short_name": "Editor",
+  "name": "EguneEdit",
+  "short_name": "EguneEdit",
   "lang": "es",
   "display": "standalone",
   "start_url": "./",
@@ -8,7 +8,8 @@
   "background_color": "#eceee8",
   "theme_color": "#0d6b5b",
   "icons": [
-    { "src": "../app/iconos/icono-192.png", "sizes": "192x192", "type": "image/png" },
-    { "src": "../app/iconos/icono-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+    { "src": "iconos/icono-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "iconos/icono-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "iconos/icono-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ]
 }

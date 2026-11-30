@@ -18,6 +18,11 @@ const vista = new URLSearchParams(location.search).has("vista");
 if (!ios) document.head.insertAdjacentHTML("beforeend", '<link rel="manifest" href="manifest.webmanifest">');
 navigator.serviceWorker?.register("sw.js").catch(() => {});   // abrir sin cobertura (sw.js); sin él, la app va igual
 
+// Logo de las pantallas de llegada: el glifo de la marca (Iris, 008-pwa-entreno/logo/v01-iconos/app/glifo.svg).
+const LOGO = `<div class="logo" aria-hidden="true"><svg viewBox="18 18 64 64">
+  <path d="M38 26 H26 V74 H38 M62 26 H74 V74 H62" fill="none" stroke="#e8efe9" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="50" cy="50" r="10" fill="#f2b705"/></svg></div>`;
+
 let estado = cargar();
 let dia = 0;   // pestaña abierta en el plan: índice del día, o "pautas"
 
@@ -156,7 +161,7 @@ $("archivo").onchange = async ev => {
     leido = leerArchivo(await f.text(), ["plan", "copia"]);   // la copia del editor no es para la app
   } catch (e) {
     if (!(e instanceof ErrorPlan)) throw e;
-    return pantallaDatos({ archivo: f.name, ajeno: e.message === "No es un archivo de Plan de entreno" });
+    return pantallaDatos({ archivo: f.name, ajeno: e.message === "No es un archivo de EguneFit" });
   }
   if (leido.tipo === "plan") return llega(leido.plan, true);
   // Copia: sustituye todo, así que con datos se confirma enseñando de quién es y de qué fecha.
@@ -181,8 +186,8 @@ function resumenDia(d) {
 // C1 · Abrir el enlace (Android, o la app instalada en iPhone)
 function pantallaGuardar(plan) {
   pintar(`<div class="center">
-    <div class="logo" aria-hidden="true">F</div>
-    <div><div class="note">De tu fisio</div><h1 class="big">Tu plan de entreno</h1></div>
+    ${LOGO}
+    <div><h1 class="big">Tu plan de entreno</h1></div>
     <div class="card">
       <div class="row"><span>Para</span><b>${esc(plan.cli)}</b></div>
       <div class="row"><span>Revisado</span><b>${fecha(plan.fecha)}</b></div>
@@ -203,7 +208,7 @@ function pantallaInstalar(plan) {
     <div class="steps">
       <div><span>Toca <span class="ico" aria-hidden="true">⬆</span> Compartir, abajo en Safari.</span></div>
       <div><span>Elige <b>Añadir a pantalla de inicio</b>.</span></div>
-      <div><span>Abre <b>Plan de entreno</b> desde el icono. Tu plan ya estará dentro.</span></div>
+      <div><span>Abre <b>EguneFit</b> desde el icono. Tu plan ya estará dentro.</span></div>
     </div>
     <button class="mbtn alt" data-a="seguir">Seguir en Safari</button>
     <p class="note c">Funciona, pero tu historial puede borrarse.</p>
@@ -220,9 +225,9 @@ function pantallaInstalar(plan) {
 function pantallaPegar() {
   const conPlan = !!estado.plan;
   pintar(`<div class="center">
-    ${conPlan ? "" : '<div class="logo" aria-hidden="true">F</div>'}
+    ${conPlan ? "" : LOGO}
     <h1 class="big">${conPlan ? "Abrir un plan nuevo" : "Aún no tienes plan"}</h1>
-    <p>Tu fisio te lo envía como un enlace por WhatsApp o correo.</p>
+    <p>Te lo envían como un enlace por WhatsApp o correo.</p>
     <div class="steps">
       <div><span>En el chat, mantén pulsado el enlace y elige <b>Copiar</b>.</span></div>
       <div><span>Pégalo abajo y toca <b>Abrir mi plan</b>.</span></div>
@@ -250,8 +255,8 @@ function pantallaIncompleto() {
     <h1 class="big">Este enlace está incompleto</h1>
     <p>Se ha cortado al copiarlo o al reenviarlo, y no se puede leer el plan.</p>
     <div class="card" style="display:grid;gap:4px"><b>Qué puedes hacer</b>
-      <div>Vuelve a tocar el enlace en el mensaje original de tu fisio.</div>
-      <div>O pídele que te lo reenvíe o que te mande el archivo <code>.plan</code>.</div></div>
+      <div>Vuelve a tocar el enlace en el mensaje original.</div>
+      <div>O pide que te lo reenvíen o que te manden el archivo <code>.plan</code>.</div></div>
     <button class="mbtn" data-a="pegar">Pegar el enlace otra vez</button>
     <button class="mbtn alt" data-a="archivo">Abrir archivo .plan</button>
     ${estado.plan ? '<p class="note c">Tu plan actual y tu historial no se han tocado.</p>' : ""}
@@ -266,7 +271,7 @@ function hojaNuevo(plan) {
     d.salen.length && `<div><b class="warn">−</b><span>${esc(d.salen.join(", "))}</span></div>`,
     d.pesos.length && `<div><b>~</b><span>${esc(d.pesos.map(p => `${p.n}: empieza en ${p.peso} kg`).join(" · "))}</span></div>`,
   ].filter(Boolean);
-  abrirHoja(`<h2 class="big">Plan nuevo de tu fisio</h2>
+  abrirHoja(`<h2 class="big">Plan nuevo</h2>
     <div class="note">Revisión ${plan.rev} · ${fecha(plan.fecha)} (tienes la del ${fecha(estado.plan.fecha)})</div>
     <div class="diff">${lineas.join("") || "<div>Mismos ejercicios: cambian indicaciones o pautas.</div>"}</div>
     <div class="presc">Tu historial y tus pesos se conservan.</div>
@@ -306,8 +311,8 @@ function pantallaDatos(error) {
     ? (n ? '<div class="note warn">Aún no has hecho ninguna copia</div>' : "")
     : `<div class="note${dias >= COPIA_ANTIGUA ? " warn" : ""}">Última copia: ${dias < 1 ? "hoy" : dias === 1 ? "ayer" : `hace ${dias} días`}</div>`;
   const e4 = error && `<div class="card grid aviso-e4"><b>No se ha podido abrir el archivo</b>
-    <div class="note">«${esc(error.archivo)}» ${error.ajeno ? "no es un plan ni una copia de Plan de entreno" : "está dañado o es de una versión que esta app no sabe leer"}.
-      Busca la copia que exportaste desde «Exportar copia» o el archivo <code>.plan</code> de tu fisio.</div>
+    <div class="note">«${esc(error.archivo)}» ${error.ajeno ? "no es un plan ni una copia de EguneFit" : "está dañado o es de una versión que esta app no sabe leer"}.
+      Busca la copia que exportaste desde «Exportar copia» o el archivo <code>.plan</code> que te enviaron.</div>
     <div class="note">Tu plan y tu historial actuales no se han tocado.</div>
     <button class="mbtn alt" data-a="archivo">Elegir otro archivo</button></div>`;
   pintar(`<button class="atras" data-a="volver">← ${estado.plan ? "Mi plan" : "Volver"}</button>
@@ -323,7 +328,7 @@ function pantallaDatos(error) {
       <div class="note">En el móvil nuevo, instala la app y abre el archivo de copia.</div>
       <button class="mbtn alt" data-a="archivo">Importar copia</button></div>
     <div class="card grid"><b>Abrir un plan nuevo</b>
-      <div class="note">Copia el enlace que te ha enviado tu fisio y pégalo aquí, o abre su archivo <code>.plan</code>.</div>
+      <div class="note">Copia el enlace que te han enviado y pégalo aquí, o abre el archivo <code>.plan</code>.</div>
       <button class="mbtn alt" data-a="pegar">Pegar enlace de un plan</button>
       <button class="mbtn alt" data-a="archivo">Abrir archivo .plan</button></div>
     <div class="card grid estado-app">
@@ -815,7 +820,7 @@ function pantallaEjercicio(e, foco) {
         <textarea class="inp" id="c-nota" maxlength="280" placeholder="${r.dolor ? "¿Dónde y cómo te duele?" : "Cómo te ha ido, si algo molesta…"}">${esc(r.nota)}</textarea>
         <p class="note">Se guarda solo en este móvil, con la fecha de hoy. La verás en tu historial.</p></div>
       ${r.dolor
-        ? `<div class="dolor-aviso"><b>Has parado por dolor.</b> El resto del entreno puedes seguirlo.${plan.nota ? ` Tu fisio: «${esc(plan.nota)}»` : ""}</div>
+        ? `<div class="dolor-aviso"><b>Has parado por dolor.</b> El resto del entreno puedes seguirlo.${plan.nota ? ` Nota: «${esc(plan.nota)}»` : ""}</div>
           <button class="mbtn alt" data-a="sinDolor">Quitar el aviso de dolor</button>`
         : '<button class="mbtn dolor" data-a="dolor">Me duele, paro</button>'}
       ${orig.reg !== "chk" || opciones.length > 1 ? `<div id="cambiar" class="grid">${opciones.length > 1 ? `<div><span class="lbl">Cambiar por</span><div class="chips">${opciones.map(x =>

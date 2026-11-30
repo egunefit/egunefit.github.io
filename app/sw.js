@@ -6,6 +6,7 @@
 // Solo las páginas de la app usan lo guardado: la vista previa (?vista) va primero a la red, porque tiene que ver lo
 // publicado, y el editor (importa nucleo.js) y lo demás (YouTube) van a la red.
 const ARCHIVOS = ["./", "app.css", "app.js", "nucleo.js", "manifest.webmanifest", "iconos/icono-192.png", "iconos/icono-512.png",
+  "iconos/icono-maskable-512.png", "iconos/apple-touch-icon.png",
   "fuentes/barlow-400.woff2", "fuentes/barlow-500.woff2", "fuentes/barlow-600.woff2",
   "fuentes/barlow-condensed-600.woff2", "fuentes/barlow-condensed-700.woff2"];
 const URLS = ARCHIVOS.map(a => new URL(a, location).href);

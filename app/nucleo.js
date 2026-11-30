@@ -236,7 +236,7 @@ export function leerArchivo(texto, tipos = TIPOS) {
   let d;
   try { d = JSON.parse(texto); } catch {}
   const ajeno = TIPOS.includes(d?.tipo) && !tipos.includes(d.tipo);
-  if (d?.app !== APP || ajeno) throw new ErrorPlan("No es un archivo de Plan de entreno");
+  if (d?.app !== APP || ajeno) throw new ErrorPlan("No es un archivo de EguneFit");
   if (d.tipo === "plan") { validarPlan(d.plan); return { tipo: "plan", plan: d.plan }; }
   if (d.tipo === "copia") { validarEstado(d.estado); return { tipo: "copia", estado: d.estado, fecha: d.fecha }; }
   if (d.tipo === "editor") { validarEditor(d.editor); return { tipo: "editor", editor: d.editor, fecha: d.fecha }; }
