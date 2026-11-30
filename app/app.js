@@ -18,6 +18,22 @@ const vista = new URLSearchParams(location.search).has("vista");
 if (!ios) document.head.insertAdjacentHTML("beforeend", '<link rel="manifest" href="manifest.webmanifest">');
 navigator.serviceWorker?.register("sw.js").catch(() => {});   // abrir sin cobertura (sw.js); sin él, la app va igual
 
+// Aviso de instalar en Android (Iris: C1b, C1c y C3b; en iPhone es C2). Chrome y la app instalada comparten
+// localStorage: la app instalada deja la marca y la pestaña de Chrome ya no avisa.
+const android = /Android/.test(navigator.userAgent);
+const INSTALAR = "plan-entreno-instalar";   // { instalada: true } o { cerrado: hito } (recordatorio de C3 cerrado)
+const leerInstalar = () => { try { return JSON.parse(localStorage.getItem(INSTALAR)) ?? {}; } catch { return {}; } };
+const ponerInstalar = v => { try { localStorage.setItem(INSTALAR, JSON.stringify(v)); } catch { /* solo se repite el aviso */ } };
+if (instalada && !vista) ponerInstalar({ instalada: true });
+const avisarInstalar = () => android && !instalada && !vista && !leerInstalar().instalada;
+let pedirInstalar = null;   // beforeinstallprompt guardado: «Instalar» abre el diálogo de Chrome
+addEventListener("beforeinstallprompt", ev => {
+  ev.preventDefault();
+  pedirInstalar = ev;
+  if (app.querySelector(".instalar")) pantallaGuardado();   // C1c en pantalla → C1b
+});
+addEventListener("appinstalled", () => { ponerInstalar({ instalada: true }); pedirInstalar = null; });
+
 // Logo de las pantallas de llegada: el glifo de la marca (Iris, 008-pwa-entreno/logo/v01-iconos/app/glifo.svg).
 const LOGO = `<div class="logo" aria-hidden="true"><svg viewBox="18 18 64 64">
   <path d="M38 26 H26 V74 H38 M62 26 H74 V74 H62" fill="none" stroke="#e8efe9" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
@@ -106,6 +122,8 @@ async function inicio() {
   // En la vista previa, cada # del editor es un plan desde cero (el mismo rev ya visto no se ignora).
   if (vista) estado = estadoVacio();
   if (estado.plan) dia = diaSugerido();
+  const n = sesiones(estado);
+  hitoInstalar = n >= 3 ? 2 : n >= 1 ? 1 : 0;
   if (location.hash.startsWith("#p")) {
     let plan;
     try {
@@ -136,6 +154,7 @@ function usar(plan) {
   const primero = !estado.plan;
   if (!guardar(aplicarPlan(estado, plan))) return;
   dia = 0;
+  if (primero && avisarInstalar()) return pantallaGuardado();
   pantallaPlan();
   if (!vista) aviso(primero ? "Plan guardado en este móvil" : "Plan actualizado. Tu historial sigue.");   // en la vista previa ya lo dice la franja
 }
@@ -198,6 +217,58 @@ function pantallaGuardar(plan) {
     ${plan.dias[0] ? `<p class="note c">${esc(resumenDia(plan.dias[0]))}</p>` : ""}
   </div>`, { guardar: () => usar(plan) });
 }
+
+// Pasos a mano (C1c), cuando Chrome no ofrece su diálogo. La línea de WhatsApp sale siempre: no se detecta bien.
+const PASOS_ANDROID = `<div class="note whatsapp">¿Lo abriste desde WhatsApp? Toca <b>⋮</b> arriba y elige <b>Abrir en Chrome</b>.</div>
+  <div class="steps">
+    <div><span>Toca el menú <span class="ico" aria-hidden="true">⋮</span>, arriba a la derecha.</span></div>
+    <div><span>Elige <b>Instalar app</b> o <b>Añadir a pantalla de inicio</b>.</span></div>
+    <div><span>Abre <b>EguneFit</b> desde el icono.</span></div>
+  </div>`;
+
+// C1b / C1c · Plan guardado, con el aviso de instalar (Android sin instalar). El plan ya está guardado.
+function pantallaGuardado() {
+  const plan = estado.plan;
+  pintar(`<div class="center">
+      <div class="logo ok" aria-hidden="true">✓</div>
+      <div><div class="note">Plan de ${esc(plan.cli)} · ${fecha(plan.fecha)} · ${plural(plan.dias.length, "día", "días")}</div>
+        <h1 class="big">Plan guardado</h1></div>
+      <p>Ya puedes entrenar desde aquí, también sin conexión.</p>
+      <button class="mbtn" data-a="empezar">Empezar</button>
+    </div>
+    ${avisarInstalar() ? `<div class="card instalar"><b>Instálala para abrirla como una app</b>
+      ${pedirInstalar
+        ? '<div class="note">Un icono en tu pantalla de inicio, sin buscar el enlace. Tu plan ya está dentro.</div><button class="mbtn alt" data-a="instalar">Instalar</button>'
+        : `<div class="note">Un icono en tu pantalla de inicio. Tu plan ya está dentro.</div>${PASOS_ANDROID}`}
+      <button class="lnk ahora" data-a="ahora">Ahora no</button>
+    </div>` : ""}`, {
+    empezar: () => pantallaPlan(),
+    instalar: () => instalar(pantallaGuardado),
+    ahora: () => app.querySelector(".instalar").remove(),
+  });
+}
+
+// Diálogo de Chrome si lo ofrece; si no, los pasos en una hoja. Cada beforeinstallprompt sirve una sola vez.
+async function instalar(repintar) {
+  if (!pedirInstalar) {
+    return abrirHoja(`<h2 class="big">Instala EguneFit</h2>${PASOS_ANDROID}
+      <button class="mbtn" data-a="ok">Entendido</button>`, { ok: cerrarHoja });
+  }
+  const ev = pedirInstalar;
+  pedirInstalar = null;
+  ev.prompt();
+  if ((await ev.userChoice).outcome === "accepted") ponerInstalar({ instalada: true });
+  repintar();
+}
+
+// C3b · Recordatorio en C3 al abrir la app tras la 1.ª sesión hecha y otra vez tras la 3.ª; ✕ lo calla hasta la
+// siguiente. Se calcula al abrir, para que no salga a mitad del entreno.
+let hitoInstalar = 0;
+const franjaInstalar = () => avisarInstalar() && hitoInstalar > (leerInstalar().cerrado ?? 0)
+  ? `<div class="card franja"><b>Instala EguneFit en tu pantalla de inicio</b>
+      <button class="mbtn alt" data-a="instalar">Instalar</button>
+      <button class="x" data-a="cerrarFranja" aria-label="Cerrar">✕</button></div>`
+  : "";
 
 // C2 · Instalar en iPhone (Safari sin instalar: no se guarda nada aquí)
 function pantallaInstalar(plan) {
@@ -663,12 +734,15 @@ function pantallaPlan(arriba = true) {
   const entrada = b => plan.dias[b.dataset.d].bloques.flatMap(x => x.ej)[b.dataset.j];
   pintar(`<div class="ah"><h1>${esc(titulo)}</h1>
       <small>${sub ?? (navigator.onLine ? `Plan del ${fecha(plan.fecha)}` : '<span class="off">Sin conexión · todo guardado</span>')}</small></div>
+    ${franjaInstalar()}
     <div class="tabs" role="tablist">${pestanas.map(([i, n]) =>
       `<button class="tab" role="tab" aria-selected="${i === dia}" data-a="tab" data-i="${i}">${esc(n)}</button>`).join("")}</div>
     ${cuerpo}
     <button class="lnk" data-a="datos">Plan nuevo, copia y datos</button>`, {
     tab: b => { dia = isNaN(b.dataset.i) ? b.dataset.i : Number(b.dataset.i); pantallaPlan(); },
     datos: () => pantallaDatos(),
+    instalar: () => instalar(() => pantallaPlan(false)),
+    cerrarFranja: () => { ponerInstalar({ cerrado: hitoInstalar }); pantallaPlan(false); },
     serie: b => marcarSerie(entrada(b), Number(b.dataset.i)),
     hecho: b => alternarHecho(entrada(b)),
     crono: b => empezarCrono(entrada(b)),
