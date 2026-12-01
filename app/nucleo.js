@@ -116,7 +116,7 @@ export function validarPlan(p) {
 }
 
 // Registro: fecha AAAA-MM-DD (la usan el historial y el día sugerido) y los números, números (se pintan en las vistas).
-const NUMEROS = ["peso", "reps", "series", "esf", "min", "seg"];
+const NUMEROS = ["peso", "reps", "series", "tot", "ps", "esf", "min", "seg"];
 const registroValido = r => esObjeto(r) && /^\d{4}-\d\d-\d\d$/.test(r.fecha) && typeof r.id === "string"
   && NUMEROS.every(k => r[k] === undefined || Number.isFinite(r[k]));
 const propioValido = p => esObjeto(p) && typeof p.n === "string" && REGISTROS.includes(p.reg) && typeof p.o === "string";
@@ -158,10 +158,11 @@ export function diferencias(viejo, nuevo) {
 // ---------- Estado del cliente ----------
 
 /* { v: 1, plan, pesos: { [id]: kg }, cambios: { [id]: idAlternativa (fijo) },
-     registros: [{ fecha, rev, id, dia?, por?, hecho?, peso?, reps?, series?, esf?, seg?, nota?, dolor? }], ultimaCopia?,
+     registros: [{ fecha, rev, id, dia?, por?, hecho?, peso?, reps?, series?, tot?, ps?, esf?, seg?, nota?, dolor? }], ultimaCopia?,
      nombres?: { [id]: nombre de un ejercicio que ya no está en el plan },
      propios?: { [id "c-…"]: { n, reg, o } }, desde?: { [id]: rev } }
    Un registro por ejercicio y día; "por" = alternativa hecha ese día. El historial se enlaza por id de ejercicio.
+   series: hechas; tot: las que tiene ese día, si el cliente las cambió; ps: las de la pauta entonces.
    seg: tiempo hecho (por serie, si tiene series) en los ejercicios de tiempo. propios: ejercicios que el cliente
    escribe para sustituir a uno del plan (Basti, 2026-11-24); o = el del plan, reg = el suyo. Se conservan entre
    planes. desde: revisión desde la que el historial rellena reps y tiempo de un ejercicio cuya pauta cambió.
@@ -242,6 +243,7 @@ export function exportarCopia(estado, fecha) {
 // Tabla de entrenos en CSV para Excel o Sheets en español (solo lectura; para restaurar está la copia):
 // `;`, coma decimal y BOM UTF-8. Una fila por ejercicio y día (el registro no guarda cada serie).
 // nombre(id) da el nombre de un ejercicio. Mismos registros que el historial: los entrenados y los que llevan nota.
+// «Revisión del plan»: la que tenía el cliente ese día, para ver dónde cambió la pauta (Basti, 2026-11-30).
 export function exportarTabla(estado, nombre) {
   const campo = v => {
     let s = v == null ? "" : String(v);
@@ -251,9 +253,9 @@ export function exportarTabla(estado, nombre) {
   const num = n => (n == null ? "" : coma(n));
   const filas = estado.registros.filter(r => cuenta(r) || r.nota)
     .sort((a, b) => a.fecha.localeCompare(b.fecha))   // estable: dentro del día, lo último tocado al final (registrar lo vuelve a poner detrás)
-    .map(r => [r.fecha, nombre(r.por ?? r.id), r.por ? nombre(r.id) : "", r.series ?? (r.hecho ? "hecho" : ""),
+    .map(r => [r.fecha, r.rev, nombre(r.por ?? r.id), r.por ? nombre(r.id) : "", r.series ?? (r.hecho ? "hecho" : ""),
       r.reps, num(r.peso), r.seg, r.esf, r.dolor ? "sí" : "", r.nota]);
-  return "﻿" + [["Fecha", "Ejercicio", "En lugar de", "Series", "Reps", "Peso (kg)", "Tiempo (s)", "Esfuerzo", "Me duele", "Nota"], ...filas]
+  return "﻿" + [["Fecha", "Revisión del plan", "Ejercicio", "En lugar de", "Series", "Reps", "Peso (kg)", "Tiempo (s)", "Esfuerzo", "Me duele", "Nota"], ...filas]
     .map(f => f.map(campo).join(";")).join("\r\n") + "\r\n";
 }
 

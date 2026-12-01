@@ -66,10 +66,21 @@ addEventListener("scroll", () => { if (!$("aviso").hidden) colocarAviso(); }, { 
 function abrirDialogo(html, clase = "") {
   dlg.className = `dlg ${clase}`.trim();
   dlg.innerHTML = html;
+  // Nombre del diálogo para el lector: su título o, en las confirmaciones, la pregunta.
+  const titulo = dlg.querySelector("h3, p");
+  if (titulo) { titulo.id = "dlg-t"; dlg.setAttribute("aria-labelledby", "dlg-t"); } else dlg.removeAttribute("aria-labelledby");
+  if (capa.hidden) volverA = document.activeElement;
   capa.hidden = false;
+  raiz.inert = true;   // lo de detrás, fuera del teclado y del lector
   dlg.querySelector("input,button")?.focus();
 }
-const cerrarDialogo = () => (capa.hidden = true);
+let volverA = null;   // lo que tenía el foco al abrir el diálogo
+function cerrarDialogo() {
+  if (capa.hidden) return;
+  capa.hidden = true;
+  raiz.inert = false;
+  if (volverA?.isConnected) volverA.focus();
+}
 
 // Contador de caracteres que se pone en aviso al pasar del tope.
 const contador = (id, texto, tope) =>
@@ -288,8 +299,8 @@ function pantPlan() {
         ${contador("c-pcli", b.cli, TOPES.nombre)}</div>
       <div class="f"><label for="p-rev">Revisar en</label>${selectRevisar(b.revisar)}</div>
     </div>
-    <div class="daytabs" role="tablist">${b.dias.map((x, i) =>
-      `<button role="tab" data-a="dia" data-i="${i}" aria-current="${i === v.dia}">${esc(x.n || `Día ${i + 1}`)}</button>`).join("")}
+    <div class="daytabs">${b.dias.map((x, i) =>
+      `<button data-a="dia" data-i="${i}" aria-current="${i === v.dia}">${esc(x.n || `Día ${i + 1}`)}</button>`).join("")}
       ${b.dias.length < TOPES.dias ? '<button class="add" data-a="diaNuevo">+ Día</button>' : ""}</div>
     <div class="pgrid"><div>${d ? pintarDia(b, d) : '<p class="note">Añade el primer día con «+ Día».</p>'}</div>
     <aside class="plado"><h3 class="blk">Pautas del plan</h3>
@@ -439,7 +450,7 @@ function pintarBloque(b, x, bi, nBloques, total, colsDia) {
       <button class="ico" data-a="bloqueMover" data-b="${bi}" data-d="1" ${bi === nBloques - 1 ? "disabled" : ""} aria-label="Bajar bloque">↓</button>
       <button class="ico" data-a="bloqueBorrar" data-b="${bi}" aria-label="Borrar bloque">✕</button></div>
     ${x.ej.length ? `<div class="tw"><table class="pt"><colgroup><col style="width:64px"><col>${cols.map(([, , w]) => `<col style="width:${w}px">`).join("")}<col style="width:56px"></colgroup>
-      <thead><tr><th></th><th>Ejercicio</th>${cols.map(([, t]) => `<th>${t}</th>`).join("")}<th></th></tr></thead>
+      <thead><tr><th><span class="vh">Orden</span></th><th>Ejercicio</th>${cols.map(([, t]) => `<th>${t}</th>`).join("")}<th><span class="vh">Quitar</span></th></tr></thead>
       <tbody>${filas}</tbody></table></div>` : ""}
     ${tactil()
       ? `<button class="anadir" data-a="pickAbrir" data-b="${bi}" aria-label="Añadir ejercicio al bloque ${esc(x.n)}" ${lleno ? "disabled" : ""}>${lleno ? max : "+ Añadir ejercicio"}</button>`
@@ -899,7 +910,7 @@ function pantPlanes() {
   return `${copiaVieja() ? bannerCopia() : ""}
     <div class="ph"><h2>Mis planes · ${filas.length} ${filas.length === 1 ? "cliente" : "clientes"}</h2>
       ${filas.length ? `<input class="inp" id="buscar-cli" type="search" data-c="buscarCli" placeholder="Buscar cliente…" aria-label="Buscar cliente" style="max-width:18em">` : ""}</div>
-    ${filas.length ? `<div class="tw"><table class="mp"><thead><tr><th>Cliente</th><th>Último plan</th><th>Revisión</th><th>Revisar en</th><th></th></tr></thead><tbody>
+    ${filas.length ? `<div class="tw"><table class="mp"><thead><tr><th>Cliente</th><th>Último plan</th><th>Revisión</th><th>Revisar en</th><th><span class="vh">Acciones</span></th></tr></thead><tbody>
       ${filas.map(({ c, p }) => `<tr data-n="${esc(normal(c.cli))}">
         <td><b>${esc(c.cli)}</b>${repetidos.has(c.id) ? `<small>desde ${fecha(c.alta)} · ${nPlanes(c.id)} ${nPlanes(c.id) === 1 ? "plan" : "planes"}</small>` : ""}
           ${ed.borradores[c.id] ? `<small class="warn">revisión ${ed.borradores[c.id].rev} sin generar</small>` : ""}</td>
@@ -1398,7 +1409,7 @@ function pantClinica() {
   const cuerpo = !c ? '<p class="note">Cargando…</p>'
     : c.error ? `<p class="warn">No se ha podido cargar el equipo. Comprueba la conexión.</p>
       <div class="btns"><button class="btn alt sm" data-a="ir" data-p="clinica">Reintentar</button></div>`
-    : `<div class="tw fisios"><table class="mp"><thead><tr><th>Miembro</th><th>Rol</th><th>Desde</th><th></th></tr></thead><tbody>
+    : `<div class="tw fisios"><table class="mp"><thead><tr><th>Miembro</th><th>Rol</th><th>Desde</th><th><span class="vh">Acciones</span></th></tr></thead><tbody>
       ${c.miembros.map(m => `<tr><td><b>${esc(m.nombre)}</b>${m.usuario === nube.yo ? ' <span class="tag">· tú</span>' : ""}</td>
         <td>${m.rol === "admin" ? "Admin" : "Miembro"}</td><td>${fechaTs(m.alta)}</td>
         <td class="a">${admin && m.usuario !== nube.yo ? `<button class="btn alt sm" data-a="quitar" data-u="${m.usuario}">Quitar</button>` : ""}</td></tr>`).join("")}

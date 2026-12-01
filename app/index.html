@@ -1,8 +1,11 @@
 <!doctype html>
 <html lang="es">
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://bvmyekbvhtliodggnhif.supabase.co; frame-src https://www.youtube-nocookie.com; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#0d6b5b">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#eceee8">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0f1714">
+<script src="tema.js"></script>
 <title>EguneFit</title>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="EguneFit">
@@ -13,11 +16,11 @@
 
 <main id="app"></main>
 <div id="capa" hidden><div class="dim"></div><div class="sheet" role="dialog" aria-modal="true"></div></div>
-<div id="descanso" class="rest" role="timer" hidden>
-  <div><small>Descanso</small><div class="t"></div></div>
+<aside id="descanso" class="rest" aria-label="Descanso" hidden>
+  <div><small>Descanso</small><div class="t" role="timer"></div></div>
   <div class="rest-b"><button data-a="mas15">+15 s</button><button data-a="saltar">Saltar</button></div>
-</div>
-<div id="crono" role="timer" hidden></div>
+</aside>
+<div id="crono" role="dialog" aria-modal="true" aria-label="Temporizador" hidden></div>
 <div id="aviso" role="status" hidden></div>
 <input id="archivo" type="file" accept=".plan,.json,application/json" hidden>
 <noscript>Esta app necesita JavaScript.</noscript>
