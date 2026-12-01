@@ -490,8 +490,11 @@ function pantallaAjustes(error) {
     <div class="card grid"><b>Tus datos</b>
       <div class="note">Tu plan, tus entrenos y tus notas se guardan solo en este móvil. No hay cuenta y no se envían a ningún sitio: salen de aquí solo cuando tú exportas una copia o la tabla.</div>
       <div class="note">Si te enviaron un enlace corto, el plan viaja cifrado y solo esta app lo puede leer.</div>
-      <div class="note">Lo que guarda tu fisio está en su clínica. Para borrarlo, pídeselo a la clínica.</div>
+      <div class="note">Lo que guarda quien te prepara el plan está en su cuenta. Para borrarlo, pídeselo a esa persona.</div>
       <button class="mbtn peligro" data-a="borrar">Borrar mis datos de este móvil</button></div>
+    <div class="card grid"><b>Contacto</b>
+      <div class="note">Dudas sobre tus ejercicios: pregunta a quien te prepara el plan.</div>
+      <div class="note">Problemas con la app: escribe a <b class="sel">egunefit@gmail.com</b></div></div>
     <div class="card grid estado-app">
       <div class="row"><span>Sin conexión</span><span class="r"><span class="okc">Plan, registro y notas</span><br><span class="note">Los vídeos necesitan conexión</span></span></div>
       <div class="row" id="persistente" hidden><span>Datos protegidos del borrado</span><span></span></div>

@@ -228,6 +228,7 @@ body.con-descanso #app{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 100
 /* C8 · Ajustes (y E4); la rueda, en la cabecera de la lista del día */
 .grid{display:grid;gap:8px}
 .aviso-e4{border-color:var(--warn)}
+.sel{user-select:all;color:var(--ink)}
 .estado-app{font-size:14px}
 .estado-app .r{text-align:right}
 .ah small{margin-left:auto}
