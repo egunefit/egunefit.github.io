@@ -229,6 +229,13 @@ body.con-descanso #app{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 100
 .grid{display:grid;gap:8px}
 .aviso-e4{border-color:var(--warn)}
 .sel{user-select:all;color:var(--ink)}
+.priv .h5{margin:0}
+.priv p,.priv ul{margin:6px 0 0;font-size:15px}
+.priv ul{padding-left:18px;display:grid;gap:8px}
+.priv summary{min-height:44px;display:flex;align-items:center;justify-content:space-between;cursor:pointer;list-style:none}
+.priv summary::after{content:"+"}
+.grid>.lnk{justify-self:start}
+.priv[open] summary::after{content:"−"}
 .estado-app{font-size:14px}
 .estado-app .r{text-align:right}
 .ah small{margin-left:auto}
