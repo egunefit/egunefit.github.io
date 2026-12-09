@@ -28,7 +28,8 @@ p{margin:0}
 .brand{font:700 20px/1 var(--head);text-transform:uppercase;padding:2px 8px 14px}
 .brand small{display:block;font:500 12px var(--body);text-transform:none;color:var(--mute);margin-top:4px}
 .nav{padding:8px 10px;border-radius:8px;font-weight:600;font-size:15px;border:0;background:none;text-align:left}
-.nav:hover{background:color-mix(in srgb,var(--accent) 10%,transparent)}
+/* :hover solo con ratón: en táctil se queda pegado tras tocar */
+@media (hover:hover){.nav:hover{background:color-mix(in srgb,var(--accent) 10%,transparent)}}
 .nav[aria-current="page"]{background:var(--accent);color:var(--accent-ink)}
 .side .grow{flex:1}
 .side .copia{border:0;background:none;text-align:left;padding:8px;border-radius:8px;font-size:13px;color:var(--mute)}
@@ -44,9 +45,9 @@ p{margin:0}
 .list{background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden}
 .list .search{display:block;width:calc(100% - 20px);margin:10px}
 .fil{display:flex;gap:5px;flex-wrap:wrap;padding:0 10px 10px}
-.fil .chip{padding:3px 8px}   /* los 5 filtros en una línea a 330 px */
+.fil .chip{padding:3px 8px}
 .li{display:flex;gap:10px;align-items:center;width:100%;padding:8px 10px;border:0;border-top:1px solid var(--line);background:none;font-size:14px;text-align:left}
-.li:hover{background:color-mix(in srgb,var(--accent) 6%,transparent)}
+@media (hover:hover){.li:hover{background:color-mix(in srgb,var(--accent) 6%,transparent)}}
 .li[aria-current="true"]{background:color-mix(in srgb,var(--accent) 14%,transparent)}
 .li .nm{font-weight:600;flex:1;overflow-wrap:anywhere}
 .li .nm.vacio{color:var(--mute);font-style:italic}
@@ -54,6 +55,41 @@ p{margin:0}
 .thumb.v{background:linear-gradient(135deg,#9fb3aa,#53665e);color:#fff}
 .tag{font-size:11px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--mute)}
 .vacia{padding:16px 12px;color:var(--mute);font-size:14px;border-top:1px solid var(--line)}
+/* Biblioteca de base (maqueta de Iris, 2026-12-09): zona y registro que no se cambian, nombre de base y ocultos */
+.inp.ro{border-style:dashed;background:none;color:var(--mute);display:flex;align-items:center}
+.base{font-size:13px;color:var(--mute)}
+.base b{font-weight:600;color:var(--ink)}
+.oculto{margin:0;font-size:13px;font-weight:600;color:var(--mute);text-transform:uppercase;letter-spacing:.05em}
+.oc,.m-oc{color:var(--mute)}
+.oc summary,.m-oc summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:8px;font:600 14px var(--body)}
+.oc summary::-webkit-details-marker,.m-oc summary::-webkit-details-marker{display:none}
+.oc summary::after,.m-oc summary::after{content:"+";margin-left:auto;font-size:20px;font-weight:400}
+.oc[open] summary::after,.m-oc[open] summary::after{content:"−"}
+.oc summary{padding:10px;border-top:1px solid var(--line)}
+.oc .li .nm{color:var(--mute);text-align:left;text-decoration:none}
+.oc .li[aria-current="true"] .nm{color:var(--ink)}
+.mostrar{flex:none;min-height:30px;padding:0 10px;border:1.5px solid var(--ctl);border-radius:8px;background:none;font:600 13px var(--body);color:var(--ink)}
+/* Excel: subir y revisar (maqueta de Iris) */
+.zona-sub{border:2px dashed var(--ctl);border-radius:12px;padding:22px;text-align:center;display:grid;gap:8px;justify-items:center;background:var(--bg)}
+.pasos{margin:0;padding-left:1.3em;display:grid;gap:6px;font-size:15px}
+.cuenta{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px}
+.cuenta span{background:var(--card);border:1px solid var(--line);border-radius:999px;padding:4px 12px;font-size:14px}
+.cuenta b{font-weight:700}
+.cuenta .e{border-color:var(--warn);color:var(--warn)}
+table.rev{width:100%;border-collapse:collapse;font-size:14px}
+.rev th{font:600 11px var(--body);letter-spacing:.06em;text-transform:uppercase;color:var(--mute);text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+.rev td{padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+.rev td.n{color:var(--mute);font-variant-numeric:tabular-nums;width:4.5em}
+.rev td.e{width:7.5em;color:var(--mute)}
+.rev tr.err td{background:color-mix(in srgb,var(--warn) 7%,transparent)}
+.rev tr.err td.q{color:var(--warn);font-weight:600}
+.rev .ant{color:var(--mute);text-decoration:line-through;margin-right:6px}
+.rev tr.mas td{text-align:center;padding:6px}
+.est{display:inline-block;font:600 12px var(--body);letter-spacing:.04em;text-transform:uppercase;border-radius:999px;padding:2px 9px;white-space:nowrap}
+.est.err{background:color-mix(in srgb,var(--warn) 14%,transparent);color:var(--warn)}
+.est.cam{background:color-mix(in srgb,var(--hot) 28%,transparent);color:var(--hot-text)}
+.est.nue{background:color-mix(in srgb,var(--accent) 14%,transparent);color:var(--accent)}
+.est.ign{background:var(--line);color:var(--mute)}
 .form{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;display:grid;gap:14px}
 .f{display:grid;gap:4px;min-width:0;align-content:start}
 .f label,.lbl{display:block;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--mute)}
@@ -78,7 +114,7 @@ textarea.inp{min-height:76px;font-size:14px;resize:vertical}
 .warn{color:var(--warn);font-weight:600}
 .okc{color:var(--ok-text);font-weight:600}
 .ico{border:0;background:none;width:28px;height:28px;border-radius:6px;color:var(--mute);font-size:15px;line-height:1}
-.ico:hover:not(:disabled){background:color-mix(in srgb,var(--accent) 12%,transparent);color:var(--ink)}
+@media (hover:hover){.ico:hover:not(:disabled){background:color-mix(in srgb,var(--accent) 12%,transparent);color:var(--ink)}}
 .ico:disabled{opacity:.3;cursor:default}
 .bar-b{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-top:18px;padding-block:12px;border-top:1px solid var(--line);
   position:sticky;bottom:0;z-index:4;background:var(--bg)}
@@ -86,7 +122,7 @@ textarea.inp{min-height:76px;font-size:14px;resize:vertical}
 .pane:has(> .bar-b){padding-bottom:0}
 
 /* F2: días, bloques y tabla de ejercicios; pautas y nota a la derecha desde 1200 px */
-.cab{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:12px;margin-bottom:14px;align-items:start}
+.cab{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:14px;align-items:start}
 .cab .inp{height:40px}
 .pgrid{display:grid;gap:0 20px}
 @media (min-width:1200px){
@@ -127,7 +163,8 @@ table.pt{width:100%;min-width:600px;table-layout:fixed;border-collapse:collapse;
 .sug{position:absolute;top:100%;left:0;z-index:5;width:min(26em,100%);margin-top:2px;background:var(--card);border:1px solid var(--line);border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.15);overflow:hidden}
 .sug button{display:flex;justify-content:space-between;gap:8px;width:100%;padding:8px 10px;border:0;border-top:1px solid var(--line);background:none;text-align:left;font-size:14px}
 .sug button:first-child{border-top:0}
-.sug button:hover,.sug button:focus-visible{background:color-mix(in srgb,var(--accent) 10%,transparent)}
+@media (hover:hover){.sug button:hover{background:color-mix(in srgb,var(--accent) 10%,transparent)}}
+.sug button:focus-visible{background:color-mix(in srgb,var(--accent) 10%,transparent)}
 .sug button[aria-selected="true"]{background:color-mix(in srgb,var(--accent) 18%,transparent);box-shadow:inset 3px 0 var(--accent)}
 .sug button:disabled{cursor:default;color:var(--mute)}
 .sug .crear{color:var(--accent);font-weight:600}
@@ -189,6 +226,7 @@ table.mp{width:100%;min-width:640px;border-collapse:collapse;font-size:14px}
 .dlg{position:relative;width:min(30em,100%);max-height:90dvh;overflow-y:auto;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px;display:grid;gap:12px;box-shadow:0 12px 40px rgba(0,0,0,.25)}
 .dlg h3{font:700 24px/1.1 var(--head);text-transform:uppercase;margin:0}
 #aviso{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:20;max-width:min(30em,calc(100% - 32px));background:var(--ink);color:var(--bg);border-radius:10px;padding:10px 16px;font-size:15px;box-shadow:0 6px 20px rgba(0,0,0,.2)}
+#aviso:empty{padding:0;background:none;box-shadow:none}   /* sigue en la página (role="status"): sin texto no se ve */
 
 @media (max-width:900px){
   .ed{grid-template-columns:1fr;grid-template-rows:auto 1fr}

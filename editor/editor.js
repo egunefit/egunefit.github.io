@@ -1,20 +1,21 @@
 // Editor de la fisio. Pantallas de la maqueta de Iris: F1-F4 (escritorio). La lógica sin pantallas está en nucleo.js.
 import { ErrorPlan, TOPES, DESCANSO, editorVacio, validarEditor, nuevaFicha, borradorNuevo, ultimoPlan, revisarDesde,
   fijarPeso, generarPlan, guardarGenerado, aEnlace, cifrar, aCorto, exportarPlan, exportarEditor, leerArchivo, nuevoId, alternativas,
-  idYouTube, normal, largo } from "../app/nucleo.js";
+  idYouTube, normal, slug, largo, migrarEditor, nombreCompleto, cambiarNombre } from "../app/nucleo.js";
+import { ZONAS, zonaDe, REG_DE_ZONA, esBase, deBase, conBase, ponerFicha } from "../app/biblioteca.js";
+import { REG_HOJA, filasParaHoja, revisarHoja, aplicarHoja } from "./hoja.js";
+import { hojaExcel, leerExcel } from "./excel.js";
 import { SUPABASE_URL, SUPABASE_CLAVE } from "./config.js";
 import { clave, filasCambiadas, aplicarFilas, encolar, quitarSubidas, repartir, desde, idsAlSubir, cambiarIds, juntar } from "./nube.js";
 import { clinicaDe, nombresDe, nombresDeMiembros, traer, subir, idFicha, guardarEnlace, unirme, miembros, codigos, invitar, anular, quitar } from "./red.js";
+import { MOVIL, pintarMovil, iniciarMovil, apilar, desapilar, opcionesZona, claveZona, nombreZona } from "./movil.js";
 
 // Lo que el editor guardaba en este navegador antes de las cuentas: ya solo se lee para subirlo a la clínica.
 const CLAVE = "plan-entreno-editor";
-// Categoría solo del editor: filtra F1 y da el registro por defecto (Basti, 2026-11-19).
-const CATS = { mov: "Movilidad", fue: "Fuerza", core: "Core", car: "Cardio" };
-const REG_DE_CAT = { mov: "chk", car: "t", fue: "srp", core: "srp" };
-const REGS = { srp: "Series × reps + peso", t: "Tiempo", chk: "Casilla (hecho)" };
 // Bloques con los que empieza un día nuevo (Basti, 2026-11-19: los de la maqueta).
 const BLOQUES = [{ n: "Movilidad" }, { n: "Cardio", elegir: true }, { n: "Fuerza" }, { n: "Core" }];
-const CAT_DE_BLOQUE = { movilidad: "mov", cardio: "car", fuerza: "fue", core: "core" };
+// Zona de una ficha creada desde un bloque, si el nombre no está en la biblioteca de base (Fuerza no dice cuál).
+const ZONA_DE_BLOQUE = { movilidad: 8, cardio: 7, core: 6 };
 
 const $ = id => document.getElementById(id);
 const raiz = $("ed"), capa = $("capa"), dlg = capa.querySelector(".dlg");
@@ -22,10 +23,15 @@ const raiz = $("ed"), capa = $("capa"), dlg = capa.querySelector(".dlg");
 const sb = window.supabase?.createClient(SUPABASE_URL, SUPABASE_CLAVE);
 let nube = null;   // el editor es el de la clínica de la fisio que ha entrado (ver «Nube», abajo)
 let ed = editorVacio();
+// Biblioteca completa: la base con los cambios de la clínica y las propias (conBase). Se rehace solo si cambia
+// ed.biblioteca. Para leer; lo que se guarda va a ed.biblioteca con ponerFicha.
+let bibDe, bibCache;
+const bib = () => (bibDe === ed.biblioteca ? bibCache : (bibCache = conBase((bibDe = ed.biblioteca))));
 // Pantalla abierta: bib (F1) · plan (F2) · gen (F3) · planes (F4) · pautas · clinica. sel: ficha abierta en F1;
 // cli: cliente del borrador abierto en F2; dia: pestaña del día. acceso: { modo, msg } mientras no se ha entrado
-// (ver «Entrar»); null, el editor. clin: compañeras y códigos de la pantalla Clínica.
-const v = { pant: "bib", sel: null, cat: "", buscar: "", cli: null, dia: 0, acceso: null, clin: null };
+// (ver «Entrar»); null, el editor. clin: compañeras y códigos de la pantalla Clínica. zona: filtro de F1 (claveZona;
+// "" = todas).
+const v = { pant: "bib", sel: null, zona: "", buscar: "", cli: null, dia: 0, acceso: null, clin: null };
 
 // ---------- Utilidades ----------
 
@@ -44,15 +50,15 @@ const nombreFicha = f => f.n.trim() || "Sin nombre";
 
 
 // boton: { t: texto, a: acción (data-a) }, p. ej. «Deshacer»; con botón dura más. En táctil va por encima de la barra
-// fija del plan, para no tapar «Generar enlace» (revisión de Iris).
+// fija del plan, para no tapar «Generar enlace» (revisión de Iris). #aviso (role="status") está siempre en la página y
+// solo cambia su texto: vacío no se ve. Así el lector lee cada aviso una vez.
 let tAviso;
 function aviso(texto, boton) {
   const a = $("aviso");
   a.innerHTML = `<span class="txt">${esc(texto)}</span>` + (boton ? ` <button class="lnk" data-a="${boton.a}">${boton.t}</button>` : "");
-  a.hidden = false;
   colocarAviso();
   clearTimeout(tAviso);
-  tAviso = setTimeout(() => (a.hidden = true), boton ? 8000 : 4000);
+  tAviso = setTimeout(() => (a.textContent = ""), boton ? 8000 : 4000);
 }
 // Desde donde empieza la barra, no desde su alto: si el plan no llena la pantalla, la barra no está abajo. Por eso
 // también al desplazarse mientras se ve.
@@ -60,26 +66,43 @@ function colocarAviso() {
   const a = $("aviso"), barra = tactil() && document.querySelector(".bar-b");
   a.style.bottom = barra ? `${Math.max(20, innerHeight - barra.getBoundingClientRect().top + 12)}px` : "";
 }
-addEventListener("scroll", () => { if (!$("aviso").hidden) colocarAviso(); }, { passive: true });
+addEventListener("scroll", () => { if ($("aviso").textContent) colocarAviso(); }, { passive: true });
 
-// clase: la del diálogo además de «dlg» (p. ej. «pick», el panel de añadir ejercicios).
+// clase: la del diálogo además de «dlg» (p. ej. «pick», el panel de añadir ejercicios). En el móvil, el diálogo es
+// una hoja que sube desde abajo (con asa para tirar de ella), salvo los menús («m-menu»), y el «atrás» de Android lo
+// cierra.
 function abrirDialogo(html, clase = "") {
-  dlg.className = `dlg ${clase}`.trim();
-  dlg.innerHTML = html;
+  const hoja = MOVIL.matches && !clase.includes("m-menu");
+  dlg.className = ["dlg", clase, hoja && "m-sh"].filter(Boolean).join(" ");
+  dlg.style.cssText = "";
+  dlg.innerHTML = (hoja ? '<div class="m-asa" aria-hidden="true"></div>' : "") + html;
   // Nombre del diálogo para el lector: su título o, en las confirmaciones, la pregunta.
   const titulo = dlg.querySelector("h3, p");
   if (titulo) { titulo.id = "dlg-t"; dlg.setAttribute("aria-labelledby", "dlg-t"); } else dlg.removeAttribute("aria-labelledby");
-  if (capa.hidden) volverA = document.activeElement;
+  if (capa.hidden) {
+    volverA = document.activeElement;
+    volverSel = selectorDe(volverA);
+    if (MOVIL.matches) { apilar(); apilado = true; }
+  }
   capa.hidden = false;
   raiz.inert = true;   // lo de detrás, fuera del teclado y del lector
   dlg.querySelector("input,button")?.focus();
 }
-let volverA = null;   // lo que tenía el foco al abrir el diálogo
-function cerrarDialogo() {
+// Lo que tenía el foco al abrir el diálogo y cómo encontrarlo si se ha repintado; apilado: el diálogo tiene su paso
+// en el historial (móvil).
+let volverA = null, volverSel = null, apilado = false;
+const selectorDe = el => {
+  const d = el?.dataset ?? {};
+  return el?.id ? `#${CSS.escape(el.id)}` : d.a ? `[data-a="${d.a}"]${["id", "h", "p", "i"].filter(k => d[k] !== undefined).map(k => `[data-${k}="${CSS.escape(d[k])}"]`).join("")}` : null;
+};
+// porAtras: lo cierra el «atrás» del sistema, que ya ha quitado su paso del historial.
+function cerrarDialogo(porAtras = false) {
   if (capa.hidden) return;
   capa.hidden = true;
   raiz.inert = false;
-  if (volverA?.isConnected) volverA.focus();
+  if (apilado) { apilado = false; if (porAtras !== true) desapilar(); }
+  const a = volverA?.isConnected ? volverA : volverSel && raiz.querySelector(volverSel);
+  a?.focus();
 }
 
 // Contador de caracteres que se pone en aviso al pasar del tope.
@@ -97,12 +120,15 @@ function actualizarContador(id, texto, tope) {
 const NAV = [["bib", "Biblioteca"], ["plan", "Nuevo plan"], ["planes", "Mis planes"], ["pautas", "Pautas guardadas"], ["clinica", "Equipo"]];
 
 function pintar() {
+  const movil = MOVIL.matches && !v.acceso && !!nube?.sb;
+  raiz.className = movil ? "m" : "ed";
   if (v.acceso) { raiz.innerHTML = pantAcceso(); return; }
   // Aún comprobando la sesión (sin sb hasta abrirNube): la copia de este navegador no se enseña hasta saber quién es
   // (PC compartido).
   if (!nube?.sb) { raiz.innerHTML = ""; return; }
-  const pantallas = { bib: pantBiblioteca, plan: pantPlan, gen: pantGenerar, planes: pantPlanes, pautas: pantPautas, clinica: pantClinica };
-  const activa = v.pant === "gen" ? "plan" : v.pant;
+  if (movil) return pintarMovil(raiz);
+  const pantallas = { bib: pantBiblioteca, excel: pantExcel, plan: pantPlan, gen: pantGenerar, planes: pantPlanes, pautas: pantPautas, clinica: pantClinica };
+  const activa = v.pant === "gen" ? "plan" : v.pant === "excel" ? "bib" : v.pant;
   const scrollLista = $("items")?.scrollTop;   // la lista de la biblioteca no vuelve arriba al repintar
   raiz.innerHTML = `<nav class="side" aria-label="Editor">
       <div class="brand">EguneEdit<small>${esc(nube.nombreClinica)}</small></div>
@@ -138,41 +164,56 @@ A.ir = b => {
 
 // ---------- F1 · Biblioteca ----------
 
-const fichasVivas = () => Object.entries(ed.biblioteca).filter(([, f]) => !f.archivada).sort(porNombre);
+const fichasVivas = () => Object.entries(bib()).filter(([, f]) => !f.archivada).sort(porNombre);
+// De base ocultos por la clínica (no los tapados por una propia con su nombre): «Ocultos (N)» al final de la lista.
+const fichasOcultas = () => Object.entries(bib()).filter(([, f]) => f.oculta).sort(porNombre);
+const seVe = f => f && (!f.archivada || f.oculta);   // se puede abrir su ficha
 const coincide = (f, texto) => normal(f.n).includes(normal(texto));
 const miniatura = f => `<span class="thumb${f.vid ? " v" : ""}" aria-hidden="true">${f.vid ? "▶" : f.reg === "chk" ? "✓" : "—"}</span>`;
 
 function pantBiblioteca() {
   const vivas = fichasVivas();
-  if (!ed.biblioteca[v.sel] || ed.biblioteca[v.sel].archivada) v.sel = vivas[0]?.[0] ?? null;
-  const items = vivas.map(([id, f]) => `<button class="li" data-a="ver" data-id="${id}" data-cat="${f.cat ?? ""}"
+  if (!seVe(bib()[v.sel])) v.sel = vivas[0]?.[0] ?? null;
+  if (!vivas.some(([, f]) => claveZona(f) === v.zona)) v.zona = "";   // su zona se ha quedado sin ejercicios
+  const items = vivas.map(([id, f]) => `<button class="li" data-a="ver" data-id="${id}" data-z="${claveZona(f)}"
       data-n="${esc(normal(f.n))}" ${id === v.sel ? 'aria-current="true"' : ""}>
       ${miniatura(f)}
-      <span class="nm${f.n.trim() ? "" : " vacio"}">${esc(nombreFicha(f))}</span><span class="tag">${CATS[f.cat] ?? ""}</span></button>`).join("");
-  return `<div class="ph"><h2>Biblioteca · ${vivas.length} ${vivas.length === 1 ? "ejercicio" : "ejercicios"}</h2>
-      <button class="btn" data-a="fichaNueva">+ Ejercicio</button></div>
+      <span class="nm${f.n.trim() ? "" : " vacio"}">${esc(nombreFicha(f))}</span><span class="tag">${nombreZona(claveZona(f))}</span></button>`).join("");
+  const ocultas = fichasOcultas();
+  const oc = ocultas.length ? `<details class="oc"${v.ocAbiertos ? " open" : ""}><summary>Ocultos (${ocultas.length})</summary>
+      ${ocultas.map(([id, f]) => `<div class="li"${id === v.sel ? ' aria-current="true"' : ""}>${miniatura(f)}<button class="lnk nm" data-a="ver" data-id="${id}">${esc(nombreFicha(f))}</button>
+        <button class="mostrar" data-a="fichaMostrar" data-id="${id}" aria-label="Mostrar ${esc(nombreFicha(f))}">Mostrar</button></div>`).join("")}</details>` : "";
+  return `<div class="ph"><div><h2>Biblioteca</h2><p class="note">${plural(vivas.length, "ejercicio", "ejercicios")}: los de base y los vuestros.</p></div>
+      <div class="btns"><button class="btn alt" data-a="excelBajar">Descargar en Excel</button><button class="btn alt" data-a="excelSubir">Subir un Excel</button>
+      <button class="btn" data-a="fichaNueva">+ Ejercicio nuevo</button></div></div>
     <div class="two">
       <div class="list">
         <input class="inp search" id="buscar-bib" type="search" placeholder="Buscar ejercicio…" aria-label="Buscar ejercicio" data-c="buscarBib" value="${esc(v.buscar)}">
-        <div class="fil">${chipsCat("filtro", v.cat)}</div>
-        <div id="items">${items || '<p class="vacia">Aún no hay ejercicios. Añade el primero con «+ Ejercicio».</p>'}</div>
+        <div class="fil">${chipsZona("filtro", v.zona)}</div>
+        <div id="items">${items || '<p class="vacia">No hay ejercicios a la vista. Añade uno con «+ Ejercicio nuevo».</p>'}${oc}</div>
       </div>
       ${v.sel ? formFicha(v.sel) : ""}
     </div>`;
 }
 
-// Chips de categoría para filtrar («Todos» y las de CATS): los de la biblioteca y los del panel de añadir.
-const chipsCat = (accion, actual) => [["", "Todos"], ...Object.entries(CATS)].map(([c, t]) =>
-  `<button class="chip" data-a="${accion}" data-cat="${c}" aria-pressed="${actual === c}">${t}</button>`).join("");
+// Chips de zona para filtrar: «Todos» y las zonas con ejercicios en la biblioteca, en el orden de ZONAS, con «Sin
+// zona» al final (los de la biblioteca y los del panel de añadir). Sin números ni orden por cuántos, como en el móvil:
+// en el PC caben todas y no se mueven.
+function chipsZona(accion, actual) {
+  const hay = new Set(fichasVivas().map(([, f]) => claveZona(f)));
+  const zs = [...ZONAS.keys()].map(String).filter(k => hay.has(k)).concat(hay.has("s") ? ["s"] : []);
+  return [["", "Todos"], ...zs.map(k => [k, nombreZona(k)])].map(([k, t]) =>
+    `<button class="chip" data-a="${accion}" data-z="${k}" aria-pressed="${actual === k}">${t}</button>`).join("");
+}
 
 // Filtro y buscador sin repintar (el buscador no pierde el foco). pintar() lo aplica al repintar.
 function filtrarLista() {
-  for (const li of document.querySelectorAll("#items .li"))
-    li.hidden = !((!v.cat || li.dataset.cat === v.cat) && li.dataset.n.includes(normal(v.buscar)));
+  for (const li of document.querySelectorAll("#items > .li"))
+    li.hidden = !((!v.zona || li.dataset.z === v.zona) && li.dataset.n.includes(normal(v.buscar)));
 }
 C.buscarBib = c => { v.buscar = c.value; filtrarLista(); };
 A.filtro = b => {
-  v.cat = b.dataset.cat;
+  v.zona = b.dataset.z;
   for (const x of document.querySelectorAll(".fil .chip")) x.setAttribute("aria-pressed", x === b);
   filtrarLista();
 };
@@ -184,36 +225,46 @@ A.ver = b => {
 };
 
 function formFicha(id) {
-  const f = ed.biblioteca[id], def = f.def ?? {};
-  const alt = (f.alt ?? []).filter(a => ed.biblioteca[a]);
+  const f = bib()[id], def = f.def ?? {};
+  const alt = (f.alt ?? []).filter(a => bib()[a]);
   const opciones = fichasVivas().filter(([a]) => a !== id && !alt.includes(a));
+  // De base (maqueta de Iris): el nombre de base como placeholder (vaciar = volver a él), zona y registro sin cambiar.
+  const b = f.base && deBase(id), propio = b && f.n !== b.n;
   return `<div class="form">
-      <div class="f"><label for="f-n">Nombre</label><input class="inp" id="f-n" data-c="fn" value="${esc(f.n)}" placeholder="Sentadilla"></div>
-      <div class="g2">
-        <div class="f"><span class="lbl">Categoría</span><div class="chips">${Object.entries(CATS).map(([c, t]) =>
-          `<button class="chip" data-a="fcat" data-v="${c}" aria-pressed="${f.cat === c}">${t}</button>`).join("")}</div></div>
-        <div class="f"><span class="lbl">Cómo se registra</span><div class="chips">${Object.entries(REGS).map(([r, t]) =>
-          `<button class="chip" data-a="freg" data-v="${r}" aria-pressed="${f.reg === r}">${t}</button>`).join("")}</div></div>
+      ${f.oculta ? '<p class="oculto">Oculto · no sale en la biblioteca ni al añadir</p>' : ""}
+      <div class="f"><label for="f-n">Nombre</label><input class="inp" id="f-n" data-c="fn" value="${esc(b && !propio ? "" : f.n)}" placeholder="${esc(b ? b.n : "Sentadilla")}">
+        ${b ? `<span class="base" id="f-n-base">${notaBase(b, propio)}</span>` : ""}</div>
+      <div class="g2">${b
+        ? `<div class="f"><span class="lbl">Zona</span><span class="inp ro">${ZONAS[b.zona]}</span></div>
+           <div class="f"><span class="lbl">Se registra con</span><span class="inp ro">${REG_HOJA[b.reg]}</span></div>`
+        : `<div class="f"><label for="f-z">Zona</label><select class="inp" id="f-z" data-c="fzona">${opcionesZona(f.zona)}</select></div>
+        <div class="f"><span class="lbl">Se registra con</span><div class="chips">${Object.entries(REG_HOJA).map(([r, t]) =>
+          `<button class="chip" data-a="freg" data-v="${r}" aria-pressed="${f.reg === r}">${t}</button>`).join("")}</div></div>`}
       </div>
-      <div class="f"><label for="f-vid">Vídeo de YouTube</label><input class="inp" id="f-vid" data-c="fvid" value="${esc(f.vid)}" placeholder="https://youtu.be/…">
+      <div class="f"><label for="f-vid">Vídeo (enlace)</label><input class="inp" id="f-vid" data-c="fvid" value="${esc(f.vid)}" placeholder="https://youtu.be/…">
         <p class="note" id="f-vid-ok">${notaVideo(f.vid)}</p></div>
-      <div class="f"><label for="f-nota">Indicaciones</label><textarea class="inp" id="f-nota" data-c="fnota" placeholder="Pies a la anchura de la cadera…">${esc(f.nota)}</textarea>
+      <div class="f"><label for="f-nota">Indicaciones</label><textarea class="inp" id="f-nota" data-c="fnota" placeholder="Cómo se hace, en 1-3 frases">${esc(f.nota)}</textarea>
         ${contador("c-fnota", f.nota, TOPES.nota)}</div>
       <div class="f"><span class="lbl">Alternativas (mismos músculos)</span><div class="chips">
-        ${alt.map(a => `<button class="chip" data-a="faltQuitar" data-v="${a}" aria-label="Quitar ${esc(nombreFicha(ed.biblioteca[a]))}">${esc(nombreFicha(ed.biblioteca[a]))}<span class="x" aria-hidden="true">×</span></button>`).join("")}
-        ${opciones.length ? `<select class="inp" id="f-alt" data-c="falt" aria-label="Añadir alternativa" style="width:auto"><option value="">+ Añadir</option>
+        ${alt.map(a => `<button class="chip" data-a="faltQuitar" data-v="${a}" aria-label="Quitar ${esc(nombreFicha(bib()[a]))}">${esc(nombreFicha(bib()[a]))}<span class="x" aria-hidden="true">×</span></button>`).join("")}
+        ${opciones.length ? `<select class="inp" id="f-alt" data-c="falt" aria-label="Añadir alternativa" style="width:auto"><option value="">+ Añadir alternativa</option>
           ${opciones.map(([a, x]) => `<option value="${a}">${esc(nombreFicha(x))}</option>`).join("")}</select>` : ""}</div></div>
-      <div class="f"><span class="lbl">Valores por defecto al añadirlo a un plan</span><div class="g3">
+      <div class="f"><span class="lbl">Por defecto al añadirlo a un plan</span><div class="g3">
         <div class="f"><label for="f-ds">Series</label><input class="inp" id="f-ds" type="number" min="1" max="${TOPES.series}" data-c="fdef" data-k="series" value="${def.series ?? ""}" placeholder="${f.reg === "srp" ? 3 : ""}"></div>
         ${f.reg === "t"
           ? `<div class="f"><label for="f-dd">Duración</label><input class="inp" id="f-dd" data-c="fdef" data-k="desc" value="${esc(def.desc)}" placeholder="8 min"></div>`
           : `<div class="f"><label for="f-dr">Reps</label><input class="inp" id="f-dr" data-c="fdef" data-k="reps" value="${esc(def.reps)}" placeholder="${f.reg === "srp" ? 10 : ""}"></div>`}
         <div class="f"><label for="f-des">Descanso (s)</label><input class="inp" id="f-des" type="number" min="0" step="5" data-c="fdef" data-k="des" value="${def.des ?? ""}" placeholder="${DESCANSO}"></div>
       </div></div>
-      <p class="note">Los cambios en la ficha le llegan a cada cliente con el siguiente plan que le envíes. Borrar un ejercicio no libera su id: el historial de los clientes no se mezcla.</p>
-      <div class="btns"><button class="btn peligro sm" data-a="fichaBorrar">Borrar ejercicio</button></div>
+      ${b ? `<p class="note">Ejercicio de base. Se guarda solo; lo que dejes vacío sigue como en la base. Los cambios le llegan a cada cliente con el siguiente plan que le envíes.</p>
+      <div class="btns">${f.oculta ? `<button class="btn" data-a="fichaMostrar" data-id="${id}">Volver a mostrar</button>`
+        : `<button class="btn alt" data-a="fichaOcultar">Ocultar de la biblioteca</button>`}</div>`
+      : `<p class="note">Los cambios en la ficha le llegan a cada cliente con el siguiente plan que le envíes. Borrar un ejercicio no libera su id: el historial de los clientes no se mezcla.</p>
+      <div class="btns"><button class="btn peligro sm" data-a="fichaBorrar">Borrar ejercicio</button></div>`}
     </div>`;
 }
+
+const notaBase = (b, propio) => (propio ? `De base: <b>${esc(b.n)}</b>. Bórralo para volver a él.` : "");
 
 const notaVideo = vid => (!vid ? "El cliente lo ve dentro de la app cuando tiene conexión. Sin conexión, el resto del ejercicio funciona igual."
   : idYouTube(vid) ? '<span class="okc">Vídeo de YouTube reconocido.</span>'
@@ -221,16 +272,17 @@ const notaVideo = vid => (!vid ? "El cliente lo ve dentro de la app cuando tiene
 
 // Cambia la ficha abierta y guarda. repintar: para cambios que mueven la pantalla (no al escribir).
 function cambiarFicha(cambio, repintar) {
-  const f = { ...ed.biblioteca[v.sel], ...cambio };
+  const f = { ...bib()[v.sel], ...cambio };
   for (const k of Object.keys(f)) if (f[k] === undefined || f[k] === "") delete f[k];
   f.n ??= "";
-  guardar({ ...ed, biblioteca: { ...ed.biblioteca, [v.sel]: f } });
+  guardar({ ...ed, biblioteca: ponerFicha(ed.biblioteca, v.sel, f) });
   if (repintar) pintar();
 }
 
+// Con un filtro de zona puesto, la ficha nueva es de esa zona; si no, sin zona hasta que se elija.
 A.fichaNueva = async b => {
-  const cat = v.cat || "fue";
-  const r = await fichaNueva({ n: "", cat, reg: REG_DE_CAT[cat] }, b);
+  const zona = ZONAS[v.zona] ? Number(v.zona) : undefined;
+  const r = await fichaNueva({ n: "", ...(zona !== undefined && { zona }), reg: REG_DE_ZONA[zona] ?? "srp" }, b);
   if (!r) return;
   guardar(r.editor);
   v.sel = r.id;
@@ -241,45 +293,191 @@ A.fichaNueva = async b => {
 C.fn = c => {
   cambiarFicha({ n: c.value });
   const nm = document.querySelector(`#items [data-id="${v.sel}"] .nm`);
-  if (nm) { nm.textContent = nombreFicha(ed.biblioteca[v.sel]); nm.classList.toggle("vacio", !c.value.trim()); }
+  if (nm) { nm.textContent = nombreFicha(bib()[v.sel]); nm.classList.toggle("vacio", !bib()[v.sel].n.trim()); }
+  const b = deBase(v.sel), nota = $("f-n-base");
+  if (b && nota) nota.innerHTML = notaBase(b, bib()[v.sel].n !== b.n);
 };
 C.fvid = c => {
   cambiarFicha({ vid: c.value.trim() });
   $("f-vid-ok").innerHTML = notaVideo(c.value.trim());
 };
 C.fnota = c => { cambiarFicha({ nota: c.value }); actualizarContador("c-fnota", c.value, TOPES.nota); };
-// Elegir categoría pone su registro por defecto (se puede cambiar después).
-A.fcat = b => cambiarFicha({ cat: b.dataset.v, reg: REG_DE_CAT[b.dataset.v] }, true);
+// La zona no cambia cómo se registra. Repinta: la lista enseña la zona de cada ejercicio y filtra por ella.
+C.fzona = c => { cambiarFicha({ zona: c.value ? Number(c.value) : undefined }, true); $("f-z").focus(); };
 A.freg = b => cambiarFicha({ reg: b.dataset.v }, true);
 C.falt = c => {
   if (!c.value) return;
-  cambiarFicha({ alt: [...(ed.biblioteca[v.sel].alt ?? []), c.value] }, true);
+  cambiarFicha({ alt: [...(bib()[v.sel].alt ?? []), c.value] }, true);
 };
 A.faltQuitar = b => {
-  const alt = ed.biblioteca[v.sel].alt.filter(a => a !== b.dataset.v);
+  const alt = bib()[v.sel].alt.filter(a => a !== b.dataset.v);
   cambiarFicha({ alt: alt.length ? alt : undefined }, true);
 };
 C.fdef = c => {
-  const k = c.dataset.k, def = { ...ed.biblioteca[v.sel].def };
+  const k = c.dataset.k, def = { ...bib()[v.sel].def };
   const valor = c.type === "number" ? entero(c) : c.value.trim() || undefined;
   if (valor === undefined) delete def[k]; else def[k] = valor;
   cambiarFicha({ def: Object.keys(def).length ? def : undefined });
 };
-A.fichaBorrar = () => abrirDialogo(`<h3>¿Borrar «${esc(nombreFicha(ed.biblioteca[v.sel]))}»?</h3>
+A.fichaBorrar = () => abrirDialogo(`<h3>¿Borrar «${esc(nombreFicha(bib()[v.sel]))}»?</h3>
   <p>Sale de la biblioteca y del buscador. Los planes ya enviados no cambian y su id no se vuelve a usar.</p>
   <div class="btns"><button class="btn alt" data-a="cerrar">Cancelar</button><button class="btn peligro" data-a="fichaBorrarSi">Borrar</button></div>`);
 A.fichaBorrarSi = () => {
   cerrarDialogo();
-  const n = nombreFicha(ed.biblioteca[v.sel]);
+  const n = nombreFicha(bib()[v.sel]);
   cambiarFicha({ archivada: true }, true);
   aviso(`«${n}» borrado de la biblioteca`);
+};
+
+// Ocultar uno de base (Iris): sale de la lista y de Añadir, con «Deshacer»; se recupera en «Ocultos (N)».
+function ocultar(id, si) {
+  guardar({ ...ed, biblioteca: ponerFicha(ed.biblioteca, id, { ...bib()[id], oculta: si }) });
+}
+A.fichaOcultar = () => {
+  const id = v.sel;
+  ocultar(id, true);
+  v.oculta = id;
+  pintar();
+  aviso(`«${nombreFicha(bib()[id])}» oculto`, { t: "Deshacer", a: "ocultarDeshacer" });
+};
+A.ocultarDeshacer = () => {
+  if (!bib()[v.oculta]?.oculta) return;
+  ocultar(v.oculta, false);
+  v.sel = v.oculta;
+  $("aviso").textContent = "";
+  pintar();
+};
+A.fichaMostrar = b => {
+  ocultar(b.dataset.id, false);
+  v.sel = b.dataset.id;
+  pintar();
+  aviso(`«${nombreFicha(bib()[b.dataset.id])}» vuelve a la biblioteca`);
+};
+// «Ocultos (N)» se queda abierto o cerrado al repintar (toggle no sube: se escucha en captura).
+addEventListener("toggle", e => { if (e.target.matches?.("details.oc, details.m-oc")) v.ocAbiertos = e.target.open; }, true);
+
+// ---------- F1 · Biblioteca en Excel (maqueta de Iris, 2026-12-09): solo en el ordenador y la tablet ----------
+// Lo que va en cada fila y qué pasa al subirla, en hoja.js; el .xlsx, en excel.js.
+
+async function bajarExcel(b, nombre, filas) {
+  b.disabled = true;
+  try { descargar(nombre, await hojaExcel(filas)); }
+  catch { aviso("No se ha podido preparar el Excel. Comprueba la conexión e inténtalo otra vez."); }
+  finally { b.disabled = false; }
+}
+// biblioteca-<equipo>.xlsx (Iris): que no se confunda con el de otro equipo.
+A.excelBajar = b => bajarExcel(b, `biblioteca-${slug(nube.nombreClinica) || "equipo"}.xlsx`, filasParaHoja(bib()));
+A.excelPlantilla = b => bajarExcel(b, "plantilla-biblioteca.xlsx");
+A.excelSubir = () => abrirDialogo(`<h3>Subir un Excel</h3>
+  <ol class="pasos"><li>Descarga la biblioteca en Excel. Si empiezas de cero, <button class="lnk" data-a="excelPlantilla">descarga la plantilla</button>.</li>
+    <li>Cambia o añade filas en Excel, Google Sheets, LibreOffice o Numbers. No cambies los títulos de las columnas.</li>
+    <li>Súbelo aquí. Antes de guardar verás qué cambia.</li></ol>
+  <p class="note">¿Google Sheets? Bájalo antes con Archivo ▸ Descargar ▸ Microsoft Excel (.xlsx).</p>
+  <div class="zona-sub" id="zona-sub"><button class="btn" data-a="excelElegir">Elegir el archivo</button><span class="note">o arrástralo aquí · .xlsx</span></div>
+  <p class="note">Subir nunca borra ni oculta ejercicios.</p>
+  <div class="btns" style="justify-content:flex-end"><button class="btn alt" data-a="cerrar">Cancelar</button></div>`);
+A.excelElegir = () => $("archivo-xlsx").click();
+$("archivo-xlsx").onchange = ev => {
+  const f = ev.target.files[0];
+  ev.target.value = "";
+  if (f) revisarExcel(f);
+};
+addEventListener("dragover", ev => { if (ev.target.closest?.("#zona-sub")) ev.preventDefault(); });
+addEventListener("drop", ev => {
+  if (!ev.target.closest?.("#zona-sub")) return;
+  ev.preventDefault();
+  const f = ev.dataTransfer.files[0];
+  if (f) revisarExcel(f);
+});
+
+// Lee el archivo y enseña qué pasaría con cada fila; no se guarda nada hasta «Guardar».
+async function revisarExcel(f) {
+  cerrarDialogo();
+  let r;
+  try { r = await leerExcel(f); }
+  catch { r = { error: "No se ha podido leer el archivo. Comprueba la conexión e inténtalo otra vez." }; }
+  if (r.error) return abrirDialogo(`<h3>No se puede subir</h3><p>${esc(r.error)}</p>
+    <div class="btns"><button class="btn" data-a="cerrar">Entendido</button></div>`);
+  v.excel = { nombre: f.name, filas: r.filas, rev: revisarHoja(bib(), r.filas), ver: new Set() };
+  v.pant = "excel";
+  pintar();
+  scrollTo(0, 0);
+}
+
+const ESTADOS = { error: ["err", "Error"], cambia: ["cam", "Cambia"], nuevo: ["nue", "Nuevo"], repetido: ["ign", "Repetido"], igual: ["", "Igual"] };
+const CAMPOS_HOJA = { zona: "zona", reg: "registro", vid: "vídeo", nota: "indicaciones", alt: "alternativas", def: "por defecto" };
+function quePasa(r) {
+  if (r.estado === "error") return esc(r.error);
+  if (r.estado === "repetido") return `Se parece a «${esc(r.parecido)}». No se crea.`;
+  if (r.estado === "nuevo") return `${nombreZona(String(r.campos.zona))} · ${REG_HOJA[r.campos.reg].toLowerCase()}`;
+  if (r.estado === "igual") return "Sin cambios";
+  const otros = r.cambios.filter(k => k !== "n").map(k => CAMPOS_HOJA[k]);
+  return [r.cambios.includes("n") && `Nombre: <span class="ant">${esc(r.antes)}</span>${esc(r.n)}`, otros.length && `Cambia: ${otros.join(", ")}`]
+    .filter(Boolean).join(" · ");
+}
+// Errores, cambian, nuevos y repetidos; los iguales, plegados (Iris). Cambian y nuevos, los 5 primeros y «Ver los otros N».
+function pantExcel() {
+  const x = v.excel, por = Object.groupBy(x.rev, r => r.estado), de = e => por[e] ?? [], n = e => de(e).length;
+  const guardables = n("cambia") + n("nuevo");
+  const fila = r => `<tr class="${r.estado === "error" ? "err" : ""}"><td class="n">${r.fila}</td>
+    <td class="e">${ESTADOS[r.estado][0] ? `<span class="est ${ESTADOS[r.estado][0]}">${ESTADOS[r.estado][1]}</span>` : ESTADOS[r.estado][1]}</td>
+    <td><b>${esc(r.n || "—")}</b></td><td class="q">${quePasa(r)}</td></tr>`;
+  const grupo = (e, max, mas) => {
+    const xs = de(e), vis = x.ver.has(e) ? xs : xs.slice(0, max);
+    return vis.map(fila).join("") + (xs.length > vis.length
+      ? `<tr class="mas"><td colspan="4"><button class="lnk" data-a="excelVer" data-e="${e}">${mas(xs.length - vis.length)}</button></td></tr>` : "");
+  };
+  const filas = grupo("error", Infinity) + grupo("cambia", 5, k => (k === 1 ? "Ver el otro que cambia" : `Ver los otros ${k} que cambian`))
+    + grupo("nuevo", 5, k => (k === 1 ? "Ver el otro nuevo" : `Ver los otros ${k} nuevos`)) + grupo("repetido", Infinity)
+    + grupo("igual", 0, k => (k === 1 ? "Ver el igual" : `Ver los ${k} iguales`));
+  const cuenta = [["error", "con error", "con error"], ["cambia", "cambia", "cambian"], ["nuevo", "nuevo", "nuevos"], ["repetido", "repetido", "repetidos"], ["igual", "igual", "iguales"]]
+    .filter(([e]) => n(e)).map(([e, uno, varios]) => `<span${e === "error" ? ' class="e"' : ""}><b>${n(e)}</b> ${n(e) === 1 ? uno : varios}</span>`).join("");
+  const nota = n("error") ? `${n("error") === 1 ? "La fila con error no se sube" : `Las ${n("error")} filas con error no se suben`}. Corrígelas en el Excel y vuelve a subirlo, o guarda el resto.`
+    : guardables ? "Los cambios le llegan a cada cliente con el siguiente plan que le envíes." : "No hay nada que cambiar.";
+  // Todo igual (Iris): sin tabla ni «Guardar 0 cambios»; solo «Volver» y, si se quiere, ver los iguales.
+  if (x.rev.length && n("igual") === x.rev.length && !x.ver.has("igual"))
+    return `<div class="ph"><div><h2>Revisar el Excel</h2><p class="note">${esc(x.nombre)} · ${plural(x.rev.length, "fila", "filas")}.</p></div></div>
+    <p class="vacia">El Excel es igual que la biblioteca. No hay nada que guardar.
+      <button class="lnk" data-a="excelVer" data-e="igual">${n("igual") === 1 ? "Ver el igual" : `Ver los ${n("igual")} iguales`}</button></p>
+    <div class="bar-b"><span class="note"></span><div class="btns"><button class="btn" data-a="excelCancelar">Volver</button></div></div>`;
+  return `<div class="ph"><div><h2>Revisar el Excel</h2><p class="note">${esc(x.nombre)} · ${plural(x.rev.length, "fila", "filas")}. Aún no se ha guardado nada.</p></div></div>
+    ${x.rev.length ? `<div class="cuenta">${cuenta}</div>
+    <div class="tw"><table class="rev"><thead><tr><th>Fila</th><th>Estado</th><th>Ejercicio</th><th>Qué pasa</th></tr></thead><tbody>${filas}</tbody></table></div>`
+    : '<p class="vacia">El Excel no tiene filas con ejercicios.</p>'}
+    <div class="bar-b"><span class="note">${nota}</span>
+      <div class="btns"><button class="btn alt" data-a="excelCancelar">Cancelar</button>
+      <button class="btn" data-a="excelGuardar" ${guardables ? "" : "disabled"}>Guardar ${plural(guardables, "cambio", "cambios")}</button></div></div>`;
+}
+A.excelVer = b => { v.excel.ver.add(b.dataset.e); pintar(); };
+A.excelCancelar = () => { v.excel = null; v.pant = "bib"; pintar(); };
+// Los nuevos toman ids de la clínica (como fichaNueva): pide conexión. El editor se toma después de la espera.
+A.excelGuardar = async b => {
+  // Si una compañera ha cambiado la biblioteca mientras se revisaba, se vuelve a revisar antes de guardar nada.
+  const otra = revisarHoja(bib(), v.excel.filas);
+  if (JSON.stringify(otra) !== JSON.stringify(v.excel.rev)) {
+    v.excel.rev = otra;
+    pintar();
+    return aviso("La biblioteca ha cambiado mientras revisabas: mira la tabla otra vez antes de guardar.");
+  }
+  const { rev } = v.excel, nuevos = rev.filter(r => r.estado === "nuevo").length, cambios = rev.filter(r => r.estado === "cambia").length;
+  const n = nube;
+  b.disabled = true;
+  let ids;
+  try { ids = await Promise.all(Array.from({ length: nuevos }, () => idFicha(sb, n.clinica))); }
+  catch { b.disabled = false; return aviso("Para guardar hace falta conexión. Inténtalo en un momento."); }
+  if (!vigente(n)) return;
+  guardar(aplicarHoja(ed, rev, ids));
+  v.excel = null;
+  v.pant = "bib";
+  pintar();
+  aviso(`Biblioteca guardada: ${[cambios && plural(cambios, "cambio", "cambios"), nuevos && plural(nuevos, "ejercicio nuevo", "ejercicios nuevos")].filter(Boolean).join(" y ")}.`);
 };
 
 // ---------- F2 · Plan del cliente ----------
 
 // Clientes conocidos: los de planes generados y los que solo tienen borrador.
 const clientesConocidos = () => [...ed.clientes,
-  ...Object.entries(ed.borradores).filter(([id]) => !ed.clientes.some(c => c.id === id)).map(([id, b]) => ({ id, cli: b.cli }))];
+  ...Object.entries(ed.borradores).filter(([id]) => !ed.clientes.some(c => c.id === id)).map(([id, b]) => ({ id, nom: b.nom, ape: b.ape, cli: b.cli }))];
 
 const borrador = () => ed.borradores[v.cli];
 function guardarBorrador(b, repintar) {
@@ -293,9 +491,10 @@ function pantPlan() {
   if (v.dia >= b.dias.length) v.dia = Math.max(0, b.dias.length - 1);
   const d = b.dias[v.dia];
   return `<div class="ph"><div><h2>Plan de ${esc(b.cli.trim() || "cliente nuevo")}</h2>
-      <p class="note">Revisión ${b.rev}${anterior ? ` · parte de la del ${fecha(anterior.fecha)}` : ""}</p></div></div>
+      <p class="note">Plan ${b.rev}${anterior ? ` · parte del enviado el ${fecha(anterior.fecha)}` : ""}</p></div></div>
     <div class="cab">
-      <div class="f"><label for="p-cli">Cliente (nombre completo)</label><input class="inp" id="p-cli" data-c="pcli" value="${esc(b.cli)}">
+      <div class="f"><label for="p-nom">Nombre</label><input class="inp" id="p-nom" data-c="pnom" maxlength="${TOPES.nombre}" value="${esc(b.nom ?? b.cli)}"></div>
+      <div class="f"><label for="p-ape">Apellidos (opcional)</label><input class="inp" id="p-ape" data-c="pnom" maxlength="${TOPES.nombre}" value="${esc(b.ape)}">
         ${contador("c-pcli", b.cli, TOPES.nombre)}</div>
       <div class="f"><label for="p-rev">Revisar en</label>${selectRevisar(b.revisar)}</div>
     </div>
@@ -317,44 +516,53 @@ function pantClienteNuevo() {
   const enCurso = Object.entries(ed.borradores);
   return `<div class="ph"><h2>Nuevo plan</h2></div>
     <form class="form nuevo" id="form-cli">
-      <div class="f"><label for="n-cli">Cliente (nombre completo)</label><input class="inp" id="n-cli" maxlength="${TOPES.nombre * 2}" placeholder="Nombre y apellidos" required></div>
+      <div class="g2"><div class="f"><label for="n-nom">Nombre</label><input class="inp" id="n-nom" maxlength="${TOPES.nombre}" autocomplete="off" required></div>
+      <div class="f"><label for="n-ape">Apellidos (opcional)</label><input class="inp" id="n-ape" maxlength="${TOPES.nombre}" autocomplete="off"></div></div>
       <p class="note">Solo el nombre: sin teléfono ni correo. Si ya tiene planes, «Mis planes» → «Revisar» parte del último.</p>
       <div class="btns"><button class="btn">Empezar el plan</button></div>
     </form>
     ${enCurso.length ? `<div class="enCurso"><h3 class="blk">Planes sin terminar</h3>
-      ${enCurso.map(([id, x]) => `<button class="li" data-a="abrirBorrador" data-id="${id}"><span class="nm">${esc(x.cli.trim() || "Sin nombre")}</span><span class="tag">rev. ${x.rev}</span></button>`).join("")}</div>` : ""}`;
+      ${enCurso.map(([id, x]) => `<button class="li" data-a="abrirBorrador" data-id="${id}"><span class="nm">${esc(x.cli.trim() || "Sin nombre")}</span><span class="tag">Plan ${x.rev}</span></button>`).join("")}</div>` : ""}`;
 }
 
 document.addEventListener("submit", ev => {
   if (ev.target.id !== "form-cli") return;
   ev.preventDefault();
-  const nombre = $("n-cli").value.trim();
-  if (!nombre) return;
+  const nom = $("n-nom").value.trim(), ape = $("n-ape").value.trim();
+  if (!nom) return;
+  if (largo(nombreCompleto(nom, ape)) > TOPES.nombre) {
+    $("n-ape").focus();
+    return aviso(`Nombre y apellidos juntos: ${largo(nombreCompleto(nom, ape))} de ${TOPES.nombre} caracteres. Acórtalos.`);
+  }
   // Aviso de nombre repetido (Basti): misma comparación que nombreRepetido del núcleo.
-  const mismo = clientesConocidos().find(c => normal(c.cli) === normal(nombre));
-  if (!mismo) return empezar(nombre);
+  const mismo = clientesConocidos().find(c => normal(c.cli) === normal(nombreCompleto(nom, ape)));
+  if (!mismo) return empezar(nom, ape);
   abrirDialogo(`<h3>Ya tienes un cliente «${esc(mismo.cli)}»</h3>
     <p>¿Es la misma persona? Si es otra, se guarda aparte; para distinguirlas, añade un apellido o una inicial.</p>
     <div class="btns"><button class="btn" data-a="esMismo" data-id="${mismo.id}">Es la misma</button>
-    <button class="btn alt" data-a="esOtro" data-n="${esc(nombre)}">Es otra</button>
+    <button class="btn alt" data-a="esOtro" data-n="${esc(nom)}" data-ape="${esc(ape)}">Es otra</button>
     <button class="btn alt" data-a="cerrar">Cancelar</button></div>`);
 });
-A.esOtro = b => { cerrarDialogo(); empezar(b.dataset.n); };
+A.esOtro = b => { cerrarDialogo(); empezar(b.dataset.n, b.dataset.ape); };
 
-function empezar(nombre) {
-  const id = nuevoId(), b = borradorNuevo(id, nombre);
+function empezar(nom, ape) {
+  const id = nuevoId(), b = borradorNuevo(id, nom, ape);
   b.dias = [diaNuevo(0)];
   v.cli = id;
   v.dia = 0;
   guardarBorrador(b, true);
 }
 
-// Abre el borrador del cliente; si no tiene, uno nuevo a partir de su último plan.
+// Abre el borrador del cliente; si no tiene, uno nuevo a partir de su último plan, con el nombre que tiene ahora (el
+// plan lleva el de cuando se envió).
 function abrirCliente(id) {
   v.cli = id;
   v.dia = 0;
   v.pant = "plan";
-  if (!ed.borradores[id]) guardarBorrador(revisarDesde(ultimoPlan(ed, id)));
+  if (!ed.borradores[id]) {
+    const p = ultimoPlan(ed, id), c = ed.clientes.find(x => x.id === id) ?? p;
+    guardarBorrador(cambiarNombre(revisarDesde(p), c.nom ?? c.cli, c.ape));
+  }
   pintar();
   scrollTo(0, 0);
 }
@@ -372,10 +580,16 @@ function selectRevisar(revisar) {
     ${[...otra, ...propias].map(([f, t]) => `<option value="${f}" ${f === revisar ? "selected" : ""}>${t}</option>`).join("")}</select>`;
 }
 
-C.pcli = c => {
-  guardarBorrador({ ...borrador(), cli: c.value });
-  actualizarContador("c-pcli", c.value, TOPES.nombre);
-  document.querySelector(".ph h2").textContent = `Plan de ${c.value.trim() || "cliente nuevo"}`;
+// Nombre o apellidos: se guardan los dos como están escritos (cambiarNombre rehace el nombre completo). Sin nombre no
+// se guarda (como Nuevo plan); el contador, del nombre completo, que es lo que tiene tope.
+C.pnom = () => {
+  const vacio = !$("p-nom").value.trim();
+  if (vacio) return $("p-nom").setAttribute("aria-invalid", "true");
+  $("p-nom").removeAttribute("aria-invalid");
+  const b = cambiarNombre(borrador(), $("p-nom").value, $("p-ape").value);
+  guardarBorrador(b);
+  actualizarContador("c-pcli", b.cli, TOPES.nombre);
+  document.querySelector(".ph h2").textContent = `Plan de ${b.cli || "cliente nuevo"}`;
 };
 C.previsar = c => {
   const b = { ...borrador(), revisar: c.value };
@@ -434,7 +648,7 @@ const COLS = [
   ["peso", "Peso (kg)", 76, ["srp"]], ["des", "Descanso (s)", 80, ["srp", "t"]], ["esf", "Esfuerzo", 72, ["srp", "t"]],
 ];
 function columnasDe(ej) {
-  const regs = new Set(ej.map(e => ed.biblioteca[e.id]?.reg ?? "srp"));
+  const regs = new Set(ej.map(e => bib()[e.id]?.reg ?? "srp"));
   return COLS.filter(([, , , r]) => r.some(g => regs.has(g)));
 }
 
@@ -466,8 +680,8 @@ const celda = (e, k, bi, j, attrs, etiqueta, clase = "inp c") =>
   `<input class="${clase}" data-c="ej" data-k="${k}" data-b="${bi}" data-j="${j}" value="${esc(e[k])}" aria-label="${etiqueta}" ${attrs}>`;
 
 function filaEjercicio(b, e, bi, j, n, cols) {
-  const f = ed.biblioteca[e.id] ?? { n: "Ejercicio que ya no está", reg: "srp" };
-  const nm = esc(nombreFicha(f)), alt = alternativas(ed.biblioteca, f);
+  const f = bib()[e.id] ?? { n: "Ejercicio que ya no está", reg: "srp" };
+  const nm = esc(nombreFicha(f)), alt = alternativas(bib(), f);
   const no = '<span class="nd" aria-hidden="true">·</span>';   // columna que no va con este ejercicio
   const vacio = 'placeholder="—"';
   const campo = {
@@ -480,9 +694,10 @@ function filaEjercicio(b, e, bi, j, n, cols) {
   };
   return `<tr>
     <td class="mv"><button class="ico asa" data-b="${bi}" data-j="${j}" ${n === 1 ? "disabled" : ""} aria-label="Mover ${nm}: arrastra, o flechas arriba y abajo" title="Arrastra para mover">⠿</button></td>
-    <td class="nm"><b>${nm}</b>${f.archivada ? ' <small class="warn">borrado de la biblioteca</small>' : ""}
-      ${alt.length ? `<small>alternativa: ${alt.map(a => esc(nombreFicha(ed.biblioteca[a]))).join(", ")}</small>` : ""}
-      ${celda(e, "nota", bi, j, 'placeholder="Nota para este día (opcional)"', `Nota de ${nm}`, "inp")}</td>
+    <td class="nm"><b>${nm}</b>${f.oculta ? ' <small class="warn">oculto en la biblioteca</small>' : f.archivada && !f.base ? ' <small class="warn">borrado de la biblioteca</small>' : ""}
+      ${alt.length ? `<small>alternativa: ${alt.map(a => esc(nombreFicha(bib()[a]))).join(", ")}</small>` : ""}
+      <input class="inp" data-c="notaGen" data-id="${e.id}" value="${esc(b.notas?.[e.id])}" placeholder="Nota para todos los días (opcional)" aria-label="Nota de ${nm} para todos los días">
+      ${celda(e, "nota", bi, j, 'placeholder="Nota solo de este día (opcional)"', `Nota de ${nm} solo de este día`, "inp")}</td>
     ${cols.map(([k, , , r]) => `<td>${r.includes(f.reg) ? campo[k]() : no}</td>`).join("")}
     <td><button class="ico" data-a="ejQuitar" data-b="${bi}" data-j="${j}" aria-label="Quitar ${nm}">✕</button></td>
   </tr>`;
@@ -493,6 +708,12 @@ C.ej = c => editar(b => {
   const e = bloquesDelDia(b)[c.dataset.b].ej[c.dataset.j], k = c.dataset.k;
   const valor = ENTEROS.includes(k) ? entero(c) : c.value.trim() || undefined;
   if (valor === undefined) delete e[k]; else e[k] = valor;
+});
+// Nota general del ejercicio (borrador.notas, la misma en todos los días): al cliente le llega junto a la del día.
+C.notaGen = c => editar(b => {
+  const notas = { ...b.notas };
+  if (c.value.trim()) notas[c.dataset.id] = c.value; else delete notas[c.dataset.id];
+  if (Object.keys(notas).length) b.notas = notas; else delete b.notas;
 });
 C.peso = c => {
   const kg = c.value === "" ? null : Number(c.value);
@@ -568,13 +789,13 @@ A.ejQuitar = x => {
   let e, quedan;
   editar(b => { const ej = bloquesDelDia(b)[bi].ej; [e] = ej.splice(j, 1); quedan = idsDe(ej); }, true);
   quitado = { cli: v.cli, dia: v.dia, bi, j, e, quedan };
-  const f = ed.biblioteca[e.id];
+  const f = bib()[e.id];
   aviso(`«${f ? nombreFicha(f) : "Ejercicio"}» quitado`, { t: "Deshacer", a: "deshacer" });
 };
 A.deshacer = () => {
   const q = quitado;
   quitado = null;
-  $("aviso").hidden = true;
+  $("aviso").textContent = "";
   const b = q && ed.borradores[q.cli] && structuredClone(ed.borradores[q.cli]), ej = b?.dias[q.dia]?.bloques[q.bi]?.ej;
   if (!ej || idsDe(ej) !== q.quedan) return aviso("Ya no se puede deshacer: el bloque ha cambiado.");
   ej.splice(q.j, 0, q.e);
@@ -597,9 +818,9 @@ A.bloqueBorrarSi = x => { cerrarDialogo(); editar(b => bloquesDelDia(b).splice(N
 // ejercicio libre, nunca «Crear»: Enter no crea fichas sin querer (solo con clic, Tab + Enter o marcándolo con ↑ ↓).
 const buscadorDe = sug => $(`buscar-${sug.id.slice(4)}`);
 const idsDelDia = d => new Set(d.bloques.flatMap(x => x.ej.map(e => e.id)));
-// Hay una ficha que se llama igual que el texto: entonces no se ofrece «Crear».
-const hayIgual = (vivas, texto) => vivas.some(([, f]) => normal(f.n) === normal(texto));
-const catDeBloque = bloque => CAT_DE_BLOQUE[normal(bloque.n)];
+// Hay una ficha que se llama igual que el texto (en fichas: las vivas y las ocultas): entonces no se ofrece «Crear».
+const hayIgual = (fichas, texto) => { const t = normal(texto); return fichas.some(([, f]) => normal(f.n) === t); };
+const zonaDeBloque = bloque => ZONA_DE_BLOQUE[normal(bloque.n)];
 function marcar(sug, op) {
   for (const o of sug.querySelectorAll("[role=option]")) o.setAttribute("aria-selected", o === op);
   const c = buscadorDe(sug);
@@ -615,11 +836,12 @@ function ocultarSug(sug) {
 C.buscarEj = c => {
   const bi = c.dataset.b, sug = $(`sug-${bi}`), texto = c.value.trim();
   if (!texto) return ocultarSug(sug);
-  const enElDia = idsDelDia(borrador().dias[v.dia]), vivas = fichasVivas();
-  const hay = vivas.filter(([, f]) => coincide(f, texto)).slice(0, 8);
-  const igual = hayIgual(vivas, texto);
+  const enElDia = idsDelDia(borrador().dias[v.dia]), todas = [...fichasVivas(), ...fichasOcultas()];
+  // Los ocultos también salen (Iris), con «oculto»: al añadirlo vuelve a la biblioteca.
+  const hay = todas.filter(([, f]) => coincide(f, texto)).slice(0, 8);
+  const igual = hayIgual(todas, texto);
   sug.innerHTML = hay.map(([id, f], k) => `<button role="option" id="sug-${bi}-${k}" tabindex="-1" data-a="ejAnadir" data-b="${bi}" data-id="${id}" ${enElDia.has(id) ? 'disabled aria-disabled="true"' : ""}>
-      <span>${esc(nombreFicha(f))}</span><span class="tag">${enElDia.has(id) ? "ya está en este día" : CATS[f.cat] ?? ""}</span></button>`).join("")
+      <span>${esc(nombreFicha(f))}</span><span class="tag">${enElDia.has(id) ? "ya está en este día" : f.oculta ? "oculto · vuelve a la biblioteca" : nombreZona(claveZona(f))}</span></button>`).join("")
     + (igual ? "" : `<button role="option" id="sug-${bi}-crear" class="crear" data-a="ejCrear" data-b="${bi}">+ Crear «${esc(texto)}» en la biblioteca</button>`);
   sug.hidden = !sug.innerHTML;
   c.setAttribute("aria-expanded", !sug.hidden);
@@ -658,19 +880,22 @@ document.addEventListener("focusout", ev => {
 const BASE = { srp: { series: 3, reps: "10", des: DESCANSO }, t: { des: DESCANSO }, chk: {} };
 const CAMPOS_DEF = { srp: ["series", "reps", "des"], t: ["series", "desc", "des"], chk: ["series", "reps", "des"] };
 function entradaDe(id) {
-  const f = ed.biblioteca[id], def = f.def ?? {};
+  const f = bib()[id], def = f.def ?? {};
   return { id, ...BASE[f.reg], ...Object.fromEntries(CAMPOS_DEF[f.reg].filter(k => def[k] !== undefined).map(k => [k, def[k]])) };
 }
 function anadir(bi, id) {
   editar(b => bloquesDelDia(b)[bi].ej.push(entradaDe(id)), true);
   $(`buscar-${bi}`)?.focus();
 }
-A.ejAnadir = x => anadir(x.dataset.b, x.dataset.id);
-// Crear desde el plan: la categoría sale del nombre del bloque (Movilidad, Cardio, Fuerza, Core; si no, Fuerza).
-// Devuelve el id de la ficha nueva o null.
+A.ejAnadir = x => {
+  if (bib()[x.dataset.id]?.oculta) ocultar(x.dataset.id, false);
+  anadir(x.dataset.b, x.dataset.id);
+};
+// Crear desde el plan: la zona sale del nombre si está en la biblioteca de base y, si no, del bloque (Movilidad, Cardio,
+// Core); si tampoco, sin zona. Devuelve el id de la ficha nueva o null.
 async function crearEnBloque(bi, texto, boton) {
-  const cat = catDeBloque(borrador().dias[v.dia].bloques[bi]) ?? "fue";
-  const r = await fichaNueva({ n: texto, cat, reg: REG_DE_CAT[cat] }, boton);
+  const z = zonaDe(texto), zona = z >= 0 ? z : zonaDeBloque(borrador().dias[v.dia].bloques[bi]);
+  const r = await fichaNueva({ n: texto, ...(zona !== undefined && { zona }), reg: REG_DE_ZONA[zona] ?? "srp" }, boton);
   if (!r) return null;
   guardar(r.editor);
   aviso(`«${texto}» añadido a la biblioteca. Completa su ficha (vídeo, indicaciones) en Biblioteca.`);
@@ -686,10 +911,12 @@ A.ejCrear = async x => {
 // que ya estaban en el día, desactivadas. En el ordenador sigue el buscador con sugerencias de arriba.
 const TACTIL = matchMedia("(pointer:coarse)"), tactil = () => TACTIL.matches;
 // antes: ids del día al abrir. Uno que está en el bloque y no estaba antes se ha añadido desde el panel («hecho»).
-let pick = null;   // { bi, cat, antes }
+let pick = null;   // { bi, zona, antes }
 A.pickAbrir = x => {
   const bi = Number(x.dataset.b), d = borrador().dias[v.dia], bloque = d.bloques[bi];
-  pick = { bi, cat: catDeBloque(bloque) ?? "", antes: idsDelDia(d) };
+  // Empieza filtrado por la zona del bloque, si tiene ejercicios (Fuerza no es una zona: todos).
+  const z = String(zonaDeBloque(bloque));
+  pick = { bi, zona: fichasVivas().some(([, f]) => claveZona(f) === z) ? z : "", antes: idsDelDia(d) };
   abrirDialogo(`<div class="ph"><div><h3>Añadir a ${esc(bloque.n.trim() || "este bloque")}</h3>
       <p class="note">${esc(d.n || `Día ${v.dia + 1}`)} · toca los que quieras; se añaden al final del bloque</p></div>
       <button class="btn" data-a="cerrar">Listo</button></div>
@@ -715,15 +942,16 @@ function pintarPick() {
       ${hecho ? '<span class="tag">Añadido · tócalo para quitarlo</span>' : ya ? '<span class="tag">Ya está en este día</span>' : ""}
       <span class="mas" aria-hidden="true">${hecho || ya ? "✓" : "+"}</span></button>`;
   };
-  $("pick-cats").innerHTML = chipsCat("pickCat", pick.cat);
-  opc.innerHTML = vivas.filter(([, f]) => (!pick.cat || f.cat === pick.cat) && coincide(f, q)).map(fila).join("")
-    + (q && !hayIgual(vivas, q) ?`<button class="op crear" data-a="pickCrear" ${lleno ? "disabled" : ""}><span class="nm">+ Crear «${esc(q)}» en la biblioteca</span></button>` : "");
+  if (!vivas.some(([, f]) => claveZona(f) === pick.zona)) pick.zona = "";
+  $("pick-cats").innerHTML = chipsZona("pickZona", pick.zona);
+  opc.innerHTML = vivas.filter(([, f]) => (!pick.zona || claveZona(f) === pick.zona) && coincide(f, q)).map(fila).join("")
+    + (q && !hayIgual([...vivas, ...fichasOcultas()], q) ?`<button class="op crear" data-a="pickCrear" ${lleno ? "disabled" : ""}><span class="nm">+ Crear «${esc(q)}» en la biblioteca</span></button>` : "");
   opc.scrollTop = scroll;
   $("pick-n").textContent = `${total} de ${TOPES.ejercicios} este día`;
 }
-A.pickCat = x => { pick.cat = x.dataset.cat; pintarPick(); };
-// Al escribir se busca en todas las categorías: con la del bloque marcada, uno de otra no saldría y «Crear» lo duplicaría.
-C.pickBuscar = c => { if (c.value.trim()) pick.cat = ""; pintarPick(); };
+A.pickZona = x => { pick.zona = x.dataset.z; pintarPick(); };
+// Al escribir se busca en todas las zonas: con la del bloque marcada, uno de otra no saldría y «Crear» lo duplicaría.
+C.pickBuscar = c => { if (c.value.trim()) pick.zona = ""; pintarPick(); };
 A.pickTocar = x => {
   const id = x.dataset.id;
   if (!bloquePick()) return pintarPick();
@@ -747,8 +975,8 @@ A.pickCrear = async x => {
 // Fila de una pauta (título, texto y ✕): campo y quitar = handlers del plan (pauta) o de las guardadas (pautaG).
 // guardable: en el plan, botón para pasarla a las guardadas.
 const filaPauta = (p, i, campo, quitar, guardable) => `<div class="pauta">
-    <input class="inp" data-c="${campo}" data-i="${i}" data-k="t" value="${esc(p.t)}" placeholder="Título" aria-label="Título de la pauta">
-    <textarea class="inp" data-c="${campo}" data-i="${i}" data-k="x" placeholder="Texto" aria-label="Texto de la pauta">${esc(p.x)}</textarea>
+    <input class="inp" data-c="${campo}" data-i="${i}" data-k="t" maxlength="60" value="${esc(p.t)}" placeholder="Título" aria-label="Título de la pauta">
+    <textarea class="inp" data-c="${campo}" data-i="${i}" data-k="x" maxlength="${TOPES.pauta}" placeholder="Texto" aria-label="Texto de la pauta">${esc(p.x)}</textarea>
     <div class="pacc">${guardable ? `<button class="ico" data-a="pautaGuardar" data-i="${i}" title="Guardar en mis pautas" aria-label="Guardar en mis pautas">☆</button>` : ""}
     <button class="ico" data-a="${quitar}" data-i="${i}" aria-label="Quitar pauta">✕</button></div></div>`;
 
@@ -768,7 +996,11 @@ function pintarPautasPlan(b) {
 }
 C.pauta = c => editar(b => { b.pautas[c.dataset.i][c.dataset.k] = c.value; });
 A.pautaQuitar = x => editar(b => b.pautas.splice(Number(x.dataset.i), 1), true);
+// Tope de pautas por plan: al añadir una más, aviso en vez de añadirla.
+const pautasLlenas = () => borrador().pautas.length >= TOPES.pautas
+  && (aviso(`Un plan lleva como mucho ${TOPES.pautas} pautas. Quita alguna para añadir otra.`), true);
 A.pautaCopiar = x => {
+  if (pautasLlenas()) return;
   const p = ed.pautas.find(q => q.id === x.dataset.id);
   editar(b => b.pautas.push({ t: p.t, x: p.x }), true);
 };
@@ -781,6 +1013,7 @@ A.pautaGuardar = x => {
   aviso(`«${p.t.trim()}» guardada en tus pautas.`);
 };
 A.pautaPropia = () => {
+  if (pautasLlenas()) return;
   const b = editar(b => b.pautas.push({ t: "", x: "" }), true);
   document.querySelector(`[data-c="pauta"][data-i="${b.pautas.length - 1}"]`)?.focus();
 };
@@ -827,8 +1060,21 @@ async function abrirVista(plan) {
 }
 A.vistaPrevia = () => { const p = planDelBorrador(); if (p) abrirVista(p); };
 
-A.generar = async () => {
+// Lo más que guarda Supabase de un enlace corto: 100 000 caracteres cifrados (esquema.sql, tabla enlaces), unos 73 KB
+// del enlace sin cifrar. Con los topes no se llega ni con todo lleno (Basti, 2026-12-08); si un plan se pasa, no se
+// genera: se dice cuánto ocupa y qué acortar.
+const MAX_PLAN = 73 * 1024;
+async function planParaGenerar() {
   const plan = planDelBorrador();
+  if (!plan) return null;
+  const n = (await aEnlace(plan)).length;
+  if (n <= MAX_PLAN) return plan;
+  abrirDialogo(`<h3>El plan es demasiado grande</h3><p>Ocupa ${kb(n)} y el máximo es ${kb(MAX_PLAN)}. Acorta las notas, las indicaciones de los ejercicios o las pautas.</p>
+    <div class="btns"><button class="btn" data-a="cerrar">Volver al plan</button></div>`);
+  return null;
+}
+A.generar = async () => {
+  const plan = await planParaGenerar();
   if (!plan) return;
   guardar(guardarGenerado(ed, plan, hoy()));
   await mostrarGenerado(plan);
@@ -848,12 +1094,12 @@ function pantGenerar() {
   const enviar = corto ?? url, visto = enviar.length > 140 ? `${enviar.slice(0, 90)}…${enviar.slice(-30)}` : enviar;
   const total = entradas(plan).length;
   return `<div class="ph"><div><h2>Plan de ${esc(plan.cli)} · listo</h2>
-      <p class="note">Revisión ${plan.rev} · ${fecha(plan.fecha)} · ${plan.dias.length} ${plan.dias.length === 1 ? "día" : "días"} · ${total} ${total === 1 ? "ejercicio" : "ejercicios"} · ${plan.pautas.length} ${plan.pautas.length === 1 ? "pauta" : "pautas"}</p></div>
+      <p class="note">Plan ${plan.rev} · ${fecha(plan.fecha)} · ${plan.dias.length} ${plan.dias.length === 1 ? "día" : "días"} · ${total} ${total === 1 ? "ejercicio" : "ejercicios"} · ${plan.pautas.length} ${plan.pautas.length === 1 ? "pauta" : "pautas"}</p></div>
       <button class="btn alt sm" data-a="volverEditar">← Volver a editar</button></div>
     <div class="gen">
       <div class="form">
         <div class="f"><span class="lbl">Enlace del plan</span><div class="link" title="${esc(enviar)}">${esc(visto)}</div></div>
-        ${corto ? '<p class="note">Caduca en 30 días. Si no lo abre a tiempo, reenvíalo desde Mis planes.</p>'
+        ${corto ? `<p class="note">Caduca en 30 días. Si no lo abre a tiempo, reenvíalo desde Mis planes. Ocupa ${kb(n)} de ${kb(MAX_PLAN)}.</p>`
         : `<div><div class="meter${cabe ? "" : " over"}" role="meter" aria-valuemin="0" aria-valuemax="${MAX_ENLACE}" aria-valuenow="${n}" aria-label="Tamaño del enlace">
           <i style="width:${Math.min(100, (n / MAX_ENLACE) * 100)}%"></i></div>
           <p class="note">${kb(n)} de ${kb(MAX_ENLACE)} · ${cabe ? "cabe en WhatsApp y correo." : '<span class="warn">demasiado largo para enviarlo como enlace. Envía el archivo .plan o quita ejercicios o pautas.</span>'}</p>
@@ -866,7 +1112,7 @@ function pantGenerar() {
         </div>
       </div>
       <div class="box"><p class="t">Antes de enviarlo</p><div class="chk">
-        <div><span class="okc">✓</span>Guardado en Mis planes como revisión&nbsp;${plan.rev}</div>
+        <div><span class="okc">✓</span>Guardado en Mis planes como plan&nbsp;${plan.rev}</div>
         <div><span class="okc">✓</span>${corto ? "Fichas, pautas y nota van cifradas: solo las lee quien tenga el enlace"
           : "Fichas, pautas y nota van dentro del enlace: no hay nada que publicar"}</div>
         ${plan.rev > 1 ? '<div><span class="okc">✓</span>Los ejercicios que siguen conservan su historial en el móvil del cliente</div>' : ""}
@@ -896,7 +1142,7 @@ A.compartirEnlace = async () => {
 };
 A.descargarPlan = () => {
   const { plan } = v.gen;
-  descargar(`plan-${normal(plan.cli).replace(/[^a-z0-9]+/g, "-")}-rev${plan.rev}.plan`, exportarPlan(plan));
+  descargar(`plan-${slug(plan.cli)}-rev${plan.rev}.plan`, exportarPlan(plan));
 };
 A.vistaGenerado = () => abrirVista(v.gen.plan);
 
@@ -910,16 +1156,16 @@ function pantPlanes() {
   return `${copiaVieja() ? bannerCopia() : ""}
     <div class="ph"><h2>Mis planes · ${filas.length} ${filas.length === 1 ? "cliente" : "clientes"}</h2>
       ${filas.length ? `<input class="inp" id="buscar-cli" type="search" data-c="buscarCli" placeholder="Buscar cliente…" aria-label="Buscar cliente" style="max-width:18em">` : ""}</div>
-    ${filas.length ? `<div class="tw"><table class="mp"><thead><tr><th>Cliente</th><th>Último plan</th><th>Revisión</th><th>Revisar en</th><th><span class="vh">Acciones</span></th></tr></thead><tbody>
+    ${filas.length ? `<div class="tw"><table class="mp"><thead><tr><th>Cliente</th><th>Último plan</th><th>Enviado</th><th>Revisar en</th><th><span class="vh">Acciones</span></th></tr></thead><tbody>
       ${filas.map(({ c, p }) => `<tr data-n="${esc(normal(c.cli))}">
         <td><b>${esc(c.cli)}</b>${repetidos.has(c.id) ? `<small>desde ${fecha(c.alta)} · ${nPlanes(c.id)} ${nPlanes(c.id) === 1 ? "plan" : "planes"}</small>` : ""}
-          ${ed.borradores[c.id] ? `<small class="warn">revisión ${ed.borradores[c.id].rev} sin generar</small>` : ""}</td>
-        <td>${fecha(p.fecha)}</td><td>${p.rev}</td>
+          ${ed.borradores[c.id] ? `<small class="warn">plan ${ed.borradores[c.id].rev} sin generar</small>` : ""}</td>
+        <td>Plan ${p.rev}</td><td>${fecha(p.fecha)}</td>
         <td>${!p.revisar ? '<span class="nd">—</span>' : p.revisar < hoy() ? '<span class="warn">vencida</span>' : fecha(p.revisar)}</td>
         <td class="a"><button class="btn sm" data-a="revisar" data-id="${c.id}">${ed.borradores[c.id] ? "Seguir" : "Revisar"}</button>
           <button class="btn alt sm" data-a="reenviar" data-id="${c.id}">Reenviar</button></td></tr>`).join("")}
       </tbody></table></div>
-      <p class="note" style="margin-top:8px">«Reenviar» hace un enlace nuevo, válido 30 días (por si el cliente lo perdió o caducó). «Revisar» abre el plan con una revisión nueva.</p>`
+      <p class="note" style="margin-top:8px">«Reenviar» hace un enlace nuevo, válido 30 días (por si el cliente lo perdió o caducó). «Revisar» empieza el plan siguiente a partir del último.</p>`
     : '<p class="note">Aún no has generado ningún plan. Empieza en «Nuevo plan».</p>'}`;
 }
 C.buscarCli = c => { for (const tr of document.querySelectorAll(".mp tbody tr")) tr.hidden = !tr.dataset.n.includes(normal(c.value)); };
@@ -957,7 +1203,7 @@ function textoCopia() {
 // La copia es de cada navegador (`ultimaCopia` no es una fila): el aviso le sale a cada fisio.
 const bannerCopia = () => `<div class="banner"><span><b>Haz una copia del equipo.</b> Descárgala cada semana y guárdala en tu nube o en un pendrive.</span>
   <button class="btn sm" data-a="descargarCopia">Descargar copia</button></div>`;
-const resumenEditor = e => `${plural(Object.values(e.biblioteca).filter(f => !f.archivada).length, "ejercicio", "ejercicios")}, `
+const resumenEditor = e => `${plural(Object.entries(e.biblioteca).filter(([id, f]) => !esBase(id) && !f.archivada).length, "ejercicio", "ejercicios")}, `
   + `${plural(e.pautas.length, "pauta", "pautas")}, ${plural(e.clientes.length, "cliente", "clientes")} y ${plural(e.planes.length, "plan", "planes")}`;
 
 A.copia = () => abrirDialogo(`<h3>Copia del equipo</h3>
@@ -969,7 +1215,7 @@ A.copia = () => abrirDialogo(`<h3>Copia del equipo</h3>
 
 function descargar(nombre, texto) {
   const a = document.createElement("a");
-  a.href = URL.createObjectURL(new Blob([texto], { type: "application/json" }));
+  a.href = URL.createObjectURL(texto instanceof Blob ? texto : new Blob([texto], { type: "application/json" }));
   a.download = nombre;
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
@@ -1137,13 +1383,13 @@ function repintar() {
 
 // Qué es una fila, para el aviso de choque.
 function queEs(f) {
-  const local = f.tipo === "ficha" ? ed.biblioteca[f.id] : f.tipo === "borrador" ? ed.borradores[f.id] : null;
+  const local = f.tipo === "ficha" ? bib()[f.id] : f.tipo === "borrador" ? ed.borradores[f.id] : null;
   const d = f.datos ?? local ?? {};
-  if (f.tipo === "ficha") return `el ejercicio «${nombreFicha({ n: d.n ?? "" })}»`;
+  if (f.tipo === "ficha") return `el ejercicio «${nombreFicha({ n: d.n ?? bib()[f.id]?.n ?? "" })}»`;   // de base: sin n si no lo cambió
   if (f.tipo === "pauta") return `la pauta «${d.t ?? ""}»`;
   if (f.tipo === "borrador") return `el plan sin generar de ${d.cli ?? "un cliente"}`;
   if (f.tipo === "cliente") return `el cliente ${d.cli ?? ""}`;
-  return `el plan de ${d.cli ?? "un cliente"} (revisión ${f.id.split(":")[1]})`;
+  return `el plan de ${d.cli ?? "un cliente"} (plan ${f.id.split(":")[1]})`;
 }
 
 // Una compañera ha guardado algo que tengo cambiado sin subir: se queda una de las dos versiones, no se mezclan.
@@ -1174,11 +1420,12 @@ A.choqueMia = () => {
 const SESION_CERRADA = "La sesión se ha cerrado. Vuelve a entrar: tus cambios siguen guardados en este navegador.";
 
 // La copia de la nube en este navegador, o null si no hay o no se puede leer (entonces se baja entera al conectar).
+// Una de antes de las zonas y los apellidos sale migrada (en la nube se queda como está hasta que se cambie).
 function leerCopiaNube() {
   try {
     const c = JSON.parse(localStorage.getItem(CLAVE_NUBE));
     validarEditor(c.editor);
-    return c;
+    return { ...c, editor: migrarEditor(c.editor) };
   } catch {
     return null;
   }
@@ -1477,9 +1724,11 @@ function leerLocal() {
 }
 
 // Añade a la clínica un editor (el de este navegador o una copia) sin quitar ni cambiar nada de lo que hay. Los ids
-// de sus fichas los da la clínica (ver idsAlSubir), así que pide conexión. Devuelve si se ha guardado.
-async function subirEditor(origen) {
-  const ids = Object.keys(origen.biblioteca);
+// de sus fichas los da la clínica (ver idsAlSubir), así que pide conexión. Devuelve si se ha guardado. Lo de antes
+// de las zonas y los apellidos sube migrado.
+async function subirEditor(antes) {
+  const origen = migrarEditor(antes);
+  const ids = Object.keys(origen.biblioteca).filter(id => !esBase(id));   // los de base tienen el mismo id en todas
   const pedir = n => Promise.all(Array.from({ length: n }, () => idFicha(sb, nube.clinica)));
   let mapa = {};
   try {
@@ -1530,6 +1779,13 @@ function ofrecerLocal() {
 }
 
 // ---------- Inicio ----------
+
+// Lo que usa el editor del móvil (movil.js), que pinta otras pantallas sobre los mismos datos y acciones.
+export { ed, bib, seVe, ocultar, notaBase, fichasOcultas, hayIgual, v, A, C, esc, hoy, isoDe, deIso, guardar, aviso, abrirDialogo, cerrarDialogo, clientesConocidos, abrirCliente,
+  empezar, urlDe, cortoDe, abrirVista, MAX_ENLACE, pintar, diaNuevo, entradaDe, planDelBorrador, nube, fichaNueva, cambiarFicha,
+  notaVideo, conPautas, textoCopia, cargarClinica, planParaGenerar, editar, SEMANAS, fecha, formatear, diasDesde, nombreFicha };
+iniciarMovil();
+MOVIL.addEventListener("change", () => { cerrarDialogo(); pintar(); });
 
 navigator.storage?.persist?.();   // que el navegador no borre la copia de la nube por falta de espacio
 const copiaNube = leerCopiaNube();

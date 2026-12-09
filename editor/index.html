@@ -2,7 +2,7 @@
 <html lang="es">
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://bvmyekbvhtliodggnhif.supabase.co wss://bvmyekbvhtliodggnhif.supabase.co; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
 <title>EguneEdit</title>
 <meta name="theme-color" media="(prefers-color-scheme: light)" content="#eceee8">
 <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0f1714">
@@ -10,11 +10,13 @@
 <link rel="icon" href="iconos/icono-192.png">
 <link rel="apple-touch-icon" href="iconos/apple-touch-icon.png">
 <link rel="stylesheet" href="editor.css">
+<link rel="stylesheet" href="movil.css">
 <script defer src="vendor/supabase.js"></script>
 <script type="module" src="editor.js"></script>
 
 <div id="ed" class="ed"></div>
 <div id="capa" hidden><div class="dim" data-a="cerrar"></div><div class="dlg" role="dialog" aria-modal="true"></div></div>
-<div id="aviso" role="status" hidden></div>
+<div id="aviso" role="status"></div>
 <input id="archivo" type="file" accept=".json,application/json" hidden>
+<input id="archivo-xlsx" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden>
 <noscript>El editor necesita JavaScript.</noscript>

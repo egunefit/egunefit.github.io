@@ -130,9 +130,6 @@ textarea.inp{min-height:72px;resize:vertical;line-height:1.4}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
 .chip{font-size:15px;font-weight:600;min-height:44px;border:1.5px solid var(--accent);color:var(--accent);border-radius:22px;padding:0 14px;background:transparent}
 .chip[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
-.freeln{display:flex;gap:8px}
-.freeln .inp{flex:1;min-width:0}
-.freeln .mbtn{width:auto;min-height:44px}
 .seg{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 .seg button{min-height:44px;border-radius:8px;border:1.5px solid var(--ctl);background:transparent;font-weight:600}
 .seg button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
@@ -249,3 +246,39 @@ body.con-descanso #app{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 100
 .sw[aria-checked="true"] i{background:var(--accent);border-color:var(--accent)}
 .sw[aria-checked="true"] i::after{transform:translateX(20px);background:var(--accent-ink)}
 @media (prefers-reduced-motion:reduce){.sw i,.sw i::after{transition:none}}
+
+/* C4 · Cambiar por: buscador y biblioteca de referencia (Iris, 2026-12-08; maqueta c4-biblioteca, c4.css). */
+
+/* Campo «U otro ejercicio»: al enfocarlo sube arriba de la pantalla para que las sugerencias quepan sobre el teclado */
+#c-propio{scroll-margin-top:12px}
+
+/* Sugerencias al escribir y filas de la lista: la misma fila (.opc) */
+.sugs{margin-top:4px;border:1px solid var(--line);border-radius:8px;background:var(--card);overflow:hidden}
+.opc{display:flex;align-items:center;gap:10px;width:100%;min-height:44px;padding:6px 12px;border:0;border-top:1px solid var(--line);
+  background:none;text-align:left;font-size:16px;color:var(--ink)}
+.opc:first-child{border-top:0}
+.opc .nm{flex:1;min-width:0;overflow-wrap:anywhere}
+.opc .nm b{font-weight:700}
+.opc .nm small{display:block;font-size:13px;color:var(--mute)}
+.opc .reg{flex:none;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--mute)}
+.opc .reg.ya{color:var(--accent);font-weight:600}
+.opc[aria-selected="true"]{background:color-mix(in srgb,var(--accent) 12%,transparent)}   /* con flechas del teclado */
+.opc.tal{color:var(--accent);font-weight:600}
+.sugs .vacio{padding:10px 12px;font-size:14px;color:var(--mute)}
+
+/* «Ver la biblioteca» y la lista por zona */
+.verbib{display:flex;align-items:center;gap:6px;text-decoration:none}
+.verbib span{text-decoration:underline}
+.verbib::after{content:"▸";display:inline-block;transition:transform .15s}
+.verbib[aria-expanded="true"]::after{transform:rotate(90deg)}
+.bib{border-top:1px solid var(--line)}
+.bib details{border-bottom:1px solid var(--line)}
+.bib summary{list-style:none;display:flex;align-items:center;gap:8px;min-height:48px;cursor:pointer;
+  font:700 17px var(--head);text-transform:uppercase;letter-spacing:.04em}
+.bib summary::-webkit-details-marker{display:none}
+.bib summary .n{margin-left:auto;font:400 13px var(--body);text-transform:none;letter-spacing:0;color:var(--mute)}
+.bib summary::after{content:"▸";width:16px;text-align:center;transition:transform .15s}
+.bib details[open] summary::after{transform:rotate(90deg)}
+.bib .tuyo{font:600 12px var(--body);text-transform:none;letter-spacing:0;color:var(--accent)}
+.bib .opcs{margin:0 0 10px;border:1px solid var(--line);border-radius:8px;background:var(--card);overflow:hidden}
+@media (prefers-reduced-motion:reduce){.verbib::after,.bib summary::after{transition:none}}

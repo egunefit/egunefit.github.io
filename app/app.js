@@ -1,5 +1,6 @@
 // App del cliente. Pantallas de la maqueta de Iris: C1-C8 y E1-E5. La lógica sin pantallas está en nucleo.js.
-import { ErrorPlan, DESCANSO, TOPES, deEnlace, deCorto, descifrar, leerArchivo, comparar, diferencias, aplicarPlan, estadoVacio, validarEstado, registrar, exportarCopia, exportarTabla, idYouTube, urlVideo, tiempoDe, idPropio, cuenta, coma } from "./nucleo.js";
+import { ErrorPlan, DESCANSO, TOPES, deEnlace, deCorto, descifrar, leerArchivo, comparar, diferencias, aplicarPlan, estadoVacio, validarEstado, registrar, exportarCopia, exportarTabla, idYouTube, urlVideo, tiempoDe, idPropio, cuenta, coma, normal } from "./nucleo.js";
+import { ZONAS, BIBLIOTECA, buscarEjercicio, sinonimoDe, zonaDe, entradaDe, palabras } from "./biblioteca.js";
 import { SUPABASE_URL, SUPABASE_CLAVE } from "./config.js";
 
 const CLAVE = "plan-entreno";
@@ -52,7 +53,7 @@ const leerAjustes = () => {
 let ajustes = leerAjustes();
 const ponerAjuste = (k, v) => { ajustes = { ...ajustes, [k]: v }; try { if (!vista) localStorage.setItem(AJUSTES, JSON.stringify(ajustes)); } catch { /* vale hasta cerrar */ } };
 const ponerTema = t => globalThis.aplicarTema?.(t);
-const VERSION = "1 dic 2026";   // fecha de la publicación: cambiarla al publicar (README, «Estado»)
+const VERSION = "9 dic 2026";   // fecha de la publicación: cambiarla al publicar (README, «Estado»)
 // Rueda de Ajustes (Iris): forma de Lucide «settings» (ISC), 24 px en un toque de 44.
 const RUEDA = `<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
   <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/>
@@ -1162,6 +1163,7 @@ function pantallaEjercicio(e, foco) {
   // Las alternativas de la fisio y los propios que el cliente ya ha usado en lugar de este ejercicio.
   const propios = Object.entries(estado.propios ?? {}).filter(([, p]) => p.o === e.id).map(([x]) => x);
   const opciones = [e.id, ...(orig.alt ?? []).filter(x => plan.fichas[x]), ...propios];
+  if (!opciones.includes(id)) opciones.push(id);   // otra ficha del plan elegida en la biblioteca («en tu plan»)
   const seg = f.reg === "t" ? tiempo(e) : 0;
   const t = f.reg === "t" ? `<div><span class="lbl">${e.series ? "Tiempo de cada serie" : "Tiempo"}</span><div class="step">
     <button data-a="tiempo" data-d="-1" aria-label="Menos tiempo">−</button>
@@ -1187,14 +1189,17 @@ function pantallaEjercicio(e, foco) {
         ? `<div class="dolor-aviso"><b>Has parado por dolor.</b> El resto del entreno puedes seguirlo.${plan.nota ? ` Nota: «${esc(plan.nota)}»` : ""}</div>
           <button class="mbtn alt" data-a="sinDolor">Quitar el aviso de dolor</button>`
         : '<button class="mbtn dolor" data-a="dolor">Me duele, paro</button>'}
-      ${orig.reg !== "chk" || opciones.length > 1 ? `<div id="cambiar" class="grid">${opciones.length > 1 ? `<div><span class="lbl">Cambiar por</span><div class="chips">${opciones.map(x =>
+      <div id="cambiar" class="grid">${opciones.length > 1 ? `<div><span class="lbl">Cambiar por</span><div class="chips">${opciones.map(x =>
         `<button class="chip" data-a="cambiar" data-x="${esc(x)}" aria-pressed="${x === id}">${esc(ficha(x).n)}</button>`).join("")}</div></div>` : ""}
         ${orig.reg !== "chk" ? `<div><label class="lbl" for="c-propio">${opciones.length > 1 ? "U otro ejercicio" : "Cambiar por otro ejercicio"}</label>
-          <div class="freeln"><input class="inp" id="c-propio" maxlength="${TOPES.nombre}" placeholder="Escribe el nombre" enterkeyhint="done" autocomplete="off">
-          <button class="mbtn alt" data-a="propio">Usar</button></div></div>` : ""}
+          <input class="inp" id="c-propio" maxlength="${TOPES.nombre}" placeholder="Escribe o busca en la biblioteca" enterkeyhint="done" autocomplete="off"
+            role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="sugs">
+          <div class="sugs" id="sugs" role="listbox" aria-label="Ejercicios de la biblioteca" hidden></div></div>` : ""}
+        <button class="lnk verbib" data-a="verbib" aria-expanded="false" aria-controls="bib"><span>Ver la biblioteca</span></button>
+        <div class="bib" id="bib" hidden></div>
         ${id !== e.id ? `<div class="seg"><button data-a="soloHoy" aria-pressed="${!estado.cambios[e.id]}">Solo hoy</button>
           <button data-a="fijo" aria-pressed="${!!estado.cambios[e.id]}">Fijo</button></div>`
-          : '<p class="note">El cambio vale solo para hoy; luego puedes dejarlo fijo. Lleva su propio peso y su historial.</p>'}</div>` : ""}
+          : '<p class="note">El cambio vale solo para hoy; luego puedes dejarlo fijo. Lleva su propio peso y su historial.</p>'}</div>
       <div><span class="lbl">Últimas sesiones</span>${historial.length
         ? `<ul class="hist">${historial.map(x => lineaHistorial(x, e)).join("")}</ul>`
         : `<p class="note">${presc ? "Primera vez: empieza con la pauta." : "Primera vez."}</p>`}</div>
@@ -1219,7 +1224,12 @@ function pantallaEjercicio(e, foco) {
       if (anotar(e, { seg: v })) $("c-tiempo").value = duracion(v);
     },
     cambiar: b => cambiarPor(e, b.dataset.x),
-    propio: usarPropio,
+    verbib: b => {
+      const bib = $("bib"), abrir = bib.hidden;
+      if (abrir && !bib.innerHTML) pintarBib();
+      bib.hidden = !abrir;
+      b.setAttribute("aria-expanded", abrir);
+    },
     soloHoy: () => fijar(e, false),
     fijo: () => fijar(e, true),
   });
@@ -1249,23 +1259,126 @@ function pantallaEjercicio(e, foco) {
     };
   }
   $("c-nota").oninput = ev => anotar(e, { nota: ev.target.value.trim() || undefined });
-  if ($("c-propio")) $("c-propio").onkeydown = ev => { if (ev.key === "Enter") { ev.preventDefault(); usarPropio(); } };
+  // Biblioteca de referencia (Basti, 2026-12-08; maqueta de Iris, «C4 · Cambiar por»): sugerencias al escribir y lista
+  // por zona. Elegir una entrada crea un propio con su id fijo (b…): mismo ejercicio, mismo historial.
+  const enPlan = new Map(Object.entries(plan.fichas).map(([x, fx]) => [normal(fx.n), x]));
+  // Ficha del plan que es esta entrada: por su nombre o un sinónimo («Sentadilla a caja» del plan = «Sentadilla a cajón»),
+  // si sirve aquí (si no, elegir crea un propio y no debe salir «en tu plan»).
+  const fichaDe = b => [b.n, ...(b.sin ?? [])].map(s => enPlan.get(normal(s))).find(x => x && sirve(plan.fichas[x]));
+  const enTuPlan = x => `<span class="reg ya">${x === e.id ? "el de hoy" : "en tu plan"}</span>`;
+  const etiqueta = b => {
+    const ya = fichaDe(b);
+    if (ya) return enTuPlan(ya);
+    return b.reg !== orig.reg ? `<span class="reg">${{ srp: "peso", t: "tiempo", chk: "casilla" }[b.reg]}</span>` : "";
+  };
+  // En negrita, el principio de cada palabra que coincide con lo escrito.
+  const resaltar = (n, ps) => n.split(/([\s-]+)/).map(w => {
+    const p = ps.find(x => normal(w).startsWith(x));
+    return p ? `<b>${esc(w.slice(0, p.length))}</b>${esc(w.slice(p.length))}` : esc(w);
+  }).join("");
+  const fila = (b, q, k) => {
+    const ps = q ? palabras(q) : [], s = q && sinonimoDe(b, q);
+    return `<button class="opc" data-a="bib" data-n="${esc(b.n)}"${k == null ? "" : ` role="option" id="opc-${k}" tabindex="-1"`}>
+      <span class="nm">${resaltar(b.n, ps)}${s ? `<small>también: ${esc(s)}</small>` : ""}</span>${etiqueta(b)}</button>`;
+  };
+  const inp = $("c-propio"), sugs = $("sugs");   // sin campo (casillas), ni uno ni otro
+  const deLaLista = { bib: b => elegir(b.dataset.n), tal: () => elegir(inp.value) };
+  // Una casilla solo cambia a otra casilla: la tarjeta de una casilla no abre C4 y no se podría deshacer el cambio.
+  const sirve = b => (b.reg === "chk") === (orig.reg === "chk");
+
+  function pintarSugs() {
+    const q = inp.value.trim();
+    if (!q) return cerrarSugs();
+    // «Tal cual» no sale si lo escrito ya es una entrada (por nombre o sinónimo): Intro usaría esa entrada. Si es el
+    // nombre de una ficha del plan que no está en la biblioteca, esa fila lleva a la ficha y lo dice.
+    const xs = buscarEjercicio(q, BIBLIOTECA.length).filter(sirve).slice(0, 6), dada = entradaDe(q), exacto = dada && sirve(dada);
+    const x = enPlan.get(normal(q)), delPlan = x && sirve(plan.fichas[x]);
+    const tal = delPlan ? `<span class="nm">${esc(plan.fichas[x].n)}</span>${enTuPlan(x)}` : `Usar «${esc(q)}» tal cual`;
+    sugs.innerHTML = xs.map((b, k) => fila(b, q, k)).join("")
+      + (xs.length ? "" : '<p class="vacio">No está en la biblioteca.</p>')
+      + (exacto ? "" : `<button class="opc tal" data-a="tal" role="option" id="opc-tal" tabindex="-1">${tal}</button>`);
+    conectar(sugs, deLaLista);
+    sugs.hidden = false;
+    inp.setAttribute("aria-expanded", "true");
+    marcar();
+  }
+  function cerrarSugs() {
+    sugs.hidden = true;
+    sugs.innerHTML = "";
+    inp.setAttribute("aria-expanded", "false");
+    marcar();
+  }
+  // Opción marcada con ↑ ↓ (como el buscador del editor). Sin marcar, Intro usa lo escrito tal cual.
+  function marcar(op) {
+    for (const o of sugs.querySelectorAll("[role=option]")) o.setAttribute("aria-selected", o === op);
+    if (op) { inp.setAttribute("aria-activedescendant", op.id); op.scrollIntoView({ block: "nearest" }); }
+    else inp.removeAttribute("aria-activedescendant");
+  }
+  function pintarBib() {
+    // La zona del ejercicio del plan, primero y abierta; una casilla que no está en la lista abre Movilidad.
+    let mio = zonaDe(orig.n);
+    if (mio < 0 && orig.reg === "chk") mio = ZONAS.indexOf("Movilidad");
+    const orden = [...ZONAS.keys()].sort((a, b) => (b === mio) - (a === mio));
+    $("bib").innerHTML = orden.map(z => {
+      const bs = BIBLIOTECA.filter(b => b.zona === z && sirve(b));
+      return !bs.length ? "" : `<details${z === mio ? " open" : ""}><summary>${esc(ZONAS[z])}${z === mio ? '<span class="tuyo">como el tuyo</span>' : ""}<span class="n">${bs.length}</span></summary>
+        <div class="opcs">${bs.map(b => fila(b)).join("")}</div></details>`;
+    }).join("");
+    conectar($("bib"), deLaLista);
+  }
+
+  if (inp) {
+    inp.oninput = () => { inp.setCustomValidity(""); pintarSugs(); };
+    // Arriba de la pantalla, para que las sugerencias quepan sobre el teclado (Iris: 300 ms, lo que tarda en salir).
+    inp.onfocus = () => setTimeout(() => inp.scrollIntoView({ block: "start" }), 300);
+    inp.onkeydown = ev => {
+      const ops = [...sugs.querySelectorAll("[role=option]")], i = ops.findIndex(o => o.getAttribute("aria-selected") === "true");
+      if (ev.key === "Enter") {
+        ev.preventDefault();
+        if (i >= 0) ops[i].click(); else elegir(inp.value);
+      } else if (ev.key === "ArrowDown" || ev.key === "ArrowUp") {
+        ev.preventDefault();
+        if (!ops.length) return;
+        const d = ev.key === "ArrowDown" ? 1 : -1;
+        marcar(ops[i < 0 ? (d > 0 ? 0 : ops.length - 1) : (i + d + ops.length) % ops.length]);
+      } else if (ev.key === "Escape") {
+        inp.value = "";
+        cerrarSugs();
+      }
+    };
+    // Que tocar una sugerencia no quite el foco al campo (Safari no enfoca botones al pulsarlos). No se cierran al
+    // perder el foco: el hueco que dejarían movería lo de debajo y el toque caería en otro sitio.
+    sugs.onmousedown = ev => ev.preventDefault();
+  }
+
+  // Lo elegido o escrito: una ficha del plan con ese nombre (o el de un sinónimo) se usa tal cual (su peso e historial); si no, la entrada
+  // de la biblioteca con ese nombre o sinónimo («press banca» → Press de banca, con su registro); si no, un propio con el
+  // registro del ejercicio del plan.
+  function elegir(texto) {
+    const n = texto.trim(), dada = entradaDe(n), b = dada && sirve(dada) ? dada : undefined;
+    const x = enPlan.get(normal(n)) ?? (b && fichaDe(b));
+    if (x && sirve(plan.fichas[x])) return cambiarPor(e, x);
+    usarPropio(b?.n ?? n, b?.reg ?? orig.reg, b?.id);
+  }
 
   // Ejercicio propio (Basti, 2026-11-24): las alternativas de la fisio son ejemplos; el cliente puede poner el suyo.
-  // Lleva el registro del ejercicio del plan (peso, tiempo o casilla) y su propio peso e historial.
-  function usarPropio() {
-    const inp = $("c-propio"), n = inp.value.trim(), x = idPropio(n);
-    if (!x) return inp.focus();
+  // Lleva su propio peso e historial, y el registro y el id de la biblioteca (bib) o, escrito a mano, el registro del
+  // ejercicio del plan y el id sacado del nombre.
+  function usarPropio(n, reg, bib) {
+    const x = bib ?? idPropio(n);
+    if (!x) return inp?.focus();
     // Ya usado aquí: se sigue con el suyo (no se pisa). Si es el cambio de otro ejercicio que sigue en el plan, no vale
     // aquí: cada propio sustituye a uno. Si ese ya salió del plan, pasa a este.
     const ya = estado.propios?.[x];
     if (ya && ya.o !== e.id && estado.plan.fichas[ya.o]) {
-      inp.setCustomValidity(`Ya lo usas en lugar de ${nombreDe(ya.o)}. Ponle otro nombre.`);
+      const motivo = `Ya lo usas en lugar de ${nombreDe(ya.o)}.`;
+      // Casillas (sin campo) o una entrada de la biblioteca: no hay nombre que cambiar en el campo.
+      if (!inp || bib) return aviso(motivo);
+      inp.setCustomValidity(`${motivo} Ponle otro nombre.`);
       inp.reportValidity();
-      inp.oninput = () => inp.setCustomValidity("");
       return;
     }
-    cambiarPor(e, x, ya?.o === e.id ? {} : { propios: { ...estado.propios, [x]: { n, reg: orig.reg, o: e.id } } });
+    cambiarPor(e, x, ya?.o === e.id ? {} : { propios: { ...estado.propios, [x]: { n, reg, o: e.id } } });
   }
   // Se lleva a la vista sin enfocar: enfocar abriría el teclado del móvil.
   if (foco) $(foco === "cambiar" ? "cambiar" : `c-${foco}`)?.scrollIntoView({ block: "center" });

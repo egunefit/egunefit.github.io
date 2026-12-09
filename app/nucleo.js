@@ -1,11 +1,15 @@
 // Núcleo de la PWA de entrenos: sin pantallas, lo usan la app del cliente, el editor de la fisio y los tests.
 // Funciona igual en el navegador y en Node (CompressionStream, Response, btoa y crypto son globales en ambos).
+// Importa biblioteca.js, que importa este: el ciclo funciona porque ninguno usa al otro al cargarse.
+import { zonaDe, esZona, esBase, deBase, conBase } from "./biblioteca.js";
 
 export const APP = "plan-entreno";
 const PREFIJO = "p1.";   // versión del formato del enlace
 
 // Topes del editor (decisión de Basti, 2026-11-18): que el enlace no crezca sin control.
-export const TOPES = { nombre: 40, nota: 280, dias: 7, ejercicios: 25, series: 10 };
+// ejercicios: por día; pautas: por plan; pauta: caracteres de su texto. Con todo lleno, el enlace cifrado cabe con un 13 %
+// de margen en lo que guarda Supabase (Basti, 2026-12-08: 30 ejercicios, pautas de 1000 y notas de 280).
+export const TOPES = { nombre: 40, nota: 280, dias: 7, ejercicios: 30, series: 10, pautas: 15, pauta: 1000 };
 
 // Descanso entre series si la fisio no pone otro (Basti, 2026-11-18: campo `des` por ejercicio).
 export const DESCANSO = 60;
@@ -19,7 +23,8 @@ export const DESCANSO = 60;
    id: el del cliente (fijo para todas sus revisiones). Las fichas y los pesos van una vez por ejercicio.
    desc: duración escrita («8 min»). des: descanso entre series en segundos (sin él, DESCANSO).
    reg: series × reps + peso, tiempo o casilla. pesos[id].rev = revisión en la que la fisio puso ese peso: el editor
-   la conserva al revisar si no lo toca. Sin peso = se mantiene el que lleve el cliente. */
+   la conserva al revisar si no lo toca. Sin peso = se mantiene el que lleve el cliente.
+   Una ficha de base (id b…) sin n ni reg se completa al leerla (completarBase). */
 
 export class ErrorPlan extends Error {}
 
@@ -39,8 +44,9 @@ function deBase64url(texto) {
   return Uint8Array.from(s, c => c.charCodeAt(0));
 }
 
+// Codifica lo que recibe el cliente (planDelCliente): se le puede pasar el plan del editor.
 export async function aEnlace(plan) {
-  const json = new TextEncoder().encode(JSON.stringify(plan));
+  const json = new TextEncoder().encode(JSON.stringify(planDelCliente(plan)));
   return PREFIJO + aBase64url(await transformar(json, new CompressionStream("deflate")));
 }
 
@@ -57,8 +63,20 @@ export async function deEnlace(texto) {
   } catch {
     throw new ErrorPlan("Enlace incompleto");
   }
+  plan = completarBase(plan);
   validarPlan(plan);
   return plan;
+}
+
+// Una ficha de base sin nombre o sin registro los toma de la base. Hoy el editor siempre los manda; esto deja la app
+// lista para un enlace más corto (solo lo cambiado) cuando ya no queden apps sin ello. No muta.
+export function completarBase(plan) {
+  if (!esObjeto(plan?.fichas)) return plan;
+  const fichas = Object.fromEntries(Object.entries(plan.fichas).map(([id, f]) => {
+    const b = deBase(id);
+    return [id, b && esObjeto(f) && (f.n === undefined || f.reg === undefined) ? { n: b.n, reg: b.reg, ...f } : f];
+  }));
+  return { ...plan, fichas };
 }
 
 // ---------- Enlace corto (Basti, 2026-11-30): el largo, cifrado en Supabase; la clave solo va en el # ----------
@@ -174,12 +192,13 @@ export function estadoVacio() {
 
 // Plan nuevo: el historial se conserva. Peso nuevo de la fisio = se aplica; si no, se queda el del cliente
 // (decisión de Basti, 2026-11-18). Un cambio fijo se olvida si el ejercicio o su alternativa ya no están (un
-// ejercicio propio sigue mientras siga el del plan).
+// ejercicio propio sigue mientras siga el del plan; otro ejercicio de los días, elegido por nombre en C4, mientras los
+// dos sigan en los días).
 export function aplicarPlan(estado, plan) {
   const pesos = { ...estado.pesos, ...Object.fromEntries(pesosNuevos(estado.plan, plan).map(([id, x]) => [id, x.kg])) };
   const ids = idsDe(plan);
   const cambios = Object.fromEntries(Object.entries(estado.cambios)
-    .filter(([id, alt]) => ids.has(id) && (plan.fichas[id].alt?.includes(alt) || estado.propios?.[alt]?.o === id)));
+    .filter(([id, alt]) => ids.has(id) && (plan.fichas[id].alt?.includes(alt) || ids.has(alt) || estado.propios?.[alt]?.o === id)));
   // Nombres de los ejercicios que salen del plan: el historial (C5) los sigue enseñando.
   const nombres = { ...estado.nombres };
   for (const [id, f] of Object.entries(estado.plan?.fichas ?? {})) if (!plan.fichas[id]) nombres[id] = f.n;
@@ -225,9 +244,11 @@ export function tiempoDe(desc) {
 // Id de un ejercicio propio: el mismo nombre (sin mayúsculas ni acentos) es el mismo ejercicio y sigue su historial.
 // "" si el nombre no tiene letras ni números.
 export const idPropio = nombre => {
-  const s = normal(nombre).replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  const s = slug(nombre);
   return s && "c-" + s;
 };
+// Minúsculas sin acentos, y guiones en lugar de lo demás (sin guiones en los extremos): para ids y nombres de archivo.
+export const slug = texto => normal(texto).replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 
 // Últimas sesiones de un ejercicio (C4), de la más reciente a la más antigua.
 export function historialDe(estado, id, n = 3) {
@@ -260,7 +281,7 @@ export function exportarTabla(estado, nombre) {
 }
 
 export function exportarPlan(plan) {
-  return JSON.stringify({ app: APP, tipo: "plan", plan });
+  return JSON.stringify({ app: APP, tipo: "plan", plan: planDelCliente(plan) });
 }
 
 export function exportarEditor(editor, fecha) {
@@ -276,7 +297,7 @@ export function leerArchivo(texto, tipos = TIPOS) {
   try { d = JSON.parse(texto); } catch {}
   const ajeno = TIPOS.includes(d?.tipo) && !tipos.includes(d.tipo);
   if (d?.app !== APP || ajeno) throw new ErrorPlan("No es un archivo de EguneFit");
-  if (d.tipo === "plan") { validarPlan(d.plan); return { tipo: "plan", plan: d.plan }; }
+  if (d.tipo === "plan") { const plan = completarBase(d.plan); validarPlan(plan); return { tipo: "plan", plan }; }
   if (d.tipo === "copia") { validarEstado(d.estado); return { tipo: "copia", estado: d.estado, fecha: d.fecha }; }
   if (d.tipo === "editor") { validarEditor(d.editor); return { tipo: "editor", editor: d.editor, fecha: d.fecha }; }
   throw new ErrorPlan("Copia dañada");
@@ -286,13 +307,19 @@ export function leerArchivo(texto, tipos = TIPOS) {
 
 /* Estado del editor (localStorage "plan-entreno-editor", decisiones de Basti, 2026-11-19)
    { v: 1, sig,                                   // siguiente número de ejercicio: ids e1, e2… nunca reutilizados
-     biblioteca: { [id]: { n, cat?, reg, vid?, nota?, alt?: [id], def?: { series?, reps?, des? }, archivada? } },
-     pautas: [{ id, t, x }], clientes: [{ id, cli, alta }],
+     biblioteca: { [id]: { n, zona?, reg, vid?, nota?, alt?: [id], def?: { series?, reps?, des? }, archivada? } },
+     pautas: [{ id, t, x }], clientes: [{ id, nom, ape?, cli, alta }],
      planes: [plan v1],                           // generados, congelados con sus fichas: «Reenviar» da el mismo enlace
      borradores: { [idCliente]: borrador }, ultimaCopia? }
-   Un borrador es un plan v1 sin fichas ni fecha: generarPlan las pone. */
+   Un borrador es un plan v1 sin fichas ni fecha: generarPlan las pone. Borradores y planes del editor llevan además
+   nom, ape? y notas?: { [idEjercicio]: nota general } (Basti, 2026-12-08): ej.nota es la específica del día, y
+   solo al cliente le llegan juntas (planDelCliente). cli = nombreCompleto(nom, ape), rehecho al cambiarlos.
+   zona: índice en ZONAS (sin ella, «Sin zona»); antes cat, que migrarEditor convierte.
+   Un id de base (b1…, biblioteca.js) en biblioteca guarda solo lo cambiado: { n?, vid?, nota?, alt?, def?, oculta? };
+   conBase da la biblioteca completa. */
 
 const REGISTROS = ["srp", "t", "chk"];
+const opcional = (x, tipo) => x === undefined || typeof x === tipo;
 
 export function editorVacio() {
   return { v: 1, sig: 1, biblioteca: {}, pautas: [], clientes: [], planes: [], borradores: {} };
@@ -300,11 +327,16 @@ export function editorVacio() {
 
 export function validarEditor(e) {
   const ok = esObjeto(e) && e.v === 1 && Number.isInteger(e.sig) && esObjeto(e.biblioteca)
-    && Object.values(e.biblioteca).every(f => esObjeto(f) && typeof f.n === "string" && REGISTROS.includes(f.reg))
+    && Object.entries(e.biblioteca).every(([id, f]) => esObjeto(f) && (esBase(id)
+      ? opcional(f.n, "string") && opcional(f.oculta, "boolean") && !("zona" in f) && !("reg" in f)
+      : typeof f.n === "string" && REGISTROS.includes(f.reg) && (f.zona === undefined || esZona(f.zona))))
     && Array.isArray(e.pautas) && e.pautas.every(p => typeof p?.t === "string" && typeof p.x === "string")
-    && Array.isArray(e.clientes) && e.clientes.every(c => typeof c?.id === "string" && typeof c.cli === "string")
+    && Array.isArray(e.clientes) && e.clientes.every(c => typeof c?.id === "string" && typeof c.cli === "string"
+      && opcional(c.nom, "string") && opcional(c.ape, "string"))
     && Array.isArray(e.planes) && esObjeto(e.borradores)
     && Object.values(e.borradores).every(b => esObjeto(b) && typeof b.cli === "string" && Number.isInteger(b.rev)
+      && opcional(b.nom, "string") && opcional(b.ape, "string")
+      && (b.notas === undefined || esObjeto(b.notas) && Object.values(b.notas).every(x => typeof x === "string"))
       && Array.isArray(b.pautas) && esObjeto(b.pesos) && Array.isArray(b.dias)
       && b.dias.every(d => Array.isArray(d?.bloques) && d.bloques.every(x => Array.isArray(x?.ej))));
   if (!ok) throw new ErrorPlan("Copia del editor dañada");
@@ -318,8 +350,37 @@ export function nuevaFicha(editor, ficha, id) {
   return { editor: { ...editor, sig, biblioteca: { ...editor.biblioteca, [id]: ficha } }, id };
 }
 
-export function borradorNuevo(id, cli) {
-  return { v: 1, id, cli, rev: 1, pautas: [], pesos: {}, dias: [] };
+// Datos guardados antes de las zonas y los apellidos → formato actual (al cargar o al bajar de la nube). cat → zona:
+// las tres que coinciden, directas; Fuerza (u otra), por el nombre en la biblioteca de referencia, y si no, sin zona.
+// Cliente o borrador sin nom: nom = cli. Lo que no cambia conserva el mismo objeto. No muta.
+const ZONA_DE_CAT = { mov: 8, core: 6, car: 7 };
+export function migrarEditor(e) {
+  const ficha = f => {
+    if (!("cat" in f)) return f;
+    const { cat, ...r } = f, z = r.zona ?? ZONA_DE_CAT[cat] ?? zonaDe(r.n);
+    return z >= 0 ? { ...r, zona: z } : r;
+  };
+  const conNom = x => (x.nom === undefined && typeof x.cli === "string" ? { ...x, nom: x.cli } : x);
+  return {
+    ...e,
+    biblioteca: Object.fromEntries(Object.entries(e.biblioteca).map(([id, f]) => [id, ficha(f)])),
+    clientes: e.clientes.map(conNom),
+    borradores: Object.fromEntries(Object.entries(e.borradores).map(([id, b]) => [id, conNom(b)])),
+  };
+}
+
+// Nombre completo del cliente («cli»): nombre y apellidos, sin espacios de más en los extremos.
+export const nombreCompleto = (nom, ape) => [nom.trim(), ape?.trim()].filter(Boolean).join(" ");
+
+// Borrador o cliente con nombre y apellidos nuevos (apellidos en blanco = sin la clave) y cli rehecho. No muta.
+export function cambiarNombre(x, nom, ape) {
+  const { ape: _, ...r } = x;
+  return { ...r, nom, ...(ape?.trim() && { ape }), cli: nombreCompleto(nom, ape) };
+}
+
+// Nombre y apellidos recortados (vienen del formulario de «Nuevo plan»; cambiarNombre los deja como se escriben).
+export function borradorNuevo(id, nom, ape) {
+  return cambiarNombre({ v: 1, id, rev: 1, pautas: [], pesos: {}, dias: [] }, nom.trim(), ape?.trim());
 }
 
 // El último plan generado de un cliente (el de revisión más alta), o undefined.
@@ -327,10 +388,11 @@ export function ultimoPlan(editor, idCliente) {
   return editor.planes.filter(p => p.id === idCliente).reduce((a, p) => (!a || p.rev > a.rev ? p : a), undefined);
 }
 
-// «Revisar» y «Volver a editar»: borrador de la revisión siguiente. Los pesos conservan la revisión en que se pusieron.
+// «Revisar» y «Volver a editar»: borrador de la revisión siguiente. Los pesos conservan la revisión en que se pusieron;
+// nombre y notas siguen separados. Un plan de antes de los apellidos: nom = cli.
 export function revisarDesde(plan) {
   const { fichas, fecha, ...resto } = structuredClone(plan);
-  return { ...resto, rev: plan.rev + 1 };
+  return { ...resto, nom: plan.nom ?? plan.cli, rev: plan.rev + 1 };
 }
 
 // Peso que pone la fisio: vacío = sin peso (se queda el del cliente); otro valor = cuenta desde esta revisión.
@@ -339,6 +401,22 @@ export function fijarPeso(borrador, id, kg) {
   if (kg == null || kg === "") delete pesos[id];
   else if (pesos[id]?.kg !== kg) pesos[id] = { kg, rev: borrador.rev };
   return { ...borrador, pesos };
+}
+
+// Mueve un ejercicio del día (bloques: los del día, que cambia) de de = { b, j } a a = { b, j }, su sitio final (ya
+// quitado del de origen). Lo usan Ordenar y el arrastre del editor en el móvil.
+export function moverEjercicio(bloques, de, a) {
+  const [e] = bloques[de.b].ej.splice(de.j, 1);
+  bloques[a.b].ej.splice(a.j, 0, e);
+  return bloques;
+}
+// Adónde va con ↑ (d = −1) o ↓ (d = 1): un puesto; en el borde del bloque, al final del anterior o al principio del
+// siguiente (Iris). null en los extremos del día.
+export function pasoEjercicio(bloques, b, j, d) {
+  if (j + d >= 0 && j + d < bloques[b].ej.length) return { b, j: j + d };
+  const o = b + d;
+  if (o < 0 || o >= bloques.length) return null;
+  return { b: o, j: d < 0 ? bloques[o].ej.length : 0 };
 }
 
 // Alternativas de una ficha que pueden viajar: existen, no están archivadas y tienen nombre. Lo usan generarPlan y
@@ -362,7 +440,7 @@ const fichaDelPlan = ({ n, reg, nota, vid }) => ({ n, reg, ...(nota && { nota })
 // bloques y días vacíos, las pautas en blanco y los pesos que no se usan. Un día sin nombre va como «Día N» (lo que
 // enseña el editor). Fuera de topes o sin ejercicios: ErrorPlan con la lista.
 export function generarPlan(editor, borrador, fecha) {
-  const bib = editor.biblioteca;
+  const bib = conBase(editor.biblioteca);
   if (!borrador.cli?.trim()) throw new ErrorPlan("Falta el nombre del cliente");
   const dias = borrador.dias.map((d, i) => ({ ...d, n: d.n?.trim() || `Día ${i + 1}`, bloques: d.bloques.filter(b => b.ej.length) }))
     .filter(d => d.bloques.length);
@@ -379,7 +457,9 @@ export function generarPlan(editor, borrador, fecha) {
   }
   const pesos = Object.fromEntries(Object.entries(borrador.pesos).filter(([id]) => fichas[id]));
   const pautas = borrador.pautas.filter(p => p.t.trim() || p.x.trim());
-  const plan = { ...borrador, fecha, pautas, fichas, pesos, dias };
+  const { notas: _, ...resto } = borrador;
+  const notas = Object.fromEntries(Object.entries(borrador.notas ?? {}).filter(([id, x]) => ids.includes(id) && x.trim()));
+  const plan = { ...resto, fecha, pautas, fichas, pesos, dias, ...(Object.keys(notas).length && { notas }) };
   const fuera = fueraDeTopes(plan);
   if (fuera.length) throw new ErrorPlan(fuera.join("\n"));
   validarPlan(plan);
@@ -390,9 +470,11 @@ export function generarPlan(editor, borrador, fecha) {
 // cliente y quita su borrador.
 export function guardarGenerado(editor, plan, alta) {
   const planes = [...editor.planes.filter(p => !(p.id === plan.id && p.rev === plan.rev)), plan];
+  // El nombre, tal como lo recibe el cliente (cli) y por partes (un plan de antes de los apellidos: nom = cli).
+  const nombre = c => { const { ape: _, ...r } = c; return { ...r, nom: plan.nom ?? plan.cli, ...(plan.ape && { ape: plan.ape }), cli: plan.cli }; };
   const existe = editor.clientes.some(c => c.id === plan.id);
-  const clientes = existe ? editor.clientes.map(c => (c.id === plan.id ? { ...c, cli: plan.cli } : c))
-    : [...editor.clientes, { id: plan.id, cli: plan.cli, alta }];
+  const clientes = existe ? editor.clientes.map(c => (c.id === plan.id ? nombre(c) : c))
+    : [...editor.clientes, { ...nombre({ id: plan.id }), alta }];
   const { [plan.id]: _, ...borradores } = editor.borradores;
   return { ...editor, planes, clientes, borradores };
 }
@@ -429,5 +511,25 @@ export function fueraDeTopes(plan) {
   }
   for (const fi of Object.values(plan.fichas))
     if (largo(fi.nota) > TOPES.nota) f.push(`Ejercicio «${fi.n}»: nota de más de ${TOPES.nota} caracteres`);
+  for (const [id, x] of Object.entries(plan.notas ?? {}))
+    if (largo(x) > TOPES.nota) f.push(`${plan.fichas[id]?.n ?? id}: nota general de más de ${TOPES.nota} caracteres`);
+  if (plan.pautas.length > TOPES.pautas) f.push(`Más de ${TOPES.pautas} pautas`);
+  plan.pautas.forEach((p, i) => {
+    if (largo(p.x) > TOPES.pauta) f.push(`${p.t.trim() || `Pauta ${i + 1}`}: texto de más de ${TOPES.pauta} caracteres`);
+  });
   return f;
+}
+
+// Lo que recibe el cliente (enlace y archivo .plan): sin nombre y apellidos aparte, y con la nota general de cada
+// ejercicio delante de la del día, en el mismo recuadro. Un plan que no lleva nada de eso sale igual. No muta.
+// Las fichas de base siguen llevando n y reg (/code-review, 2026-12-09): la app instalada con la versión de antes
+// abre el primer enlace con su código viejo, que los necesita. Quitarlos cuando todas tengan completarBase.
+export function planDelCliente(plan) {
+  const { nom, ape, notas, ...resto } = plan;
+  if (!notas) return resto;
+  const ej = e => {
+    const { nota: _, ...r } = e, nota = [notas[e.id], e.nota].filter(x => x?.trim()).join("\n");
+    return nota ? { ...r, nota } : r;
+  };
+  return { ...resto, dias: plan.dias.map(d => ({ ...d, bloques: d.bloques.map(b => ({ ...b, ej: b.ej.map(ej) })) })) };
 }

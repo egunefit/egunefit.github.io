@@ -1,7 +1,7 @@
 // Editor ↔ filas de la tabla `datos` de Supabase (una fila por ficha, pauta, cliente, plan y borrador). Sin red:
 // la parte que habla con Supabase (red.js) y el editor usan esto para saber qué subir, qué aplicar de lo que baja y
 // qué choca con un cambio propio sin subir.
-import { editorVacio } from "../app/nucleo.js";
+import { editorVacio, migrarEditor } from "../app/nucleo.js";
 
 // Dónde vive cada tipo en el editor: en un objeto por id (mapa) o en una lista (con cómo se saca su id).
 // Un plan generado es una fila por revisión.
@@ -36,7 +36,8 @@ export function filasCambiadas(antes, despues) {
 }
 
 // Editor con las filas aplicadas en orden: lo que ya está se cambia en su sitio, lo nuevo va al final y lo borrado
-// se quita. Los tipos desconocidos no cuentan. No muta `editor`.
+// se quita. Los tipos desconocidos no cuentan. Lo que llega en el formato de antes sale migrado (migrarEditor).
+// No muta `editor`.
 export function aplicarFilas(editor, filas) {
   const e = structuredClone(editor);
   for (const f of filas) {
@@ -51,7 +52,7 @@ export function aplicarFilas(editor, filas) {
     else if (i >= 0) lista[i] = f.datos;
     else lista.push(f.datos);
   }
-  return e;
+  return migrarEditor(e);
 }
 
 // Editor a partir de las filas de la clínica, en el orden en que llegan (la consulta ordena por `creado`).
@@ -73,7 +74,7 @@ export function idsAlSubir(ids, primero) {
 }
 
 // Editor con los ids de fichas cambiados según `mapa` ({ viejo: nuevo }) en todos los sitios donde salen: biblioteca,
-// alternativas y, en planes y borradores, ejercicios de los días, pesos y fichas. No muta `editor`.
+// alternativas y, en planes y borradores, ejercicios de los días, pesos, notas y fichas. No muta `editor`.
 export function cambiarIds(editor, mapa) {
   const nuevo = id => mapa[id] ?? id;
   const fichas = obj => Object.fromEntries(Object.entries(obj).map(([id, f]) => [nuevo(id), f.alt ? { ...f, alt: f.alt.map(nuevo) } : f]));
@@ -81,6 +82,7 @@ export function cambiarIds(editor, mapa) {
     ...p,
     dias: p.dias.map(d => ({ ...d, bloques: d.bloques.map(b => ({ ...b, ej: b.ej.map(e => ({ ...e, id: nuevo(e.id) })) })) })),
     ...(p.pesos && { pesos: Object.fromEntries(Object.entries(p.pesos).map(([id, x]) => [nuevo(id), x])) }),
+    ...(p.notas && { notas: Object.fromEntries(Object.entries(p.notas).map(([id, x]) => [nuevo(id), x])) }),
     ...(p.fichas && { fichas: fichas(p.fichas) }),
   });
   return {
