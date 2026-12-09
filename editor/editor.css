@@ -200,6 +200,51 @@ table.mp{width:100%;min-width:640px;border-collapse:collapse;font-size:14px}
 .mp td.a .btn+.btn{margin-left:8px}
 .chip:disabled{border-color:var(--line);color:var(--mute);cursor:default}
 .mp .nd{color:var(--mute)}
+/* Mis planes como el móvil (Iris, 2026-12-09): orden, grupos, estado y panel del cliente */
+.mp .tho{border:0;background:none;padding:0;font:inherit;letter-spacing:inherit;text-transform:inherit;color:inherit;cursor:pointer}
+.mp th[aria-sort] .tho{color:var(--ink)}
+.mp tr.grp th{font-size:12px;color:var(--ink);background:var(--bg);padding:10px 10px 6px}
+.mp tr.sel td{background:color-mix(in srgb,var(--accent) 8%,transparent)}
+.mp .lnk.nm{text-decoration:none;color:var(--ink);text-align:left;overflow-wrap:anywhere}
+.mp th,.mp td:nth-child(n+3){white-space:nowrap}
+.mp td:first-child{min-width:9.5em}   /* un nombre corriente en una línea; los largos se parten */
+.mp .lnk.nm[aria-pressed="true"]{color:var(--accent)}
+.est.cam{white-space:nowrap}
+.ph .bo{flex-wrap:nowrap;align-items:center}
+.ph label.orden{font-size:14px;color:var(--mute);margin-left:6px}
+.ph select#orden-cli{width:auto;flex:none}
+.nav .n{display:inline-block;min-width:20px;margin-left:6px;padding:0 6px;border-radius:999px;background:var(--hot);color:var(--hot-ink);font-size:12px;text-align:center}
+.mpg{display:grid;gap:16px 20px}
+@media (min-width:1200px){.mpg{grid-template-columns:minmax(0,1fr) 270px;align-items:start}}
+@media (min-width:1400px){.mpg{grid-template-columns:minmax(0,1fr) 300px}}
+.pcli{display:grid;gap:10px;align-content:start;border:1px solid var(--line);border-radius:12px;padding:14px;background:var(--card)}
+.pcli .blk{margin:6px 0 0}
+.cabcli{display:grid;gap:4px}
+.cabcli form{display:grid;gap:6px}
+.edcab{border:0;background:none;padding:2px 0;text-align:left;color:var(--mute);font-size:14px;cursor:pointer;text-decoration:underline dotted;text-underline-offset:3px}
+.edcab.nom{font:700 22px/1.15 var(--head);text-transform:uppercase;color:var(--ink);overflow-wrap:anywhere;text-decoration:none}
+@media (hover:hover){.edcab:hover,.edcab.nom:hover{text-decoration:underline;color:var(--accent)}}
+.hist{display:grid;gap:4px}
+.hist .li{display:flex;justify-content:space-between;gap:8px;width:100%;text-align:left}
+.dlg.grande{width:min(520px,100%)}
+.dlg iframe.vista{width:430px;max-width:100%;height:min(760px,70dvh);border:1px solid var(--line);border-radius:12px;justify-self:center;background:var(--bg)}
+/* F2: ficha desde el día y arrastre a otro bloque */
+td.nm .lnk.ej{color:var(--ink);text-decoration:none;font-weight:700;text-align:left}
+@media (hover:hover){td.nm .lnk.ej:hover{text-decoration:underline}}
+.bloque.destino{outline:2px dashed var(--accent);outline-offset:4px}
+.fdia{display:grid;gap:10px;align-content:start}
+.fdia > .lnk{justify-self:start}
+.fdia .form{min-width:0}
+.fdia .inp,.fdia select{min-width:0}
+.fdia select#f-alt{width:100% !important}   /* lleva width:auto en línea (biblioteca) */
+.fdia .g3{align-items:end}
+.fdia .g3{gap:8px}
+.fdia .g3 label{white-space:nowrap;letter-spacing:0;font-size:10px}
+.pt tr.sel td{background:color-mix(in srgb,var(--accent) 8%,transparent)}
+.chip.cero:not([aria-pressed="true"]){border-color:var(--line);color:var(--mute)}
+/* F1: cuántos halla el buscador en cada zona */
+.chip .cn{font-weight:500;opacity:.8}
+.mas-zonas{display:block;margin:8px 10px}
 .banner{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;border:1.5px solid var(--hot);background:color-mix(in srgb,var(--hot) 12%,var(--card));border-radius:10px;padding:10px 14px;margin-bottom:14px;font-size:14px}
 
 /* Cuentas: entrar, quién soy, clínica y códigos (boceto del plan; el aspecto final es de Iris) */
@@ -310,3 +355,14 @@ table.mp{width:100%;min-width:640px;border-collapse:collapse;font-size:14px}
   #aviso:has(.lnk) .txt{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
   #aviso .lnk{flex:none;margin-left:auto;min-height:44px;padding:0 12px;font-weight:600;white-space:nowrap}
 }
+/* Míos · Todos, vídeo (▶) y «Revisar desde aquí» */
+.seg{display:inline-flex;flex:none;border:1.5px solid var(--accent);border-radius:20px;overflow:hidden}
+.seg button{border:0;background:transparent;color:var(--accent);font-size:13px;font-weight:600;padding:3px 12px;cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
+.mp td small .btn.sm{margin-left:4px;min-height:26px;padding:0 8px;font-size:12px}
+.vid{margin-left:6px;font-size:11px;color:var(--accent);text-decoration:none}
+a.vid{padding:0 4px}
+@media (hover:hover){a.vid:hover{text-decoration:underline}}
+.hf{display:flex;gap:6px;align-items:center}
+.hf .li{flex:1;min-width:0}
+.hf .btn.sm{flex:none;white-space:nowrap}

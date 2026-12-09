@@ -379,8 +379,9 @@ export function cambiarNombre(x, nom, ape) {
 }
 
 // Nombre y apellidos recortados (vienen del formulario de «Nuevo plan»; cambiarNombre los deja como se escriben).
-export function borradorNuevo(id, nom, ape) {
-  return cambiarNombre({ v: 1, id, rev: 1, pautas: [], pesos: {}, dias: [] }, nom.trim(), ape?.trim());
+// `pro`: quien lo crea, para que un cliente aún sin plan enviado ya salga en sus «Míos».
+export function borradorNuevo(id, nom, ape, pro) {
+  return cambiarNombre({ v: 1, id, rev: 1, pautas: [], pesos: {}, dias: [], ...(pro && { pro }) }, nom.trim(), ape?.trim());
 }
 
 // El último plan generado de un cliente (el de revisión más alta), o undefined.
@@ -390,10 +391,25 @@ export function ultimoPlan(editor, idCliente) {
 
 // «Revisar» y «Volver a editar»: borrador de la revisión siguiente. Los pesos conservan la revisión en que se pusieron;
 // nombre y notas siguen separados. Un plan de antes de los apellidos: nom = cli.
-export function revisarDesde(plan) {
-  const { fichas, fecha, ...resto } = structuredClone(plan);
-  return { ...resto, nom: plan.nom ?? plan.cli, rev: plan.rev + 1 };
+// `ultimo`: el último plan del cliente. Si se parte de uno antiguo, la nueva revisión va detrás de la última, con la
+// fecha de revisión del último (la del antiguo suele estar vencida), y sus pesos cuentan como nuevos: si no, la app
+// (que solo aplica rev mayores) se queda con los del último.
+export function revisarDesde(plan, ultimo = plan) {
+  const { fichas, fecha, revisar: _, ...resto } = structuredClone(plan);
+  const rev = ultimo.rev + 1, antiguo = ultimo.rev > plan.rev;
+  const pesos = antiguo ? Object.fromEntries(Object.entries(resto.pesos).map(([id, p]) => [id, { ...p, rev }])) : resto.pesos;
+  return { ...resto, pesos, nom: plan.nom ?? plan.cli, rev, ...(ultimo.revisar && { revisar: ultimo.revisar }) };
 }
+
+// Quita el borrador de un cliente. No muta; sin borrador devuelve el mismo editor.
+export function descartarBorrador(editor, id) {
+  if (!editor.borradores[id]) return editor;
+  const { [id]: _, ...borradores } = editor.borradores;
+  return { ...editor, borradores };
+}
+
+// ¿Es el cliente de este profesional? ver === "todos" lo ve todo; los clientes sin `pro` (de antes) son de todos.
+export const esDe = (cliente, uid, ver) => ver === "todos" || !cliente.pro || cliente.pro === uid;
 
 // Peso que pone la fisio: vacío = sin peso (se queda el del cliente); otro valor = cuenta desde esta revisión.
 export function fijarPeso(borrador, id, kg) {
@@ -457,7 +473,7 @@ export function generarPlan(editor, borrador, fecha) {
   }
   const pesos = Object.fromEntries(Object.entries(borrador.pesos).filter(([id]) => fichas[id]));
   const pautas = borrador.pautas.filter(p => p.t.trim() || p.x.trim());
-  const { notas: _, ...resto } = borrador;
+  const { notas: _, pro: __, ...resto } = borrador;   // pro: solo del editor, no viaja al cliente
   const notas = Object.fromEntries(Object.entries(borrador.notas ?? {}).filter(([id, x]) => ids.includes(id) && x.trim()));
   const plan = { ...resto, fecha, pautas, fichas, pesos, dias, ...(Object.keys(notas).length && { notas }) };
   const fuera = fueraDeTopes(plan);
@@ -467,14 +483,15 @@ export function generarPlan(editor, borrador, fecha) {
 }
 
 // Guarda un plan generado: entra en «Mis planes» (sustituye el de su misma revisión), da de alta o renombra al
-// cliente y quita su borrador.
-export function guardarGenerado(editor, plan, alta) {
+// cliente y quita su borrador. Profesional del cliente nuevo (no va en el plan): la de su borrador, o `yo` (uid de la sesión).
+export function guardarGenerado(editor, plan, alta, yo) {
+  const pro = editor.borradores[plan.id]?.pro ?? yo;
   const planes = [...editor.planes.filter(p => !(p.id === plan.id && p.rev === plan.rev)), plan];
   // El nombre, tal como lo recibe el cliente (cli) y por partes (un plan de antes de los apellidos: nom = cli).
   const nombre = c => { const { ape: _, ...r } = c; return { ...r, nom: plan.nom ?? plan.cli, ...(plan.ape && { ape: plan.ape }), cli: plan.cli }; };
   const existe = editor.clientes.some(c => c.id === plan.id);
   const clientes = existe ? editor.clientes.map(c => (c.id === plan.id ? nombre(c) : c))
-    : [...editor.clientes, { ...nombre({ id: plan.id }), alta }];
+    : [...editor.clientes, { ...nombre({ id: plan.id }), alta, ...(pro && { pro }) }];
   const { [plan.id]: _, ...borradores } = editor.borradores;
   return { ...editor, planes, clientes, borradores };
 }

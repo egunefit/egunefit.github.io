@@ -53,7 +53,7 @@ const leerAjustes = () => {
 let ajustes = leerAjustes();
 const ponerAjuste = (k, v) => { ajustes = { ...ajustes, [k]: v }; try { if (!vista) localStorage.setItem(AJUSTES, JSON.stringify(ajustes)); } catch { /* vale hasta cerrar */ } };
 const ponerTema = t => globalThis.aplicarTema?.(t);
-const VERSION = "9 dic 2026";   // fecha de la publicación: cambiarla al publicar (README, «Estado»)
+const VERSION = "9 dic 2026 · 2";   // fecha de la publicación: cambiarla al publicar (README, «Estado»)
 // Rueda de Ajustes (Iris): forma de Lucide «settings» (ISC), 24 px en un toque de 44.
 const RUEDA = `<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
   <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/>
@@ -852,6 +852,7 @@ function pauta(e, ficha, conDescanso = true) {
   const partes = [];
   if (e.series && e.reps) partes.push(`${e.series} × ${e.reps}`);
   else if (e.series) partes.push(plural(e.series, "serie", "series"));
+  else if (e.reps) partes.push(/^\d+$/.test(e.reps) ? `${e.reps} reps` : e.reps);
   if (e.desc) partes.push(e.desc);
   if (conDescanso && e.series > 1 && ficha.reg !== "chk") partes.push(`descanso ${minSeg(e.des ?? DESCANSO)}`);
   return partes.join(" · ");
@@ -868,9 +869,11 @@ function tarjeta(e, d, j) {
   const ref = `data-d="${d}" data-j="${j}"`;
   const via = (id !== e.id ? `<div class="via">En lugar de ${esc(plan.fichas[e.id].n)}${estado.cambios[e.id] ? "" : " · solo hoy"}</div>` : "")
     + (r?.dolor ? '<div class="via">Parado por dolor</div>' : "");
-  if (f.reg === "chk")
+  if (f.reg === "chk") {
+    const kgChk = estado.pesos[id], nota = [pauta(e, f), kgChk != null && kg(kgChk)].filter(Boolean).join(" · ");
     return `<div class="card"><button class="cm exb" data-a="hecho" ${ref} aria-pressed="${!!r?.hecho}"><span class="cb" aria-hidden="true">✓</span>
-      <span class="tx">${esc(f.n)}${e.series || e.reps ? ` <span class="note">${esc(pauta(e, f))}</span>` : ""}</span></button>${via}${enlaceVideo(f)}</div>`;
+      <span class="tx">${esc(f.n)}${nota ? ` <span class="note">${esc(nota)}</span>` : ""}</span></button>${via}${enlaceVideo(f)}</div>`;
+  }
   const peso = estado.pesos[id], seg = f.reg === "t" ? tiempo(e) : 0, n = nSeries(e);
   // Sin peso (Basti, 2026-11-18), la píldora lleva la pauta; en los de tiempo, el tiempo de hoy. Va dentro del botón
   // de la cabecera (Iris, 2026-11-30: un solo destino de 44 px), que abre el ejercicio con su campo a la vista. Para el
@@ -1408,5 +1411,7 @@ addEventListener("keydown", e => { if (e.key === "Escape") cerrarHoja(); });
 addEventListener("click", pantallaEncendida, { once: true });
 document.addEventListener("visibilitychange", () => { if (!document.hidden) { pantallaEncendida(); if (descanso.fin) tickDescanso(); } });
 addEventListener("hashchange", inicio);   // un enlace abierto en la misma pestaña solo cambia el #: no recarga
-if (vista) app.insertAdjacentHTML("beforebegin", '<div class="vista" role="note">Vista previa: no se guarda nada</div>');
+// ?vista=enviado: un plan ya enviado, desde Mis planes del editor (Iris, 2026-12-09).
+if (vista) app.insertAdjacentHTML("beforebegin", `<div class="vista" role="note">${new URLSearchParams(location.search).get("vista") === "enviado"
+  ? "Plan enviado · solo lectura" : "Vista previa: no se guarda nada"}</div>`);
 inicio();

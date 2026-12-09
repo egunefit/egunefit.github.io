@@ -185,3 +185,22 @@ body:has(.m-bar) #aviso{bottom:calc(84px + env(safe-area-inset-bottom))}
 .m-oc .m-li,.m-oc .m-li b{color:var(--mute)}
 .m .mostrar{min-height:44px;padding:0 12px;font-size:14px}
 .m-pie{font-size:13px;color:var(--mute);text-align:center;padding:4px 12px 8px}
+
+/* Profesional, vídeo, pautas editables e historial con «Revisar desde aquí» */
+.m .seg{align-self:flex-start}
+.m .seg button{min-height:40px;padding:0 16px;font-size:14px}
+.m-est.s{background:var(--line);color:var(--mute)}
+.m-pro{font-style:italic}
+.m-lnk{min-height:32px;font-size:14px}
+.m-vid{margin-left:6px;font-size:12px;color:var(--accent);text-decoration:none}
+a.m-vid{display:inline-grid;place-items:center;min-width:32px;min-height:32px;margin-left:0}
+.m-thumb{display:grid;place-items:center;font-size:12px;color:var(--mute)}
+.m-thumb.v{color:#fff}
+.m-pa{padding:0}
+.m-lab{display:flex;align-items:center;gap:10px;flex:1;min-width:0;min-height:54px;padding:6px 0}
+.m-ed{flex:none;min-width:44px;min-height:44px;border:0;background:none;color:var(--accent);font:600 14px var(--body)}
+.m-ada{display:inline;font-size:12px;color:var(--accent);margin-left:6px}
+.m-hrow{display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--line)}
+.m-hrow:last-child{border-bottom:0}
+.m-hrow .m-op{border:0;flex:1;min-width:0;width:auto}
+.m-sh .m-hrow .btn{width:auto;flex:none}
