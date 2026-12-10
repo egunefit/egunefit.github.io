@@ -4,7 +4,7 @@
 // nueva toma el siguiente número (hoy, b115). zona: índice en ZONAS (Basti, 2026-12-08: por zona, no por patrón de
 // movimiento, que es jerga para el cliente); reg: "srp" (series × reps + peso), "t" (tiempo) o "chk" (casilla);
 // sin: sinónimos para buscar. Dentro de cada zona, C4 las enseña en el orden de esta lista.
-import { normal } from "./nucleo.js";
+import { normal } from "./nucleo.js?v=20261210";
 
 export const ZONAS = ["Pecho", "Espalda", "Hombros", "Brazos", "Piernas", "Glúteos e isquios", "Core", "Cardio", "Movilidad"];
 // Grupo de los propios sin zona (Basti, 2026-12-09): en las listas, en el desplegable y en el Excel.

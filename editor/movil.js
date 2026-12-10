@@ -3,12 +3,12 @@
 // 2026-12-08). Botones data-a="m…" y campos data-c="m…": acc y cam, que iniciarMovil pasa a los A y C del editor
 // (este módulo se carga antes que editor.js, que lo importa).
 import { TOPES, DESCANSO, nombreCompleto, cambiarNombre, normal, largo, coma, fijarPeso, alternativas, guardarGenerado, moverEjercicio,
-  pasoEjercicio, nuevoId, esDe, urlVideo } from "../app/nucleo.js";
-import { ZONAS, SIN_ZONA, zonaDe, REG_DE_ZONA, deBase } from "../app/biblioteca.js";
-import { REG_HOJA, segundosDe } from "./hoja.js";
+  pasoEjercicio, nuevoId, esDe, urlVideo } from "../app/nucleo.js?v=20261210";
+import { ZONAS, SIN_ZONA, zonaDe, REG_DE_ZONA, deBase } from "../app/biblioteca.js?v=20261210";
+import { REG_HOJA, segundosDe } from "./hoja.js?v=20261210";
 import { segVerPro, ed, bib, seVe, ocultar, notaBase, fichasOcultas, hayIgual, v, A, C, esc, hoy, isoDe, deIso, guardar, aviso, abrirDialogo, cerrarDialogo, clientesConocidos, abrirCliente,
   empezar, urlDe, cortoDe, abrirVista, MAX_ENLACE, pintar, diaNuevo, entradaDe, planParaGenerar, nube, fichaNueva, cambiarFicha,
-  notaVideo, conPautas, textoCopia, cargarClinica, editar, SEMANAS, fecha, formatear, diasDesde, nombreFicha as nombreEj } from "./editor.js";
+  notaVideo, conPautas, textoCopia, cargarClinica, editar, SEMANAS, fecha, formatear, diasDesde, nombreFicha as nombreEj } from "./editor.js?v=20261210";
 
 export const MOVIL = matchMedia("(max-width:699px), (pointer:coarse) and (max-height:699px)");
 

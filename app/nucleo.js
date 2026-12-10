@@ -1,7 +1,7 @@
 // Núcleo de la PWA de entrenos: sin pantallas, lo usan la app del cliente, el editor de la fisio y los tests.
 // Funciona igual en el navegador y en Node (CompressionStream, Response, btoa y crypto son globales en ambos).
 // Importa biblioteca.js, que importa este: el ciclo funciona porque ninguno usa al otro al cargarse.
-import { zonaDe, esZona, esBase, deBase, conBase } from "./biblioteca.js";
+import { zonaDe, esZona, esBase, deBase, conBase } from "./biblioteca.js?v=20261210";
 
 export const APP = "plan-entreno";
 const PREFIJO = "p1.";   // versión del formato del enlace
@@ -27,6 +27,27 @@ export const DESCANSO = 60;
    Una ficha de base (id b…) sin n ni reg se completa al leerla (completarBase). */
 
 export class ErrorPlan extends Error {}
+// Dato de una versión más nueva que la de esta app (hay que actualizarla; no está dañado).
+export class ErrorVersion extends ErrorPlan {}
+
+// Versión actual de cada formato. Al subirla, añadir su paso en PASOS_*: pasos[n] convierte de la v n a la n+1.
+export const V_PLAN = 1, V_ESTADO = 1, V_EDITOR = 1;
+const PASOS_PLAN = {}, PASOS_ESTADO = {}, PASOS_EDITOR = {};
+const NUEVA = "cierra y vuelve a abrir la app para actualizarla.";
+const MSG_PLAN = `Este plan es de una versión más nueva: ${NUEVA}`;
+const MSG_DATOS = `Estos datos son de una versión más nueva: ${NUEVA}`;
+
+const futura = (o, actual, msg) => {
+  if (o !== null && typeof o === "object" && o.v > actual) throw new ErrorVersion(msg);
+};
+
+// Lleva un objeto a la versión actual aplicando pasos[v] hasta ahí. Si es más nuevo: ErrorVersion. Lo que no tiene
+// versión entera (o no es objeto) se deja como está: la validación lo rechaza. No muta.
+export function migrar(obj, actual, pasos, msg = MSG_DATOS) {
+  futura(obj, actual, msg);
+  while (obj !== null && typeof obj === "object" && Number.isInteger(obj.v) && obj.v < actual && pasos[obj.v]) obj = pasos[obj.v](obj);
+  return obj;
+}
 
 // ---------- Enlace: deflate (zlib, con suma de comprobación) + base64url ----------
 
@@ -63,9 +84,16 @@ export async function deEnlace(texto) {
   } catch {
     throw new ErrorPlan("Enlace incompleto");
   }
-  plan = completarBase(plan);
+  plan = migrarPlan(completarBase(plan));
   validarPlan(plan);
   return plan;
+}
+
+export const migrarPlan = p => migrar(p, V_PLAN, PASOS_PLAN, MSG_PLAN);
+// El estado y el plan que lleva dentro.
+export function migrarEstado(e) {
+  e = migrar(e, V_ESTADO, PASOS_ESTADO);
+  return esObjeto(e) && e.plan ? { ...e, plan: migrarPlan(e.plan) } : e;
 }
 
 // Una ficha de base sin nombre o sin registro los toma de la base. Hoy el editor siempre los manda; esto deja la app
@@ -121,7 +149,8 @@ const esObjeto = x => x !== null && typeof x === "object" && !Array.isArray(x);
 const tiene = (o, id) => typeof id === "string" && Object.hasOwn(o, id);
 
 export function validarPlan(p) {
-  const ok = esObjeto(p) && p.v === 1 && typeof p.id === "string" && typeof p.cli === "string" && Number.isInteger(p.rev)
+  futura(p, V_PLAN, MSG_PLAN);
+  const ok = esObjeto(p) && p.v === V_PLAN && typeof p.id === "string" && typeof p.cli === "string" && Number.isInteger(p.rev)
     && typeof p.fecha === "string" && esObjeto(p.fichas) && esObjeto(p.pesos) && Array.isArray(p.dias)
     && Object.values(p.fichas).every(f => esObjeto(f) && typeof f.n === "string"
       && (f.alt === undefined || Array.isArray(f.alt) && f.alt.every(a => tiene(p.fichas, a))))
@@ -140,7 +169,8 @@ const registroValido = r => esObjeto(r) && /^\d{4}-\d\d-\d\d$/.test(r.fecha) && 
 const propioValido = p => esObjeto(p) && typeof p.n === "string" && REGISTROS.includes(p.reg) && typeof p.o === "string";
 
 export function validarEstado(e) {
-  const ok = esObjeto(e) && e.v === 1 && esObjeto(e.pesos) && esObjeto(e.cambios) && Array.isArray(e.registros)
+  futura(e, V_ESTADO, MSG_DATOS);
+  const ok = esObjeto(e) && e.v === V_ESTADO && esObjeto(e.pesos) && esObjeto(e.cambios) && Array.isArray(e.registros)
     && e.registros.every(registroValido)
     && (e.propios === undefined || esObjeto(e.propios) && Object.values(e.propios).every(propioValido))
     && (e.desde === undefined || esObjeto(e.desde) && Object.values(e.desde).every(Number.isInteger));
@@ -297,9 +327,9 @@ export function leerArchivo(texto, tipos = TIPOS) {
   try { d = JSON.parse(texto); } catch {}
   const ajeno = TIPOS.includes(d?.tipo) && !tipos.includes(d.tipo);
   if (d?.app !== APP || ajeno) throw new ErrorPlan("No es un archivo de EguneFit");
-  if (d.tipo === "plan") { const plan = completarBase(d.plan); validarPlan(plan); return { tipo: "plan", plan }; }
-  if (d.tipo === "copia") { validarEstado(d.estado); return { tipo: "copia", estado: d.estado, fecha: d.fecha }; }
-  if (d.tipo === "editor") { validarEditor(d.editor); return { tipo: "editor", editor: d.editor, fecha: d.fecha }; }
+  if (d.tipo === "plan") { const plan = migrarPlan(completarBase(d.plan)); validarPlan(plan); return { tipo: "plan", plan }; }
+  if (d.tipo === "copia") { const estado = migrarEstado(d.estado); validarEstado(estado); return { tipo: "copia", estado, fecha: d.fecha }; }
+  if (d.tipo === "editor") { const editor = migrar(d.editor, V_EDITOR, PASOS_EDITOR); validarEditor(editor); return { tipo: "editor", editor, fecha: d.fecha }; }
   throw new ErrorPlan("Copia dañada");
 }
 
@@ -322,11 +352,12 @@ const REGISTROS = ["srp", "t", "chk"];
 const opcional = (x, tipo) => x === undefined || typeof x === tipo;
 
 export function editorVacio() {
-  return { v: 1, sig: 1, biblioteca: {}, pautas: [], clientes: [], planes: [], borradores: {} };
+  return { v: V_EDITOR, sig: 1, biblioteca: {}, pautas: [], clientes: [], planes: [], borradores: {} };
 }
 
 export function validarEditor(e) {
-  const ok = esObjeto(e) && e.v === 1 && Number.isInteger(e.sig) && esObjeto(e.biblioteca)
+  futura(e, V_EDITOR, MSG_DATOS);
+  const ok = esObjeto(e) && e.v === V_EDITOR && Number.isInteger(e.sig) && esObjeto(e.biblioteca)
     && Object.entries(e.biblioteca).every(([id, f]) => esObjeto(f) && (esBase(id)
       ? opcional(f.n, "string") && opcional(f.oculta, "boolean") && !("zona" in f) && !("reg" in f)
       : typeof f.n === "string" && REGISTROS.includes(f.reg) && (f.zona === undefined || esZona(f.zona))))

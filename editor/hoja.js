@@ -1,8 +1,8 @@
 // La biblioteca en Excel (maqueta de Iris, aprobada por Basti el 2026-12-09), sin la librería: qué filas salen al
 // descargar, qué pasa con cada fila al subir y cómo queda la biblioteca. excel.js lee y escribe el .xlsx (ExcelJS).
 // Columnas A-I y el id en la J, oculta: empareja cada fila con su ejercicio aunque cambie el nombre.
-import { TOPES, largo, normal, urlVideo, nuevaFicha, alternativas } from "../app/nucleo.js";
-import { ZONAS, SIN_ZONA, REG_DE_ZONA, entradaDe, conBase, ponerFicha } from "../app/biblioteca.js";
+import { TOPES, largo, normal, urlVideo, nuevaFicha, alternativas } from "../app/nucleo.js?v=20261210";
+import { ZONAS, SIN_ZONA, REG_DE_ZONA, entradaDe, conBase, ponerFicha } from "../app/biblioteca.js?v=20261210";
 
 export const COLUMNAS = ["Nombre", "Zona", "Se registra con", "Vídeo", "Indicaciones", "Alternativas", "Series", "Reps", "Descanso", "id"];
 export const REG_HOJA = { srp: "Peso y reps", t: "Tiempo", chk: "Casilla" };

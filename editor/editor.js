@@ -2,15 +2,15 @@
 import { ErrorPlan, TOPES, DESCANSO, editorVacio, validarEditor, nuevaFicha, borradorNuevo, ultimoPlan, revisarDesde,
   fijarPeso, generarPlan, guardarGenerado, aEnlace, cifrar, aCorto, exportarPlan, exportarEditor, leerArchivo, nuevoId, alternativas,
   idYouTube, normal, slug, largo, migrarEditor, nombreCompleto, cambiarNombre, moverEjercicio, pasoEjercicio,
-  descartarBorrador, esDe, urlVideo } from "../app/nucleo.js";
-import { ZONAS, zonaDe, REG_DE_ZONA, esBase, deBase, conBase, ponerFicha } from "../app/biblioteca.js";
-import { REG_HOJA, filasParaHoja, revisarHoja, aplicarHoja } from "./hoja.js";
-import { hojaExcel, leerExcel } from "./excel.js";
-import { SUPABASE_URL, SUPABASE_CLAVE } from "./config.js";
-import { clave, filasCambiadas, aplicarFilas, encolar, quitarSubidas, repartir, desde, idsAlSubir, cambiarIds, juntar } from "./nube.js";
-import { clinicaDe, nombresDe, nombresDeMiembros, traer, subir, idFicha, guardarEnlace, unirme, miembros, codigos, invitar, anular, quitar } from "./red.js";
+  descartarBorrador, esDe, urlVideo } from "../app/nucleo.js?v=20261210";
+import { ZONAS, zonaDe, REG_DE_ZONA, esBase, deBase, conBase, ponerFicha } from "../app/biblioteca.js?v=20261210";
+import { REG_HOJA, filasParaHoja, revisarHoja, aplicarHoja } from "./hoja.js?v=20261210";
+import { hojaExcel, leerExcel } from "./excel.js?v=20261210";
+import { SUPABASE_URL, SUPABASE_CLAVE } from "./config.js?v=20261210";
+import { clave, filasCambiadas, aplicarFilas, encolar, quitarSubidas, repartir, desde, idsAlSubir, cambiarIds, juntar } from "./nube.js?v=20261210";
+import { clinicaDe, nombresDe, nombresDeMiembros, traer, subir, idFicha, guardarEnlace, unirme, miembros, codigos, invitar, anular, quitar } from "./red.js?v=20261210";
 import { MOVIL, pintarMovil, iniciarMovil, apilar, desapilar, opcionesZona, claveZona, nombreZona, clientes, fichaDe, nombreDe,
-  porApellido, porFecha, corta, renombrar, ponerRevisar, buscable } from "./movil.js";
+  porApellido, porFecha, corta, renombrar, ponerRevisar, buscable } from "./movil.js?v=20261210";
 
 // Lo que el editor guardaba en este navegador antes de las cuentas: ya solo se lee para subirlo a la clínica.
 const CLAVE = "plan-entreno-editor";

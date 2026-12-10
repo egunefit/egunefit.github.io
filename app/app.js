@@ -1,7 +1,7 @@
 // App del cliente. Pantallas de la maqueta de Iris: C1-C8 y E1-E5. La lógica sin pantallas está en nucleo.js.
-import { ErrorPlan, DESCANSO, TOPES, deEnlace, deCorto, descifrar, leerArchivo, comparar, diferencias, aplicarPlan, estadoVacio, validarEstado, registrar, exportarCopia, exportarTabla, idYouTube, urlVideo, tiempoDe, idPropio, cuenta, coma, normal } from "./nucleo.js";
-import { ZONAS, BIBLIOTECA, buscarEjercicio, sinonimoDe, zonaDe, entradaDe, palabras } from "./biblioteca.js";
-import { SUPABASE_URL, SUPABASE_CLAVE } from "./config.js";
+import { ErrorPlan, ErrorVersion, migrarEstado, DESCANSO, TOPES, deEnlace, deCorto, descifrar, leerArchivo, comparar, diferencias, aplicarPlan, estadoVacio, validarEstado, registrar, exportarCopia, exportarTabla, idYouTube, urlVideo, tiempoDe, idPropio, cuenta, coma, normal } from "./nucleo.js?v=20261210";
+import { ZONAS, BIBLIOTECA, buscarEjercicio, sinonimoDe, zonaDe, entradaDe, palabras } from "./biblioteca.js?v=20261210";
+import { SUPABASE_URL, SUPABASE_CLAVE } from "./config.js?v=20261210";
 
 const CLAVE = "plan-entreno";
 // Zona de esfuerzo buscada y tope (Basti, 2026-11-18: fijos en la v1; que los decida la fisio, en otra revisión).
@@ -53,12 +53,13 @@ const leerAjustes = () => {
 let ajustes = leerAjustes();
 const ponerAjuste = (k, v) => { ajustes = { ...ajustes, [k]: v }; try { if (!vista) localStorage.setItem(AJUSTES, JSON.stringify(ajustes)); } catch { /* vale hasta cerrar */ } };
 const ponerTema = t => globalThis.aplicarTema?.(t);
-const VERSION = "9 dic 2026 · 2";   // fecha de la publicación: cambiarla al publicar (README, «Estado»)
+const VERSION = "10 dic 2026";   // fecha de la publicación: cambiarla al publicar (README, «Estado»)
 // Rueda de Ajustes (Iris): forma de Lucide «settings» (ISC), 24 px en un toque de 44.
 const RUEDA = `<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
   <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/>
   <circle cx="12" cy="12" r="3"/></svg>`;
 
+let avisoCarga;
 let estado = cargar();
 let dia = 0;   // pestaña abierta en el plan: índice del día, o "pautas"
 
@@ -81,12 +82,21 @@ const entradas = plan => plan.dias.flatMap(d => d.bloques.flatMap(b => b.ej));
 const plural = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`;
 const unir = p => p.length > 1 ? `${p.slice(0, -1).join(", ")} y ${p.at(-1)}` : p[0] ?? "";   // «a, b y c»
 
+// Si lo guardado no se puede leer, se aparta tal cual en plan-entreno-rescate-<ms> (guardar() pisaría la clave) y
+// avisoCarga lleva el texto para el usuario (inicio lo enseña).
 function cargar() {
+  const texto = localStorage.getItem(CLAVE);
   try {
-    const e = JSON.parse(localStorage.getItem(CLAVE));
+    const e = migrarEstado(JSON.parse(texto));
     validarEstado(e);
     return e;
-  } catch {
+  } catch (err) {
+    if (texto !== null) {
+      try { localStorage.setItem("plan-entreno-rescate-" + Date.now(), texto); } catch {}
+      avisoCarga = err instanceof ErrorVersion
+        ? "Tus datos son de una versión más nueva: cierra y vuelve a abrir la app para actualizarla."
+        : "No se pudieron leer tus datos guardados; se han apartado sin borrar.";
+    }
     return estadoVacio();   // vacío o ilegible: no se escribe nada hasta que el cliente guarde algo
   }
 }
@@ -153,6 +163,7 @@ function aviso(texto) {
 async function inicio() {
   // En la vista previa, cada # del editor es un plan desde cero (el mismo rev ya visto no se ignora).
   if (vista) estado = estadoVacio();
+  if (avisoCarga) aviso(avisoCarga);
   if (estado.plan) dia = diaSugerido();
   const n = sesiones(estado);
   hitoInstalar = n >= 3 ? 2 : n >= 1 ? 1 : 0;
@@ -161,7 +172,7 @@ async function inicio() {
     try {
       ({ plan, largo } = await abrirEnlace(location.hash));
     } catch (e) {
-      if (e instanceof ErrorPlan) return pantallaIncompleto();
+      if (e instanceof ErrorPlan) return pantallaIncompleto(e);
       if (e instanceof SinCorto) return pantallaSinCorto(e.message, inicio);
       throw e;
     }
@@ -199,7 +210,7 @@ async function pegado(texto) {
   try {
     ({ plan } = await abrirEnlace(texto));
   } catch (e) {
-    if (e instanceof ErrorPlan) return pantallaIncompleto();
+    if (e instanceof ErrorPlan) return pantallaIncompleto(e);
     if (e instanceof SinCorto) return pantallaSinCorto(e.message, () => pegado(texto));
     throw e;
   }
@@ -256,7 +267,7 @@ $("archivo").onchange = async ev => {
     leido = leerArchivo(await f.text(), ["plan", "copia"]);   // la copia del editor no es para la app
   } catch (e) {
     if (!(e instanceof ErrorPlan)) throw e;
-    return pantallaAjustes({ archivo: f.name, ajeno: e.message === "No es un archivo de EguneFit" });
+    return pantallaAjustes({ archivo: f.name, ajeno: e.message === "No es un archivo de EguneFit", nueva: e instanceof ErrorVersion && e.message });
   }
   if (leido.tipo === "plan") return llega(leido.plan, true);
   // Copia: sustituye todo, así que con datos se confirma enseñando de quién es y de qué fecha.
@@ -396,10 +407,11 @@ function pantallaPegar() {
 }
 
 // E2 · Enlace incompleto: nunca se guarda un plan a medias
-function pantallaIncompleto() {
+function pantallaIncompleto(error) {
+  const nueva = error instanceof ErrorVersion;   // plan de una versión más nueva: no está cortado
   pintar(`<div class="center">
-    <h1 class="big">Este enlace está incompleto</h1>
-    <p>Se ha cortado al copiarlo o al reenviarlo, y no se puede leer el plan.</p>
+    <h1 class="big">${nueva ? "Este plan es más nuevo que la app" : "Este enlace está incompleto"}</h1>
+    <p>${nueva ? esc(error.message) : "Se ha cortado al copiarlo o al reenviarlo, y no se puede leer el plan."}</p>
     <div class="card" style="display:grid;gap:4px"><b>Qué puedes hacer</b>
       <div>Vuelve a tocar el enlace en el mensaje original.</div>
       <div>O pide que te lo reenvíen o que te manden el archivo <code>.plan</code>.</div></div>
@@ -457,7 +469,7 @@ function pantallaAjustes(error) {
     ? (n ? '<div class="note warn">Aún no has hecho ninguna copia</div>' : "")
     : `<div class="note${dias >= COPIA_ANTIGUA ? " warn" : ""}">Última copia: ${dias < 1 ? "hoy" : dias === 1 ? "ayer" : `hace ${dias} días`}</div>`;
   const e4 = error && `<div class="card grid aviso-e4"><b>No se ha podido abrir el archivo</b>
-    <div class="note">«${esc(error.archivo)}» ${error.ajeno ? "no es un plan ni una copia de EguneFit" : "está dañado o es de una versión que esta app no sabe leer"}.
+    <div class="note">«${esc(error.archivo)}» ${error.ajeno ? "no es un plan ni una copia de EguneFit" : error.nueva ? "es de una versión más nueva: cierra y vuelve a abrir la app para actualizarla" : "está dañado o es de una versión que esta app no sabe leer"}.
       Busca la copia que exportaste desde «Exportar copia» o el archivo <code>.plan</code> que te enviaron.</div>
     <div class="note">Tu plan y tu historial actuales no se han tocado.</div>
     <button class="mbtn alt" data-a="archivo">Elegir otro archivo</button></div>`;

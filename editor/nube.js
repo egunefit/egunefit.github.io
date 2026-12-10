@@ -1,7 +1,8 @@
 // Editor ↔ filas de la tabla `datos` de Supabase (una fila por ficha, pauta, cliente, plan y borrador). Sin red:
 // la parte que habla con Supabase (red.js) y el editor usan esto para saber qué subir, qué aplicar de lo que baja y
 // qué choca con un cambio propio sin subir.
-import { editorVacio, migrarEditor } from "../app/nucleo.js";
+import { editorVacio, migrarEditor } from "../app/nucleo.js?v=20261210";
+import { esBase } from "../app/biblioteca.js?v=20261210";
 
 // Dónde vive cada tipo en el editor: en un objeto por id (mapa) o en una lista (con cómo se saca su id).
 // Un plan generado es una fila por revisión.
@@ -35,14 +36,26 @@ export function filasCambiadas(antes, despues) {
   return filas;
 }
 
+// Forma mínima de `datos` por tipo (lo que editor.js y validarEditor necesitan, sin exigir el formato actual: lo de
+// antes lo migra migrarEditor). Una fila de otra versión que no la cumpla se salta.
+const esObj = x => !!x && typeof x === "object" && !Array.isArray(x);
+const FORMA = {
+  ficha: (d, id) => esObj(d) && (esBase(id) || typeof d.n === "string" && typeof d.reg === "string"),
+  pauta: d => esObj(d) && typeof d.id === "string" && typeof d.t === "string" && typeof d.x === "string",
+  cliente: d => esObj(d) && typeof d.id === "string" && typeof d.cli === "string",
+  plan: d => esObj(d) && typeof d.id === "string" && Number.isInteger(d.rev) && Array.isArray(d.dias),
+  borrador: d => esObj(d) && typeof d.cli === "string" && Number.isInteger(d.rev) && Array.isArray(d.pautas)
+    && esObj(d.pesos) && Array.isArray(d.dias) && d.dias.every(x => Array.isArray(x?.bloques) && x.bloques.every(b => Array.isArray(b?.ej))),
+};
+
 // Editor con las filas aplicadas en orden: lo que ya está se cambia en su sitio, lo nuevo va al final y lo borrado
-// se quita. Los tipos desconocidos no cuentan. Lo que llega en el formato de antes sale migrado (migrarEditor).
-// No muta `editor`.
+// se quita. Los tipos desconocidos y las filas con `datos` mal formados no cuentan. Lo que llega en el formato de
+// antes sale migrado (migrarEditor). No muta `editor`.
 export function aplicarFilas(editor, filas) {
   const e = structuredClone(editor);
   for (const f of filas) {
     const t = TIPOS[f.tipo];
-    if (!t) continue;
+    if (!t || !f.borrado && !FORMA[f.tipo](f.datos, f.id)) continue;
     if (t.mapa) {
       if (f.borrado) delete e[t.mapa][f.id]; else e[t.mapa][f.id] = f.datos;
       continue;
