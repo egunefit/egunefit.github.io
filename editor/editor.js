@@ -2,15 +2,15 @@
 import { ErrorPlan, TOPES, DESCANSO, editorVacio, validarEditor, nuevaFicha, borradorNuevo, ultimoPlan, revisarDesde,
   fijarPeso, generarPlan, guardarGenerado, aEnlace, cifrar, aCorto, exportarPlan, exportarEditor, leerArchivo, nuevoId, alternativas,
   idYouTube, normal, slug, largo, migrarEditor, nombreCompleto, cambiarNombre, moverEjercicio, pasoEjercicio,
-  descartarBorrador, esDe, urlVideo } from "../app/nucleo.js?v=20261213";
-import { ZONAS, zonaDe, REG_DE_ZONA, esBase, deBase, conBase, ponerFicha } from "../app/biblioteca.js?v=20261213";
-import { REG_HOJA, filasParaHoja, revisarHoja, aplicarHoja } from "./hoja.js?v=20261213";
-import { hojaExcel, leerExcel } from "./excel.js?v=20261213";
-import { SUPABASE_URL, SUPABASE_CLAVE } from "./config.js?v=20261213";
-import { clave, filasCambiadas, aplicarFilas, encolar, quitarSubidas, repartir, desde, idsAlSubir, cambiarIds, juntar } from "./nube.js?v=20261213";
-import { clinicaDe, nombresDe, nombresDeMiembros, traer, subir, idFicha, reservarFichas, guardarEnlace, unirme, miembros, codigos, invitar, anular, quitar } from "./red.js?v=20261213";
+  descartarBorrador, esDe, urlVideo } from "../app/nucleo.js?v=20261213-2";
+import { ZONAS, zonaDe, REG_DE_ZONA, esBase, deBase, conBase, ponerFicha } from "../app/biblioteca.js?v=20261213-2";
+import { REG_HOJA, filasParaHoja, revisarHoja, aplicarHoja } from "./hoja.js?v=20261213-2";
+import { hojaExcel, leerExcel } from "./excel.js?v=20261213-2";
+import { SUPABASE_URL, SUPABASE_CLAVE } from "./config.js?v=20261213-2";
+import { clave, filasCambiadas, aplicarFilas, encolar, quitarSubidas, repartir, desde, idsAlSubir, cambiarIds, juntar } from "./nube.js?v=20261213-2";
+import { clinicaDe, nombresDe, nombresDeMiembros, traer, subir, idFicha, reservarFichas, guardarEnlace, unirme, miembros, codigos, invitar, anular, quitar } from "./red.js?v=20261213-2";
 import { MOVIL, pintarMovil, iniciarMovil, apilar, desapilar, opcionesZona, claveZona, nombreZona, clientes, fichaDe, nombreDe,
-  porApellido, porFecha, corta, renombrar, ponerRevisar, buscable } from "./movil.js?v=20261213";
+  porApellido, porFecha, corta, renombrar, ponerRevisar, buscable } from "./movil.js?v=20261213-2";
 
 // Lo que el editor guardaba en este navegador antes de las cuentas: ya solo se lee para subirlo a la clínica.
 const CLAVE = "plan-entreno-editor";
@@ -544,16 +544,17 @@ function pantPlan() {
         ${contador("c-pcli", b.cli, TOPES.nombre)}</div>
       <div class="f"><label for="p-rev">Revisar en</label>${selectRevisar(b.revisar)}</div>
     </div>
-    <div class="daytabs">${b.dias.map((x, i) =>
+    <div class="daytabs"><button data-a="dia" data-i="-1" aria-current="${v.dia === -1}">Pautas (${b.pautas.filter(p => p.t.trim() || p.x.trim()).length})</button>
+      ${b.dias.map((x, i) =>
       `<button data-a="dia" data-i="${i}" aria-current="${i === v.dia}">${esc(x.n || `Día ${i + 1}`)}</button>`).join("")}
       ${b.dias.length < TOPES.dias ? '<button class="add" data-a="diaNuevo">+ Día</button>' : ""}</div>
-    <div class="pgrid"><div>${d ? pintarDia(b, d) : '<p class="note">Añade el primer día con «+ Día».</p>'}</div>
-    ${v.fichaDia && seVe(bib()[v.sel]) ? `<aside class="plado fdia"><button class="lnk" data-a="fichaDiaCerrar">‹ Pautas y nota del plan</button>${formFicha(v.sel)}</aside>`
-    : `<aside class="plado"><h3 class="blk">Pautas del plan</h3>
+    ${v.dia === -1 ? `<div class="ppaut"><h3 class="blk">Pautas del plan</h3>
     ${pintarPautasPlan(b)}
     <h3 class="blk">Nota para el cliente</h3>
     <div class="f"><textarea class="inp" id="p-nota" data-c="pnota" aria-label="Nota para el cliente" placeholder="Si algo duele, para y escríbeme.">${esc(b.nota)}</textarea>
-      <p class="note">${contador("c-pnota", b.nota, TOPES.nota)} · Dato de salud: va dentro del enlace.</p></div></aside>`}</div>
+      <p class="note">${contador("c-pnota", b.nota, TOPES.nota)} · Dato de salud: va dentro del enlace.</p></div></div>`
+    : `<div class="pgrid"><div>${d ? pintarDia(b, d) : '<p class="note">Añade el primer día con «+ Día».</p>'}</div>
+    ${v.fichaDia && seVe(bib()[v.sel]) ? `<aside class="plado fdia"><button class="lnk" data-a="fichaDiaCerrar">‹ Cerrar la ficha</button>${formFicha(v.sel)}</aside>` : ""}</div>`}
     <div class="bar-b"><span class="note" id="guardado">${textoGuardado()}</span>
       <div class="btns"><button class="btn alt" data-a="vistaPrevia">Vista previa en móvil</button>
       <button class="btn" data-a="generar">Generar enlace</button></div></div>`;
@@ -660,7 +661,7 @@ function editar(cambio, repintar) {
 }
 const bloquesDelDia = b => b.dias[v.dia].bloques;
 
-A.dia = b => { v.dia = Number(b.dataset.i); pintar(); };
+A.dia = b => { v.dia = Number(b.dataset.i); pintar(); };   // -1: pestaña fija «Pautas», como el móvil (Basti, 2026-12-13)
 A.diaNuevo = () => editar(b => { b.dias.push(diaNuevo(b.dias.length)); v.dia = b.dias.length - 1; }, true);
 C.diaNombre = c => {
   editar(b => { b.dias[v.dia].n = c.value; });

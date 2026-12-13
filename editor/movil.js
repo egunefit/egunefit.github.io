@@ -3,12 +3,12 @@
 // 2026-12-08). Botones data-a="m…" y campos data-c="m…": acc y cam, que iniciarMovil pasa a los A y C del editor
 // (este módulo se carga antes que editor.js, que lo importa).
 import { TOPES, DESCANSO, nombreCompleto, cambiarNombre, normal, largo, coma, fijarPeso, alternativas, guardarGenerado, moverEjercicio,
-  pasoEjercicio, nuevoId, esDe, urlVideo } from "../app/nucleo.js?v=20261213";
-import { ZONAS, SIN_ZONA, zonaDe, REG_DE_ZONA, deBase } from "../app/biblioteca.js?v=20261213";
-import { REG_HOJA, segundosDe } from "./hoja.js?v=20261213";
+  pasoEjercicio, nuevoId, esDe, urlVideo } from "../app/nucleo.js?v=20261213-2";
+import { ZONAS, SIN_ZONA, zonaDe, REG_DE_ZONA, deBase } from "../app/biblioteca.js?v=20261213-2";
+import { REG_HOJA, segundosDe } from "./hoja.js?v=20261213-2";
 import { segVerPro, ed, bib, seVe, ocultar, notaBase, fichasOcultas, hayIgual, v, A, C, esc, hoy, isoDe, deIso, guardar, aviso, abrirDialogo, cerrarDialogo, clientesConocidos, abrirCliente,
   empezar, urlDe, cortoDe, abrirVista, MAX_ENLACE, pintar, diaNuevo, entradaDe, planParaGenerar, nube, fichaNueva, cambiarFicha,
-  notaVideo, conPautas, textoCopia, cargarClinica, editar, SEMANAS, fecha, formatear, diasDesde, nombreFicha as nombreEj } from "./editor.js?v=20261213";
+  notaVideo, conPautas, textoCopia, cargarClinica, editar, SEMANAS, fecha, formatear, diasDesde, nombreFicha as nombreEj } from "./editor.js?v=20261213-2";
 
 export const MOVIL = matchMedia("(max-width:699px), (pointer:coarse) and (max-height:699px)");
 
@@ -422,7 +422,7 @@ const yaNoEsta = (titulo, atras, texto) => `${cabecera(titulo, atras)}<div class
 function pantDia() {
   const b = borr();
   if (!b) return yaNoEsta("Plan", "Volver a Mis planes", "Este plan ya no está abierto: se ha enviado o borrado desde otro dispositivo.");
-  v.dia = Math.min(v.dia, Math.max(0, b.dias.length - 1));
+  v.dia = Math.max(0, Math.min(v.dia, b.dias.length - 1));   // -1 es la pestaña «Pautas» del PC
   const d = b.dias[v.dia];
   const pautas = b.pautas.filter(p => p.t.trim() || p.x.trim()).length;
   // El «+» va fuera del tablist (solo admite pestañas), pero en la misma fila deslizable.
