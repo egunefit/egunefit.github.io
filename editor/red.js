@@ -51,6 +51,12 @@ export async function idFicha(sb, clinica) {
   return comprobar(await sb.rpc("siguiente_ficha", { c: clinica }));
 }
 
+// Ids de `n` fichas nuevas de una vez (e<primero>…e<primero+n-1>), en una sola llamada.
+export async function reservarFichas(sb, clinica, n) {
+  const primero = comprobar(await sb.rpc("reservar_fichas", { c: clinica, n }));
+  return Array.from({ length: n }, (_, i) => "e" + (primero + i));
+}
+
 // Guarda un enlace cifrado (nucleo.js, cifrar) y devuelve su id para el enlace corto.
 export async function guardarEnlace(sb, clinica, cifrado) {
   return comprobar(await sb.rpc("guardar_enlace", { c: clinica, cif: cifrado }));

@@ -2,15 +2,15 @@
 import { ErrorPlan, TOPES, DESCANSO, editorVacio, validarEditor, nuevaFicha, borradorNuevo, ultimoPlan, revisarDesde,
   fijarPeso, generarPlan, guardarGenerado, aEnlace, cifrar, aCorto, exportarPlan, exportarEditor, leerArchivo, nuevoId, alternativas,
   idYouTube, normal, slug, largo, migrarEditor, nombreCompleto, cambiarNombre, moverEjercicio, pasoEjercicio,
-  descartarBorrador, esDe, urlVideo } from "../app/nucleo.js?v=20261210";
-import { ZONAS, zonaDe, REG_DE_ZONA, esBase, deBase, conBase, ponerFicha } from "../app/biblioteca.js?v=20261210";
-import { REG_HOJA, filasParaHoja, revisarHoja, aplicarHoja } from "./hoja.js?v=20261210";
-import { hojaExcel, leerExcel } from "./excel.js?v=20261210";
-import { SUPABASE_URL, SUPABASE_CLAVE } from "./config.js?v=20261210";
-import { clave, filasCambiadas, aplicarFilas, encolar, quitarSubidas, repartir, desde, idsAlSubir, cambiarIds, juntar } from "./nube.js?v=20261210";
-import { clinicaDe, nombresDe, nombresDeMiembros, traer, subir, idFicha, guardarEnlace, unirme, miembros, codigos, invitar, anular, quitar } from "./red.js?v=20261210";
+  descartarBorrador, esDe, urlVideo } from "../app/nucleo.js?v=20261213";
+import { ZONAS, zonaDe, REG_DE_ZONA, esBase, deBase, conBase, ponerFicha } from "../app/biblioteca.js?v=20261213";
+import { REG_HOJA, filasParaHoja, revisarHoja, aplicarHoja } from "./hoja.js?v=20261213";
+import { hojaExcel, leerExcel } from "./excel.js?v=20261213";
+import { SUPABASE_URL, SUPABASE_CLAVE } from "./config.js?v=20261213";
+import { clave, filasCambiadas, aplicarFilas, encolar, quitarSubidas, repartir, desde, idsAlSubir, cambiarIds, juntar } from "./nube.js?v=20261213";
+import { clinicaDe, nombresDe, nombresDeMiembros, traer, subir, idFicha, reservarFichas, guardarEnlace, unirme, miembros, codigos, invitar, anular, quitar } from "./red.js?v=20261213";
 import { MOVIL, pintarMovil, iniciarMovil, apilar, desapilar, opcionesZona, claveZona, nombreZona, clientes, fichaDe, nombreDe,
-  porApellido, porFecha, corta, renombrar, ponerRevisar, buscable } from "./movil.js?v=20261210";
+  porApellido, porFecha, corta, renombrar, ponerRevisar, buscable } from "./movil.js?v=20261213";
 
 // Lo que el editor guardaba en este navegador antes de las cuentas: ya solo se lee para subirlo a la clínica.
 const CLAVE = "plan-entreno-editor";
@@ -136,7 +136,9 @@ function pintar() {
   if (!nube?.sb) { raiz.innerHTML = ""; return; }
   if (movil) return pintarMovil(raiz);
   const pantallas = { bib: pantBiblioteca, excel: pantExcel, plan: pantPlan, gen: pantGenerar, planes: pantPlanes, pautas: pantPautas, clinica: pantClinica };
-  const activa = v.pant === "gen" ? "plan" : v.pant === "excel" ? "bib" : v.pant;
+  // Revisar un cliente que ya tiene planes es «Mis planes», no «Nuevo plan» (crítica de Iris, P2).
+  const activa = v.pant === "plan" && ed.planes.some(p => p.id === v.cli) ? "planes"
+    : v.pant === "gen" ? "plan" : v.pant === "excel" ? "bib" : v.pant;
   const scrollLista = $("items")?.scrollTop;   // la lista de la biblioteca no vuelve arriba al repintar
   raiz.innerHTML = `<nav class="side" aria-label="Editor">
       <div class="brand">EguneEdit<small>${esc(nube.nombreClinica)}</small></div>
@@ -183,7 +185,7 @@ const miniatura = f => `<span class="thumb${f.vid ? " v" : ""}" aria-hidden="tru
 
 function pantBiblioteca() {
   const vivas = fichasVivas();
-  if (!seVe(bib()[v.sel])) v.sel = vivas[0]?.[0] ?? null;
+  if (v.sel !== "" && !seVe(bib()[v.sel])) v.sel = vivas[0]?.[0] ?? null;   // "": cerrada por el buscador
   if (!vivas.some(([, f]) => claveZona(f) === v.zona)) v.zona = "";   // su zona se ha quedado sin ejercicios
   const items = vivas.map(([id, f]) => `<button class="li" data-a="ver" data-id="${id}" data-z="${claveZona(f)}"
       data-n="${esc(normal(f.n))}" ${id === v.sel ? 'aria-current="true"' : ""}>
@@ -241,11 +243,22 @@ function filtrarLista() {
   }
   mas.textContent = `${otras} más en otras zonas ›`;
 }
-C.buscarBib = c => { v.buscar = c.value; filtrarLista(); };
+// Si el buscador o la zona esconden la ficha abierta, se cierra sin repintar (ya está guardada; no vuelve a abrirse
+// sola al borrar la búsqueda). Solo aquí y no en filtrarLista, que también corre al repintar: cambiar la zona o el
+// nombre de la ficha abierta no la cierra. Los ocultos no se filtran (Iris y Basti, 2026-12-13).
+function cerrarFichaEscondida() {
+  const li = v.sel && document.querySelector(`#items > .li[data-id="${v.sel}"]`);
+  if (!li?.hidden) return;
+  v.sel = "";   // ni un repintado la vuelve a abrir (pantBiblioteca)
+  li.removeAttribute("aria-current");
+  document.querySelector(".two > .form")?.remove();
+}
+C.buscarBib = c => { v.buscar = c.value; filtrarLista(); cerrarFichaEscondida(); };
 A.filtro = b => {
   v.zona = b.dataset.z;
   for (const x of document.querySelectorAll(".fil .chip")) x.setAttribute("aria-pressed", x.dataset.z === v.zona);
   filtrarLista();
+  cerrarFichaEscondida();
 };
 A.ver = b => {
   v.sel = b.dataset.id;
@@ -1230,7 +1243,7 @@ function filaCli(c, repetidos) {
     <td>${!c.revisar ? nada : c.toca ? `<span class="warn">${fecha(c.revisar)}</span>` : fecha(c.revisar)}</td>
     <td class="a"><button class="btn sm" data-a="revisar" data-id="${c.id}">${c.borr ? "Seguir" : "Revisar"}</button>
       ${c.borr ? `<button class="btn alt sm" data-a="descartar" data-id="${c.id}">Descartar</button>` : ""}
-      ${p ? `<button class="btn alt sm" data-a="reenviar" data-id="${c.id}">Reenviar</button>` : ""}</td></tr>`;
+      ${p ? `<button class="lnk" data-a="reenviar" data-id="${c.id}">Reenviar</button>` : ""}</td></tr>`;
 }
 function cuerpoPlanes() {
   const todos = clientes(), q = buscable(v.buscaCli), xs = todos.filter(c => buscable(c.cli).includes(q));
@@ -1775,7 +1788,7 @@ async function unirseCon(codigo, nombre) {
   try {
     await unirme(sb, codigo, nombre);
   } catch (e) {
-    return /no válido o caducado/.test(e.message) ? "Código no válido o caducado. Pide uno nuevo a quien administra tu equipo." : errorDeRed(e);
+    return e.code === "EG001" ? "Código no válido o caducado. Pide uno nuevo a quien administra tu equipo." : errorDeRed(e);
   }
 }
 
@@ -1959,7 +1972,7 @@ function leerLocal() {
 async function subirEditor(antes) {
   const origen = migrarEditor(antes);
   const ids = Object.keys(origen.biblioteca).filter(id => !esBase(id));   // los de base tienen el mismo id en todas
-  const pedir = n => Promise.all(Array.from({ length: n }, () => idFicha(sb, nube.clinica)));
+  const pedir = async n => n ? reservarFichas(sb, nube.clinica, n) : [];
   let mapa = {};
   try {
     if (ids.length) {

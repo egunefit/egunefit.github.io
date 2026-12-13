@@ -1,7 +1,7 @@
 // Núcleo de la PWA de entrenos: sin pantallas, lo usan la app del cliente, el editor de la fisio y los tests.
 // Funciona igual en el navegador y en Node (CompressionStream, Response, btoa y crypto son globales en ambos).
 // Importa biblioteca.js, que importa este: el ciclo funciona porque ninguno usa al otro al cargarse.
-import { zonaDe, esZona, esBase, deBase, conBase } from "./biblioteca.js?v=20261210";
+import { zonaDe, esZona, esBase, deBase, conBase } from "./biblioteca.js?v=20261213";
 
 export const APP = "plan-entreno";
 const PREFIJO = "p1.";   // versión del formato del enlace
