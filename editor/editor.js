@@ -2,15 +2,15 @@
 import { ErrorPlan, TOPES, DESCANSO, editorVacio, validarEditor, nuevaFicha, borradorNuevo, ultimoPlan, revisarDesde,
   fijarPeso, generarPlan, guardarGenerado, aEnlace, cifrar, aCorto, exportarPlan, exportarEditor, leerArchivo, nuevoId, alternativas,
   idYouTube, normal, slug, largo, migrarEditor, nombreCompleto, cambiarNombre, moverEjercicio, pasoEjercicio,
-  descartarBorrador, esDe, urlVideo } from "../app/nucleo.js?v=20261213-2";
-import { ZONAS, zonaDe, REG_DE_ZONA, esBase, deBase, conBase, ponerFicha } from "../app/biblioteca.js?v=20261213-2";
-import { REG_HOJA, filasParaHoja, revisarHoja, aplicarHoja } from "./hoja.js?v=20261213-2";
-import { hojaExcel, leerExcel } from "./excel.js?v=20261213-2";
-import { SUPABASE_URL, SUPABASE_CLAVE } from "./config.js?v=20261213-2";
-import { clave, filasCambiadas, aplicarFilas, encolar, quitarSubidas, repartir, desde, idsAlSubir, cambiarIds, juntar } from "./nube.js?v=20261213-2";
-import { clinicaDe, nombresDe, nombresDeMiembros, traer, subir, idFicha, reservarFichas, guardarEnlace, unirme, miembros, codigos, invitar, anular, quitar } from "./red.js?v=20261213-2";
+  descartarBorrador, esDe, urlVideo, conTexto, clientesDePro, pasarClientes, borrarCliente, unir } from "../app/nucleo.js?v=20261215";
+import { ZONAS, zonaDe, REG_DE_ZONA, esBase, deBase, conBase, ponerFicha } from "../app/biblioteca.js?v=20261215";
+import { REG_HOJA, filasParaHoja, revisarHoja, aplicarHoja } from "./hoja.js?v=20261215";
+import { hojaExcel, leerExcel } from "./excel.js?v=20261215";
+import { SUPABASE_URL, SUPABASE_CLAVE } from "./config.js?v=20261215";
+import { clave, filasCambiadas, aplicarFilas, encolar, quitarSubidas, repartir, desde, idsAlSubir, cambiarIds, juntar } from "./nube.js?v=20261215";
+import { clinicaDe, nombresDe, nombresDeMiembros, traer, subir, reservarFichas, guardarEnlace, unirme, miembros, codigos, invitar, anular, quitar, eliminarMiCuenta } from "./red.js?v=20261215";
 import { MOVIL, pintarMovil, iniciarMovil, apilar, desapilar, opcionesZona, claveZona, nombreZona, clientes, fichaDe, nombreDe,
-  porApellido, porFecha, corta, renombrar, ponerRevisar, buscable } from "./movil.js?v=20261213-2";
+  porApellido, porFecha, corta, renombrar, ponerRevisar, buscable, pendientesMios } from "./movil.js?v=20261215";
 
 // Lo que el editor guardaba en este navegador antes de las cuentas: ya solo se lee para subirlo a la clínica.
 const CLAVE = "plan-entreno-editor";
@@ -22,8 +22,11 @@ const ZONA_DE_BLOQUE = { movilidad: 8, cardio: 7, core: 6 };
 const $ = id => document.getElementById(id);
 const raiz = $("ed"), capa = $("capa"), dlg = capa.querySelector(".dlg");
 
+// El enlace del correo de «He olvidado la contraseña» vuelve con #…type=recovery (o #…error_code=… si ya no vale):
+// se lee antes de que supabase-js lo use y lo quite de la dirección.
+const recuperacion = /[#&]type=recovery(&|$)/.test(location.hash) ? "nueva" : /[#&]error_code=/.test(location.hash) ? "caducado" : "";
 const sb = window.supabase?.createClient(SUPABASE_URL, SUPABASE_CLAVE);
-let nube = null;   // el editor es el de la clínica de la fisio que ha entrado (ver «Nube», abajo)
+let nube = null;  // el editor es el de la clínica de la fisio que ha entrado (ver «Nube», abajo)
 let ed = editorVacio();
 // Biblioteca completa: la base con los cambios de la clínica y las propias (conBase). Se rehace solo si cambia
 // ed.biblioteca. Para leer; lo que se guarda va a ed.biblioteca con ponerFicha.
@@ -506,7 +509,7 @@ A.excelGuardar = async b => {
   const n = nube;
   b.disabled = true;
   let ids;
-  try { ids = await Promise.all(Array.from({ length: nuevos }, () => idFicha(sb, n.clinica))); }
+  try { ids = await reservarFichas(sb, n.clinica, nuevos); }
   catch { b.disabled = false; return aviso("Para guardar hace falta conexión. Inténtalo en un momento."); }
   if (!vigente(n)) return;
   guardar(aplicarHoja(ed, rev, ids));
@@ -544,7 +547,7 @@ function pantPlan() {
         ${contador("c-pcli", b.cli, TOPES.nombre)}</div>
       <div class="f"><label for="p-rev">Revisar en</label>${selectRevisar(b.revisar)}</div>
     </div>
-    <div class="daytabs"><button data-a="dia" data-i="-1" aria-current="${v.dia === -1}">Pautas (${b.pautas.filter(p => p.t.trim() || p.x.trim()).length})</button>
+    <div class="daytabs"><button data-a="dia" data-i="-1" aria-current="${v.dia === -1}">${etiquetaPautas(b)}</button>
       ${b.dias.map((x, i) =>
       `<button data-a="dia" data-i="${i}" aria-current="${i === v.dia}">${esc(x.n || `Día ${i + 1}`)}</button>`).join("")}
       ${b.dias.length < TOPES.dias ? '<button class="add" data-a="diaNuevo">+ Día</button>' : ""}</div>
@@ -1068,7 +1071,13 @@ function pintarPautasPlan(b) {
       <button class="chip add" data-a="pautaPropia">+ Texto propio</button></div>
     ${ed.pautas.length ? '<p class="note">Bloques de texto guardados; cada uno se puede retocar para este cliente.</p>' : ""}</div>`;
 }
-C.pauta = c => editar(b => { b.pautas[c.dataset.i][c.dataset.k] = c.value; });
+const etiquetaPautas = b => `Pautas (${b.pautas.filter(conTexto).length})`;
+// Sin repintar (perdería el foco): solo el número de la pestaña «Pautas (N)».
+C.pauta = c => {
+  editar(b => { b.pautas[c.dataset.i][c.dataset.k] = c.value; });
+  const tab = document.querySelector('[data-a="dia"][data-i="-1"]');
+  if (tab) tab.textContent = etiquetaPautas(borrador());
+};
 A.pautaQuitar = x => editar(b => b.pautas.splice(Number(x.dataset.i), 1), true);
 // Tope de pautas por plan: al añadir una más, aviso en vez de añadirla.
 const pautasLlenas = () => borrador().pautas.length >= TOPES.pautas
@@ -1228,7 +1237,7 @@ A.vistaGenerado = () => abrirVista(v.gen.plan);
 const ORDEN_CLI = [["estado", "Estado"], ["apellido", "Apellido"], ["fecha", "Revisión"]];
 // En la barra, cuántos clientes toca revisar o tienen borrador (como el móvil).
 function cuentaPendientes() {
-  const n = clientes().filter(c => c.pendiente && esDe(c, nube?.yo, "mios")).length;
+  const n = pendientesMios();
   return n ? ` <span class="n" aria-label="(${n}: toca revisar o terminar)">${n}</span>` : "";
 }
 const nada = '<span class="nd">—</span>';
@@ -1249,7 +1258,9 @@ function filaCli(c, repetidos) {
 function cuerpoPlanes() {
   const todos = clientes(), q = buscable(v.buscaCli), xs = todos.filter(c => buscable(c.cli).includes(q));
   if (!xs.length) return '<tr><td colspan="6" class="nd">Ningún cliente se llama así.</td></tr>';
-  const repetidos = new Set(todos.filter(c => todos.some(o => o.id !== c.id && normal(o.cli) === normal(c.cli))).map(c => c.id));
+  const veces = new Map();
+  for (const c of todos) veces.set(normal(c.cli), (veces.get(normal(c.cli)) ?? 0) + 1);
+  const repetidos = new Set(todos.filter(c => veces.get(normal(c.cli)) > 1).map(c => c.id));
   const filas = cs => cs.map(c => filaCli(c, repetidos)).join("");
   if (v.orden !== "estado") return filas(xs.sort(v.orden === "fecha" ? porFecha : porApellido));
   const grupo = (t, g) => (g.length ? `<tr class="grp"><th colspan="6" scope="colgroup">${t} (${g.length})</th></tr>${filas(g.sort(porFecha))}` : "");
@@ -1296,8 +1307,61 @@ function panelCli(c) {
       <h3 class="blk">Últimos planes</h3><div class="hist">${c.planes.slice(0, 3).map(p => botonPlan(c, p)).join("")}</div>
       <button class="lnk" data-a="historial" data-id="${c.id}">Historial completo (${c.planes.length})</button>`
     : '<p class="note">Aún no tiene planes enviados.</p>'}
+    <h3 class="blk">Profesional</h3>
+    <div class="pro"><span>${c.pro ? nombrePro(c) : '<span class="est ign">sin asignar</span>'}</span>
+      ${!c.pro ? `<button class="btn alt sm" data-a="esMio" data-id="${c.id}">Es mío</button>`
+      : mando(c) && otrasPro(c).length ? `<button type="button" class="btn alt sm" data-a="pasar" data-id="${c.id}">Pasar a otra</button>` : ""}</div>
+    ${mando(c) ? `<button type="button" class="lnk peligro" data-a="borrarCli" data-id="${c.id}">Borrar cliente</button>` : ""}
   </aside>`;
 }
+
+// ---------- Pasar un cliente a otra profesional y borrarlo (maqueta de Iris, cuenta/ D1-D6) ----------
+// Solo la fisio del cliente y la admin (Basti, 2026-12-15); las reglas de Supabase dejan a todo el equipo.
+const mando = c => nube?.rol === "admin" || (!!c.pro && c.pro === nube?.yo);
+const nombrePro = c => `${esc(nube.nombres?.[c.pro] ?? "Otra profesional")}${c.pro === nube.yo ? ' <span class="tag">· tú</span>' : ""}`;
+// Compañeras a las que se puede pasar el cliente: [[usuario, nombre]], sin quien ya lo tiene.
+const otrasPro = c => Object.entries(nube.nombres ?? {}).filter(([u]) => u !== c.pro);
+// «sus 4 planes y su borrador», «su plan», «su borrador»…
+const susCosas = c => [c.planes.length === 1 ? "su plan" : c.planes.length ? `sus ${c.planes.length} planes` : "", c.borr ? "su borrador" : ""]
+  .filter(Boolean).join(" y ");
+// Si el cliente abierto en Mis planes ya no se ve (pasado a otra con «Míos», o borrado), se cierra su panel.
+const cerrarSiNoSeVe = () => { if (v.selCli && !clientes().some(c => c.id === v.selCli)) v.selCli = null; };
+
+A.pasar = b => {
+  const c = fichaDe(b.dataset.id);
+  abrirDialogo(`<h3>Pasar a otra profesional</h3>
+    <p><b>${esc(nombreDe(c))}</b> se lleva ${susCosas(c)}.</p>
+    <div class="f"><label for="pasar-a">Pasar a</label><select class="inp" id="pasar-a">${otrasPro(c).map(([u, n]) => `<option value="${u}">${esc(n)}</option>`).join("")}</select></div>
+    <div class="btns"><button class="btn alt" data-a="cerrar">Cancelar</button>
+    <button class="btn" data-a="pasarSi" data-id="${c.id}">Pasar</button></div>`);
+};
+// data-u: la elegida (móvil); si no, la del selector (PC).
+A.pasarSi = b => {
+  const c = fichaDe(b.dataset.id), u = b.dataset.u ?? $("pasar-a").value;
+  guardar(pasarClientes(ed, [c.id], u));
+  cerrarDialogo();
+  cerrarSiNoSeVe();
+  pintar();
+  aviso(`${nombreDe(c)} es ahora de ${nube.nombres[u]}`);
+};
+A.borrarCli = b => {
+  const c = fichaDe(b.dataset.id), cancelar = '<button class="btn alt" data-a="cerrar">Cancelar</button>';
+  const borrar = `<button class="btn peligro" data-a="borrarCliSi" data-id="${c.id}">Borrar cliente</button>`;
+  abrirDialogo(`<h3>¿Borrar a ${esc(nombreDe(c))}?</h3>
+    <p>Se ${c.planes.length > 1 || (c.planes.length && c.borr) ? "borran" : "borra"} ${susCosas(c)}. No se puede deshacer.</p>
+    <p class="note">Lo que ya tiene en su móvil no se borra desde aquí.</p>
+    <div class="btns">${MOVIL.matches ? borrar + cancelar : cancelar + borrar}</div>`);
+  dlg.querySelector('.btns [data-a="cerrar"]').focus();   // el foco empieza en «Cancelar» (Iris)
+};
+A.borrarCliSi = b => {
+  const c = fichaDe(b.dataset.id);
+  guardar(borrarCliente(ed, c.id));
+  if (v.cli === c.id) v.cli = null;
+  cerrarDialogo();
+  cerrarSiNoSeVe();
+  pintar();
+  aviso(`${nombreDe(c)} borrado`);
+};
 A.verPro = b => {
   v.verPro = b.dataset.k;
   try { localStorage.setItem(CLAVE_VER, v.verPro); } catch {}
@@ -1306,9 +1370,7 @@ A.verPro = b => {
 };
 // «Es mío»: el cliente sin profesional pasa a la que ha entrado (también su borrador).
 A.esMio = b => {
-  const id = b.dataset.id, pro = nube.yo;
-  guardar({ ...ed, clientes: ed.clientes.map(c => (c.id === id ? { ...c, pro } : c)),
-    borradores: ed.borradores[id] ? { ...ed.borradores, [id]: { ...ed.borradores[id], pro } } : ed.borradores });
+  guardar(pasarClientes(ed, [b.dataset.id], nube.yo));
   pintar();
   aviso("Ahora es tuyo");
 };
@@ -1356,10 +1418,17 @@ function guardarCab(alSalir) {
   cerrarCab();
 }
 // Al salir del campo: el nombre se guarda; la fecha, sin elegir otra, se cancela. editCab ya vacío: es el repintado.
+// Con el ratón o el dedo pulsados, el repintado se espera al click (si no, el botón pulsado desaparece antes de soltar).
+let ratonAbajo = false;
+document.addEventListener("pointerdown", () => { ratonAbajo = true; }, true);
+for (const e of ["pointerup", "pointercancel"]) document.addEventListener(e, () => { ratonAbajo = false; }, true);
+addEventListener("blur", () => { ratonAbajo = false; });   // soltado fuera de la ventana
 document.addEventListener("focusout", ev => {
   const el = ev.target.closest?.("#form-cabcli, #cc-rev");
   if (!el || !v.editCab || el.contains(ev.relatedTarget) || !capa.hidden) return;
-  if (el.id === "form-cabcli") guardarCab(true); else cerrarCab();
+  const salir = () => { if (v.editCab) { if (el.id === "form-cabcli") guardarCab(true); else cerrarCab(); } };
+  if (ratonAbajo) document.addEventListener("click", salir, { capture: true, once: true });
+  else salir();
 });
 // Intro a mano: con dos campos y sin botón, el formulario no se envía solo.
 document.addEventListener("keydown", ev => {
@@ -1371,6 +1440,7 @@ C.cabRev = c => { ponerRevisar(v.selCli, c.value); cerrarCab(); };
 // Un plan enviado tal como lo vio el cliente: la app en vista previa (no lee ni guarda nada) a ancho de móvil.
 A.verPlan = async b => {
   const p = ed.planes.find(x => x.id === b.dataset.id && x.rev === Number(b.dataset.rev));
+  if (!p) return;   // ya no existe (sincronización)
   abrirDialogo(`<h3>Plan del ${fecha(p.fecha)} · como lo vio ${esc(p.cli.trim() || "el cliente")}</h3>
     <iframe class="vista" title="Plan ${p.rev}, como lo ve el cliente"></iframe>
     <div class="btns"><button class="btn alt" data-a="cerrar">Cerrar</button></div>`, "grande");
@@ -1379,6 +1449,7 @@ A.verPlan = async b => {
 };
 A.historial = b => {
   const c = fichaDe(b.dataset.id);
+  if (!c) return;   // ya no existe (sincronización)
   abrirDialogo(`<h3>${esc(nombreDe(c))}</h3><p class="note">Elige un plan para verlo como lo vio el cliente.</p>
     <div class="hist">${c.planes.map(p => botonPlan(c, p)).join("")}</div>
     <div class="btns"><button class="btn alt" data-a="cerrar">Cerrar</button></div>`);
@@ -1430,7 +1501,8 @@ function textoCopia() {
 // La copia es de cada navegador (`ultimaCopia` no es una fila): el aviso le sale a cada fisio.
 const bannerCopia = () => `<div class="banner"><span><b>Haz una copia del equipo.</b> Descárgala cada semana y guárdala en tu nube o en un pendrive.</span>
   <button class="btn sm" data-a="descargarCopia">Descargar copia</button></div>`;
-const resumenEditor = e => `${plural(Object.entries(e.biblioteca).filter(([id, f]) => !esBase(id) && !f.archivada).length, "ejercicio", "ejercicios")}, `
+const ejerciciosPropios = e => Object.entries(e.biblioteca).filter(([id, f]) => !esBase(id) && !f.archivada).length;
+const resumenEditor = e => `${plural(ejerciciosPropios(e), "ejercicio", "ejercicios")}, `
   + `${plural(e.pautas.length, "pauta", "pautas")}, ${plural(e.clientes.length, "cliente", "clientes")} y ${plural(e.planes.length, "plan", "planes")}`;
 
 A.copia = () => abrirDialogo(`<h3>Copia del equipo</h3>
@@ -1531,7 +1603,7 @@ async function fichaNueva(ficha, boton) {
   boton.disabled = true;
   const n = nube;
   try {
-    const id = await idFicha(sb, n.clinica);
+    const id = (await reservarFichas(sb, n.clinica, 1))[0];
     return vigente(n) ? nuevaFicha(ed, ficha, id) : null;
   } catch {
     aviso("Para crear un ejercicio hace falta conexión. Inténtalo en un momento.");
@@ -1562,6 +1634,19 @@ function sincronizar() {
 // La sesión `n` sigue siendo la abierta (no se ha salido ni cerrado la sesión mientras se esperaba a la red).
 const vigente = n => nube === n && !!n?.sb;
 
+// Reparte filas que llegan: aplica lo que no choca y aparta los choques. Devuelve si ha cambiado el editor.
+async function recibir(n, remotas) {
+  const r = repartir(remotas, n);
+  n.visto = r.visto;
+  if (r.aplicar.length) ed = aplicarFilas(ed, r.aplicar);
+  if (r.choques.length) {
+    n.choques = [...n.choques.filter(c => !r.choques.some(x => clave(x) === clave(c))), ...r.choques];
+    // Una compañera que entró después de abrir el editor: se piden otra vez los nombres para el aviso.
+    if (r.choques.some(c => !n.nombres[c.cambiado_por])) n.nombres = await nombresDe(n.sb, n.clinica);
+  }
+  return r.aplicar.length > 0;
+}
+
 async function sincronizarUnaVez() {
   const n = nube, sigue = () => vigente(n);
   if (!sigue()) return;
@@ -1569,21 +1654,22 @@ async function sincronizarUnaVez() {
   try {
     const remotas = await traer(n.sb, n.clinica, desde(n.visto));
     if (!sigue()) return;
-    const r = repartir(remotas, n);
-    n.visto = r.visto;
-    if (r.aplicar.length) { ed = aplicarFilas(ed, r.aplicar); cambio = true; }
-    if (r.choques.length) {
-      n.choques = [...n.choques.filter(c => !r.choques.some(x => clave(x) === clave(c))), ...r.choques];
-      // Una compañera que entró después de abrir el editor: se piden otra vez los nombres para el aviso.
-      if (r.choques.some(c => !n.nombres[c.cambiado_por])) n.nombres = await nombresDe(n.sb, n.clinica);
-      if (!sigue()) return;
-    }
-    const pendientes = Object.values(n.cola).filter(f => !n.choques.some(c => clave(c) === clave(f)));
+    if (await recibir(n, remotas)) cambio = true;
+    if (!sigue()) return;
+    const choca = f => n.choques.some(c => clave(c) === clave(f));
+    const pendientes = Object.values(n.cola).filter(f => !choca(f));
     if (pendientes.length) {
-      const hechas = await subir(n.sb, n.clinica, pendientes);
+      const { hechas, rechazadas } = await subir(n.sb, n.clinica, pendientes, n.visto);
       if (!sigue()) return;
-      n.cola = quitarSubidas(n.cola, pendientes);
+      n.cola = quitarSubidas(n.cola, pendientes.filter(f => hechas.some(h => clave(h) === clave(f))));
       for (const h of hechas) n.visto[clave(h)] = h.cambiado;
+      // Lo que alguien cambió entre bajar y subir no se ha pisado: llega como cualquier cambio. Si no choca (era
+      // mío o igual), se vuelve a subir ya con lo visto al día.
+      if (rechazadas.length) {
+        await recibir(n, rechazadas);
+        if (!sigue()) return;
+        if (rechazadas.some(f => !choca(f))) otraVez = true;
+      }
     }
     n.error = null;
   } catch (e) {
@@ -1694,6 +1780,7 @@ async function conectar() {
   }
   nube.nombreClinica = c.nombre;
   nube.rol = c.rol;
+  nube.correo = sesion.user.email;   // «Tu cuenta» en Equipo y la contraseña al eliminarla
   await abrirNube();
 }
 
@@ -1737,23 +1824,27 @@ function olvidarNube() {
 
 // ---------- Entrar ----------
 // Correo y contraseña. La cuenta se crea con el código de invitación de la clínica (sin confirmar el correo: el
-// acceso lo da el código). Modos: entrar · crear · codigo (cuenta sin clínica) · sinred (no se pudo abrir la clínica).
+// acceso lo da el código). Modos: entrar · crear · codigo (cuenta sin clínica) · sinred (no se pudo abrir la clínica)
+// y, para la contraseña olvidada (maqueta de Iris, A2-A5): olvido · enviado · nueva · caducado. `hecho`: un aviso
+// que no es un error («Tu cuenta se ha eliminado»).
 
 function pantAcceso() {
-  const { modo, msg, nombre = "", codigo = "" } = v.acceso;
+  const { modo, msg, hecho = "", nombre = "", codigo = "", correo: escrito = "" } = v.acceso;
   const campo = (id, etiqueta, attrs) => `<div class="f"><label for="${id}">${etiqueta}</label><input class="inp" id="${id}" ${attrs}></div>`;
-  const correo = campo("a-correo", "Correo", 'type="email" autocomplete="username" required');
-  const contrasena = nueva => campo("a-clave", "Contraseña", `type="password" required ${nueva ? 'minlength="8" autocomplete="new-password"' : 'autocomplete="current-password"'}`);
+  const correo = campo("a-correo", "Correo", `type="email" autocomplete="username" required value="${esc(escrito)}"`);
+  const contrasena = nueva => campo("a-clave", "Contraseña", `type="password" required ${nueva ? 'minlength="10" autocomplete="new-password"' : 'autocomplete="current-password"'}`);
   const tuNombre = campo("a-nombre", "Tu nombre", `autocomplete="name" maxlength="${TOPES.nombre}" required value="${esc(nombre)}"`)
     + '<p class="note">Así te verá el resto del equipo.</p>';
   const cod = campo("a-codigo", "Código del equipo", `autocomplete="off" spellcheck="false" required placeholder="p. ej. K7Q-4MZ-P2X" value="${esc(codigo)}"`);
   const error = `<p class="warn" id="a-error" role="alert" ${msg ? "" : "hidden"}>${esc(msg)}</p>`;
   const lnk = (a, t, m = "") => `<button type="button" class="lnk" data-a="${a}" ${m && `data-m="${m}"`}>${t}</button>`;
+  const volver = `<button type="button" class="btn alt" data-a="acceso" data-m="entrar">Volver a Entrar</button>`;
+  const para = `<b>${esc(escrito)}</b>`;
   const formas = {
-    entrar: `<h2>Entrar</h2>${error}${correo}${contrasena(false)}<div class="btns"><button class="btn">Entrar</button></div>
+    entrar: `<h2>Entrar</h2>${hecho ? `<p role="status">${esc(hecho)}</p>` : ""}${error}${correo}${contrasena(false)}<div class="btns"><button class="btn">Entrar</button></div>
       <p class="note">¿Primera vez? ${lnk("acceso", "Crear cuenta", "crear")} con el código de tu equipo.</p>
       <p class="note">${lnk("olvido", "He olvidado la contraseña")}</p>`,
-    crear: `<h2>Crear cuenta</h2>${error}${tuNombre}${correo}${contrasena(true)}<p class="note">Al menos 8 caracteres.</p>${cod}
+    crear: `<h2>Crear cuenta</h2>${error}${tuNombre}${correo}${contrasena(true)}<p class="note">Al menos 10 caracteres, con letras y números.</p>${cod}
       <div class="btns"><button class="btn">Crear cuenta</button></div>
       <p class="note">¿Ya tienes cuenta? ${lnk("acceso", "Entrar", "entrar")}</p>`,
     codigo: `<h2>Entrar en un equipo</h2>${error}
@@ -1763,16 +1854,68 @@ function pantAcceso() {
     sinred: `<h2>No se ha podido abrir el equipo</h2><p>Comprueba la conexión y vuelve a intentarlo.</p>
       <div class="btns"><button type="button" class="btn" data-a="reintentar">Reintentar</button>
       <button type="button" class="btn alt" data-a="salir">Salir</button></div>`,
+    olvido: `<h2>Contraseña olvidada</h2>${error}
+      <p>Escribe el correo de tu cuenta y te mandamos un enlace para poner una nueva.</p>${correo}
+      <div class="btns"><button class="btn">Mandar enlace</button></div>
+      <p class="note">${lnk("acceso", "Volver a Entrar", "entrar")}</p>`,
+    // Sale igual aunque no haya cuenta con ese correo (Supabase no lo dice).
+    enviado: `<h2>Mira tu correo</h2>${error}
+      <p>Si hay una cuenta con ${para}, te llegará un enlace para poner una contraseña nueva. Mira también en spam.</p>
+      <p class="note">El enlace sirve una vez y caduca en 1 hora.</p>
+      <div class="btns">${volver}</div>
+      <p class="note">¿No llega? ${lnk("reenviarEnlace", "Mandarlo otra vez")}</p>`,
+    nueva: `<h2>Contraseña nueva</h2>${error}<p>Para ${para}.</p>
+      <div class="f"><label for="a-clave">Contraseña nueva</label><div class="clave">
+        <input class="inp" id="a-clave" type="password" required minlength="10" autocomplete="new-password">
+        <button type="button" class="btn alt sm" data-a="verClave" aria-pressed="false">Mostrar</button></div></div>
+      ${campo("a-clave2", "Repite la contraseña", 'type="password" required autocomplete="new-password"')}
+      <p class="note">Al menos 10 caracteres, con letras y números.</p>
+      <div class="btns"><button class="btn">Guardar y entrar</button></div>`,
+    caducado: `<h2>Este enlace ya no vale</h2><p>Caduca a la hora o al usarlo una vez. Pide otro.</p>
+      <div class="btns"><button type="button" class="btn" data-a="acceso" data-m="olvido">Pedir otro enlace</button>${volver}</div>`,
   };
   return `<main class="entrada"><div class="brand">EguneEdit</div>
     <form class="form" id="form-acceso" data-m="${modo}">${formas[modo]}</form></main>`;
 }
 
-A.acceso = b => mostrarAcceso(b.dataset.m);
+A.acceso = b => mostrarAcceso(b.dataset.m, "", b.dataset.m === "crear" ? { codigo: codigoUrl } : {});
 A.reintentar = () => conectar();
-A.olvido = () => abrirDialogo(`<h3>Contraseña olvidada</h3>
-  <p>Todavía no se puede recuperar por correo. Pide a quien dio de alta a tu equipo en el editor que te ponga una nueva.</p>
-  <div class="btns"><button class="btn" data-a="cerrar">Entendido</button></div>`);
+// El correo pasa de Entrar si ya se había escrito.
+A.olvido = () => mostrarAcceso("olvido", "", { correo: $("a-correo")?.value.trim() ?? "" });
+// Enseña u oculta a la vez la contraseña y su repetición (A4).
+A.verClave = b => {
+  const ver = $("a-clave").type === "password";
+  for (const i of [$("a-clave"), $("a-clave2")]) if (i) i.type = ver ? "text" : "password";
+  b.textContent = ver ? "Ocultar" : "Mostrar";
+  b.setAttribute("aria-pressed", ver);
+};
+
+// Manda el enlace para poner una contraseña nueva; devuelve el error que se enseña, o nada. Vuelve al editor
+// (`redirectTo`, que tiene que estar en Redirect URLs de Supabase), donde sale «Contraseña nueva».
+async function mandarEnlace(correo) {
+  const { error } = await sb.auth.resetPasswordForEmail(correo, { redirectTo: new URL("./", location.href).href });
+  if (error?.code === "over_email_send_rate_limit") return "Espera un minuto antes de pedir otro enlace.";
+  if (error) return ERRORES_CUENTA[error.code] ?? errorDeRed(error);
+}
+A.reenviarEnlace = async b => {   // «Mandarlo otra vez» (A3); A.reenviar es el del plan, en Mis planes
+  b.disabled = true;
+  let mal;
+  try { mal = await mandarEnlace(v.acceso.correo); } catch (e) { mal = errorDeRed(e); }
+  b.disabled = false;
+  if (!mal) return aviso("Enlace mandado otra vez");
+  ponerError("a-error", mal);
+};
+const ponerError = (id, texto) => { $(id).textContent = texto; $(id).hidden = false; };
+
+// Al abrir el editor con el enlace del correo: supabase-js ya ha entrado con él (sesión de recuperación). Sin
+// sesión, o con un enlace caducado o ya usado, «Este enlace ya no vale».
+async function abrirRecuperacion() {
+  let sesion = null;
+  if (recuperacion === "nueva") try { ({ data: { session: sesion } } = await sb.auth.getSession()); } catch {}
+  history.replaceState(null, "", location.pathname + location.search);
+  if (sesion) mostrarAcceso("nueva", "", { correo: sesion.user.email });
+  else mostrarAcceso("caducado");
+}
 
 const errorDeRed = e => (!navigator.onLine ? "Sin conexión. Comprueba la red y vuelve a intentarlo."
   : e?.code === "over_request_rate_limit" ? "Demasiados intentos. Espera unos minutos."
@@ -1780,9 +1923,16 @@ const errorDeRed = e => (!navigator.onLine ? "Sin conexión. Comprueba la red y 
 const ERRORES_CUENTA = {
   user_already_exists: "Ya hay una cuenta con ese correo: entra con ella.",
   email_exists: "Ya hay una cuenta con ese correo: entra con ella.",
-  weak_password: "La contraseña es demasiado débil. Usa al menos 8 caracteres.",
   email_address_invalid: "Ese correo no es válido.",
 };
+// Contraseña débil: Supabase dice por qué (`reasons`); lo que pide está en la nota de «Crear cuenta».
+const POR_QUE_DEBIL = {
+  length: "Es demasiado corta: usa al menos 10 caracteres.",
+  characters: "Usa letras y números.",
+  pwned: "Esa contraseña ha salido en filtraciones de internet. Elige otra.",
+};
+const contrasenaDebil = e => (e.reasons ?? []).map(r => POR_QUE_DEBIL[r]).filter(Boolean).join(" ")
+  || "Esa contraseña no vale: usa al menos 10 caracteres, con letras y números.";
 
 // Entra en la clínica del código; si no se puede, devuelve el error que se enseña.
 async function unirseCon(codigo, nombre) {
@@ -1801,6 +1951,7 @@ const ACCESO = {
   },
   async crear(d) {
     const { data, error } = await sb.auth.signUp({ email: d.correo, password: d.clave });
+    if (error?.code === "weak_password") return contrasenaDebil(error);
     if (error) return ERRORES_CUENTA[error.code] ?? errorDeRed(error);
     if (!data.session) return "La cuenta está creada, pero no se ha podido entrar. Prueba a entrar con ella.";
     // La cuenta ya existe: si el código falla, se sigue en «Entrar en una clínica» con lo escrito.
@@ -1809,6 +1960,23 @@ const ACCESO = {
     return mal && null;
   },
   codigo: d => unirseCon(d.codigo, d.nombre),
+  async olvido(d) {
+    const mal = await mandarEnlace(d.correo);
+    if (mal) return mal;
+    mostrarAcceso("enviado", "", { correo: d.correo });
+    return null;
+  },
+  async nueva(d) {
+    const { error } = await sb.auth.updateUser({ password: d.clave });
+    if (error?.code === "weak_password") return contrasenaDebil(error);
+    if (error?.code === "same_password") return "Tiene que ser distinta de la que tenías.";
+    // La sesión del enlace ha caducado (supabase-js convierte session_not_found en este error).
+    if (error?.name === "AuthSessionMissingError") { mostrarAcceso("caducado"); return null; }
+    if (error) return errorDeRed(error);
+    await conectar();
+    aviso("Contraseña cambiada");
+    return null;
+  },
 };
 
 document.addEventListener("submit", async ev => {
@@ -1818,7 +1986,9 @@ document.addEventListener("submit", async ev => {
   const d = { correo: $("a-correo")?.value.trim(), clave: $("a-clave")?.value, nombre: $("a-nombre")?.value.trim(), codigo: $("a-codigo")?.value.trim() };
   let mal;
   // `required` deja pasar un nombre de solo espacios.
+  const noCoinciden = form.dataset.m === "nueva" && d.clave !== $("a-clave2").value;
   if (d.nombre === "") mal = "Escribe tu nombre: es el que verá el resto del equipo.";
+  else if (noCoinciden) mal = "Las dos contraseñas no coinciden. Escríbela igual en los dos campos.";
   else {
     boton.disabled = true;
     try { mal = await ACCESO[form.dataset.m](d); } catch (e) { mal = errorDeRed(e); }
@@ -1826,8 +1996,14 @@ document.addEventListener("submit", async ev => {
   if (mal === null) return;   // ya se ha cambiado de pantalla
   if (mal) {
     boton.disabled = false;
-    $("a-error").textContent = mal;
-    $("a-error").hidden = false;
+    ponerError("a-error", mal);
+    if (form.dataset.m === "nueva") {
+      // Si no coinciden, la que está mal es la repetición (Iris): ahí va el foco.
+      const [malo, bueno] = noCoinciden ? ["a-clave2", "a-clave"] : ["a-clave", "a-clave2"];
+      $(malo).setAttribute("aria-invalid", "true");
+      $(bueno).removeAttribute("aria-invalid");
+      if (noCoinciden) $(malo).focus();
+    }
     return;
   }
   await conectar();
@@ -1897,7 +2073,8 @@ function pantClinica() {
       ${admin ? `<h3 class="blk">Invitar a alguien</h3>
         <div class="cods"><p class="note">Se lo pasas en persona o por WhatsApp y con él crea su cuenta. Sirve una vez y caduca a los 7 días.</p>
         <div class="btns"><button class="btn sm" data-a="invitar">Crear código</button></div>${cods()}</div>`
-        : '<p class="note" style="margin-top:8px">Solo quien administra el equipo invita a otras personas.</p>'}`;
+        : '<p class="note" style="margin-top:8px">Solo quien administra el equipo invita a otras personas.</p>'}
+      ${tuCuenta('<h3 class="blk">Tu cuenta</h3>')}`;
   return `<div class="ph"><div><h2>Equipo · ${esc(nube.nombreClinica)}</h2>
       <p class="note">Todo el equipo ve y edita los mismos ejercicios, pautas y planes.</p></div></div>
     ${cuerpo}
@@ -1952,6 +2129,89 @@ A.quitarSi = async b => {
   cargarClinica();
 };
 
+// ---------- Eliminar mi cuenta (maqueta de Iris, cuenta/ B1-B5) ----------
+// Al final de Equipo, no junto a «Salir». Qué diálogo sale lo decide el editor con los miembros que ya tiene; quien
+// manda es eliminar_mi_cuenta (supabase/esquema.sql). `cabecera`: el título del bloque (h3 en el PC, m-grp en el móvil).
+const tuCuenta = cabecera => `${cabecera}<div class="tucuenta">${nube.correo ? `<span>Entras con <b>${esc(nube.correo)}</b></span>` : ""}
+  <button class="btn peligro sm" data-a="eliminarCuenta">Eliminar mi cuenta</button></div>`;
+
+const campoClave = `<p class="warn" id="b-error" role="alert" hidden></p>
+  <div class="f"><label for="b-clave">Tu contraseña</label><input class="inp" id="b-clave" type="password" autocomplete="current-password"></div>`;
+const botonesB = (texto, ...extra) => `<div class="btns"><button class="btn alt" data-a="cerrar">Cancelar</button>
+  <button class="btn peligro" data-a="eliminarSi" ${extra.join(" ")}>${texto}</button></div>`;
+
+const otrasMiembros = () => v.clin.miembros.filter(m => m.usuario !== nube.yo);
+A.eliminarCuenta = () => {
+  const otras = otrasMiembros();
+  if (!otras.length) return abrirDialogo(`<h3>¿Eliminar tu cuenta y el equipo?</h3>
+    <p>Eres la única persona de <b>${esc(nube.nombreClinica)}</b>, así que se borra también el equipo${loQueTiene()}. No se puede deshacer.</p>
+    <p class="note"><button type="button" class="lnk" data-a="descargarCopia">Descargar antes una copia del equipo</button></p>
+    ${campoClave}${botonesB("Eliminar cuenta y equipo")}`);
+  if (nube.rol === "admin" && !otras.some(m => m.rol === "admin")) return dialogoUnicaAdmin(otras.length);
+  dialogoEliminar();
+};
+// « con sus 84 ejercicios, 12 pautas, 37 planes y 21 clientes» (B4), sin lo que está a cero; los clientes, también los
+// que solo tienen borrador.
+function loQueTiene() {
+  const n = [ejerciciosPropios(ed), ed.pautas.length, ed.planes.length, clientesConocidos("todos").length];
+  const partes = [["ejercicio", "ejercicios"], ["pauta", "pautas"], ["plan", "planes"], ["cliente", "clientes"]]
+    .map(([uno, varios], i) => n[i] && plural(n[i], uno, varios)).filter(Boolean);
+  return partes.length ? ` con sus ${unir(partes)}` : "";
+}
+function dialogoUnicaAdmin(n) {
+  abrirDialogo(`<h3>Antes, alguien más tiene que administrar el equipo</h3>
+    <p>Solo tú administras <b>${esc(nube.nombreClinica)}</b> y hay ${plural(n, "persona más", "personas más")}. Sin nadie que lo administre, no se podría invitar ni quitar a nadie.</p>
+    <p>Pasar la administración a otra persona aún no se puede hacer desde el editor. Escríbenos a <b>egunefit@gmail.com</b> y lo hacemos por ti.</p>
+    <div class="btns"><button class="btn" data-a="cerrar">Entendido</button></div>`);
+}
+// B2 (con clientes suyos: ofrece pasarlos antes) o B2c (sin clientes suyos). `pasados`: el aviso de después de pasarlos.
+function dialogoEliminar(pasados = "") {
+  const n = clientesDePro(ed, nube.yo).length, otras = otrasMiembros();
+  const correo = `<b>${esc(nube.correo ?? "")}</b>`, una = otras.length === 1 ? otras[0] : null;
+  abrirDialogo(`<h3>¿Eliminar tu cuenta?</h3>
+    ${pasados ? `<div class="pasar" role="status"><p>${pasados}</p></div>` : ""}
+    ${n ? `<p>Dejarás de poder entrar con ${correo} y <b>se ${n === 1 ? "borra tu cliente" : `borran tus ${n} clientes`}</b>, con sus planes y borradores. No se puede deshacer.</p>
+      <div class="pasar"><p>Si alguien del equipo va a seguir con ${n === 1 ? "él" : "ellos"}, ${n === 1 ? "pásaselo" : "pásaselos"} antes:</p>
+        <div class="fila">${una ? "" : `<select class="inp" id="b-a" aria-label="Pasar tus clientes a">${otras.map(m => `<option value="${m.usuario}">${esc(m.nombre)}</option>`).join("")}</select>`}
+        <button type="button" class="btn alt" data-a="pasarMios" ${una ? `data-u="${una.usuario}"` : ""}>${n === 1 ? "Pasarlo" : `Pasar los ${n}`}${una ? ` a ${esc(una.nombre)}` : ""}</button></div></div>
+      <p class="note">Los ejercicios, las pautas y los clientes sin asignar son del equipo y se quedan.</p>`
+    : `<p>Dejarás de poder entrar con ${correo}. Los ejercicios, las pautas y los clientes son del equipo y se quedan.</p>`}
+    ${campoClave}${botonesB(n ? "Eliminar cuenta y clientes" : "Eliminar mi cuenta")}`);
+}
+A.pasarMios = b => {
+  const u = b.dataset.u ?? $("b-a").value, ids = clientesDePro(ed, nube.yo);
+  guardar(pasarClientes(ed, ids, u));
+  const quien = `<b>${esc(v.clin.miembros.find(m => m.usuario === u)?.nombre ?? "")}</b>`;
+  dialogoEliminar(ids.length === 1 ? `Tu cliente es ahora de ${quien}.` : `Tus ${ids.length} clientes son ahora de ${quien}.`);
+};
+
+A.eliminarSi = async b => {
+  const clave = $("b-clave").value;
+  const mal = texto => {
+    ponerError("b-error", texto);
+    $("b-clave").setAttribute("aria-invalid", "true");
+    b.disabled = false;
+  };
+  if (!clave) return mal("Escribe tu contraseña.");
+  b.disabled = true;
+  // Antes, lo que falta por subir: un «Pasar» que no ha llegado a la nube se borraría con la cuenta.
+  if (Object.keys(nube.cola).length || sincronizacion) await sincronizar();
+  if (nube.choques.length) return mal("Tienes cambios que chocan con los de alguien del equipo: decide antes cuál se queda.");
+  if (Object.keys(nube.cola).length) return mal("No se han podido subir tus últimos cambios. Comprueba la conexión y vuelve a intentarlo.");
+  try {
+    const { error } = await sb.auth.signInWithPassword({ email: nube.correo, password: clave });
+    if (error) return mal(error.code === "invalid_credentials" ? "Contraseña incorrecta." : errorDeRed(error));
+    await eliminarMiCuenta(sb);
+  } catch (e) {
+    // Otra persona ha dejado de administrar mientras tanto: el SQL no deja.
+    if (e.code === "EG002") return dialogoUnicaAdmin(v.clin.miembros.length - 1);
+    return mal(errorDeRed(e));
+  }
+  olvidarNube();
+  try { await sb.auth.signOut({ scope: "local" }); } catch {}
+  mostrarAcceso("entrar", "", { hecho: "Tu cuenta se ha eliminado." });
+};
+
 // ---------- Subir a la clínica lo de este navegador o una copia ----------
 
 // Lo que el editor guardaba en este navegador antes de las cuentas, o null si no hay nada. Si no se puede leer, se
@@ -1973,7 +2233,7 @@ function leerLocal() {
 async function subirEditor(antes) {
   const origen = migrarEditor(antes);
   const ids = Object.keys(origen.biblioteca).filter(id => !esBase(id));   // los de base tienen el mismo id en todas
-  const pedir = async n => n ? reservarFichas(sb, nube.clinica, n) : [];
+  const pedir = n => reservarFichas(sb, nube.clinica, n);
   let mapa = {};
   try {
     if (ids.length) {
@@ -2027,7 +2287,8 @@ function ofrecerLocal() {
 // Lo que usa el editor del móvil (movil.js), que pinta otras pantallas sobre los mismos datos y acciones.
 export { segVerPro, ed, bib, seVe, ocultar, notaBase, fichasOcultas, hayIgual, v, A, C, esc, hoy, isoDe, deIso, guardar, aviso, abrirDialogo, cerrarDialogo, clientesConocidos, abrirCliente,
   empezar, urlDe, cortoDe, abrirVista, MAX_ENLACE, pintar, diaNuevo, entradaDe, planDelBorrador, nube, fichaNueva, cambiarFicha,
-  notaVideo, conPautas, textoCopia, cargarClinica, planParaGenerar, editar, SEMANAS, fecha, formatear, diasDesde, nombreFicha };
+  notaVideo, conPautas, textoCopia, cargarClinica, planParaGenerar, editar, SEMANAS, fecha, formatear, diasDesde, nombreFicha,
+  mando, otrasPro, susCosas, tuCuenta };
 iniciarMovil();
 MOVIL.addEventListener("change", () => { cerrarDialogo(); pintar(); });
 
@@ -2040,4 +2301,4 @@ if (copiaNube?.yo) {
   ed = copiaNube.editor;
 }
 pintar();
-conectar();
+if (recuperacion) abrirRecuperacion(); else conectar();

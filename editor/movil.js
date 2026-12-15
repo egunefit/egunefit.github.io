@@ -3,12 +3,13 @@
 // 2026-12-08). Botones data-a="m…" y campos data-c="m…": acc y cam, que iniciarMovil pasa a los A y C del editor
 // (este módulo se carga antes que editor.js, que lo importa).
 import { TOPES, DESCANSO, nombreCompleto, cambiarNombre, normal, largo, coma, fijarPeso, alternativas, guardarGenerado, moverEjercicio,
-  pasoEjercicio, nuevoId, esDe, urlVideo } from "../app/nucleo.js?v=20261213-2";
-import { ZONAS, SIN_ZONA, zonaDe, REG_DE_ZONA, deBase } from "../app/biblioteca.js?v=20261213-2";
-import { REG_HOJA, segundosDe } from "./hoja.js?v=20261213-2";
+  pasoEjercicio, nuevoId, esDe, urlVideo, conTexto } from "../app/nucleo.js?v=20261215";
+import { ZONAS, SIN_ZONA, zonaDe, REG_DE_ZONA, deBase } from "../app/biblioteca.js?v=20261215";
+import { REG_HOJA, segundosDe } from "./hoja.js?v=20261215";
 import { segVerPro, ed, bib, seVe, ocultar, notaBase, fichasOcultas, hayIgual, v, A, C, esc, hoy, isoDe, deIso, guardar, aviso, abrirDialogo, cerrarDialogo, clientesConocidos, abrirCliente,
   empezar, urlDe, cortoDe, abrirVista, MAX_ENLACE, pintar, diaNuevo, entradaDe, planParaGenerar, nube, fichaNueva, cambiarFicha,
-  notaVideo, conPautas, textoCopia, cargarClinica, editar, SEMANAS, fecha, formatear, diasDesde, nombreFicha as nombreEj } from "./editor.js?v=20261213-2";
+  notaVideo, conPautas, textoCopia, cargarClinica, editar, SEMANAS, fecha, formatear, diasDesde, nombreFicha as nombreEj,
+  mando, otrasPro, susCosas, tuCuenta } from "./editor.js?v=20261215";
 
 export const MOVIL = matchMedia("(max-width:699px), (pointer:coarse) and (max-height:699px)");
 
@@ -73,9 +74,12 @@ const ICO = {
 };
 const SECCIONES = [["bib", "Biblioteca"], ["planes", "Mis planes"], ["pautas", "Pautas"], ["ajustes", "Ajustes"]];
 
+// Cuántos clientes míos toca revisar o tienen borrador (barra del móvil y de Mis planes).
+export const pendientesMios = () => clientes().filter(c => c.pendiente && esDe(c, nube?.yo, "mios")).length;
+
 // Barra de secciones; en Mis planes, cuántos clientes toca revisar o tienen borrador.
 function barra() {
-  const n = clientes().filter(c => c.pendiente && esDe(c, nube?.yo, "mios")).length;
+  const n = pendientesMios();
   return `<nav class="m-tb" aria-label="Secciones">${SECCIONES.map(([p, t]) => `<button data-a="mIr" data-p="${p}" ${m.p === p ? 'aria-current="page"' : ""}>
     ${ICO[p]}${t}${p === "planes" && n ? `<span class="n" aria-label="${n}: toca revisar o terminar">${n}</span>` : ""}</button>`).join("")}</nav>`;
 }
@@ -232,7 +236,23 @@ acc.mMas = b => {
     <button class="m-op" data-a="mNombre" data-id="${id}"><span>Cambiar nombre y apellidos</span><span class="ch">›</span></button>
     <button class="m-op" data-a="mFecha" data-id="${id}"><span>Fecha de revisión<small>${c.revisar ? corta(c.revisar) : "Sin fecha"}</small></span><span class="ch">›</span></button>
     ${c.pro ? "" : `<button class="m-op" data-a="mEsMio" data-id="${id}"><span>Es mío<small>Sin profesional asignada</small></span></button>`}
-    ${c.borr ? `<button class="m-op peligro" data-a="descartar" data-id="${id}">Descartar el borrador</button>` : ""}`);
+    ${c.pro && mando(c) && otrasPro(c).length ? `<button class="m-op" data-a="mPasar" data-id="${id}"><span>Pasar a otra profesional<small>Ahora: ${esc(nube.nombres?.[c.pro] ?? "Otra profesional")}${c.pro === nube.yo ? " (tú)" : ""}</small></span><span class="ch" aria-hidden="true">›</span></button>` : ""}
+    ${c.borr ? `<button class="m-op peligro" data-a="descartar" data-id="${id}">Descartar el borrador</button>` : ""}
+    ${mando(c) ? `<button class="m-op peligro" data-a="borrarCli" data-id="${id}">Borrar cliente</button>` : ""}`);
+};
+// Pasar a otra profesional (D5): ninguna marcada al abrir y «Pasar» desactivado hasta elegir.
+acc.mPasar = b => {
+  const c = fichaDe(b.dataset.id);
+  abrirDialogo(`<h3>Pasar a otra profesional</h3><p class="note">${esc(nombreDe(c))} se lleva ${susCosas(c)}.</p>
+    <div role="radiogroup" aria-label="Pasar a">${otrasPro(c).map(([u, n]) =>
+      `<button class="m-op" role="radio" aria-checked="false" data-a="mPasarA" data-u="${u}"><span>${esc(n)}</span></button>`).join("")}</div>
+    <div class="btns"><button class="btn" data-a="pasarSi" data-id="${c.id}" disabled>Pasar</button><button class="btn alt" data-a="cerrar">Cancelar</button></div>`);
+};
+acc.mPasarA = b => {
+  for (const r of b.parentNode.children) r.setAttribute("aria-checked", r === b);
+  const pasar = b.closest(".dlg").querySelector('[data-a="pasarSi"]');
+  pasar.disabled = false;
+  pasar.dataset.u = b.dataset.u;
 };
 // «Es mío» del PC, y cierra la hoja.
 acc.mEsMio = b => { A.esMio(b); cerrarDialogo(); };
@@ -424,7 +444,7 @@ function pantDia() {
   if (!b) return yaNoEsta("Plan", "Volver a Mis planes", "Este plan ya no está abierto: se ha enviado o borrado desde otro dispositivo.");
   v.dia = Math.max(0, Math.min(v.dia, b.dias.length - 1));   // -1 es la pestaña «Pautas» del PC
   const d = b.dias[v.dia];
-  const pautas = b.pautas.filter(p => p.t.trim() || p.x.trim()).length;
+  const pautas = b.pautas.filter(conTexto).length;
   // El «+» va fuera del tablist (solo admite pestañas), pero en la misma fila deslizable.
   const tabs = `<div class="m-tabs"><div class="m-tl" role="tablist" aria-label="Pautas y días del plan">
     <button class="paut" role="tab" aria-selected="${m.pautas}" data-a="mPautas">Pautas <span class="m-num">${pautas}</span></button>
@@ -830,7 +850,7 @@ function pautasPlan(b) {
   const filas = [...ed.pautas.map(p => { const i = b.pautas.findIndex(q => normal(q.t) === normal(p.t)), puesta = b.pautas[i];
       return fila(`m-pa-${p.id}`, p.t, (puesta ?? p).x, `data-c="mPauta" data-id="${p.id}"`, puesta ? i : undefined,
         puesta && puesta.x.trim() !== p.x.trim() ? ' <small class="m-ada">adaptada</small>' : ""); }),
-    ...b.pautas.map((p, i) => [p, i]).filter(([p]) => !guardadas.has(normal(p.t)) && (p.t.trim() || p.x.trim()))
+    ...b.pautas.map((p, i) => [p, i]).filter(([p]) => !guardadas.has(normal(p.t)) && conTexto(p))
       .map(([p, i]) => fila(`m-pp-${i}`, p.t, p.x, `data-c="mPautaPropia" data-i="${i}"`, i, "", true))];
   return `<p class="note">El cliente las ve al principio del plan.</p>
     ${filas.length ? `<div class="m-lista">${filas.join("")}</div>` : '<p class="m-vacio">Aún no tienes pautas.</p>'}
@@ -1214,7 +1234,8 @@ function pantEquipo() {
         <p class="note">Se lo pasas en persona o por WhatsApp y con él crea su cuenta. Sirve una vez y caduca a los 7 días.</p>
         <button class="btn" data-a="invitar">Crear código</button>
         ${c.codigos.length ? `<div class="m-lista">${codigos()}</div>` : ""}`
-      : '<p class="note">Solo quien administra el equipo invita a otras personas.</p>'}`;
+      : '<p class="note">Solo quien administra el equipo invita a otras personas.</p>'}
+      ${tuCuenta('<p class="m-grp">Tu cuenta</p>')}`;
   return `${cabecera("Equipo", "Volver a Ajustes")}<div class="m-sc" id="m-sc" role="main">
     <p class="note">Todo el equipo de ${esc(nube.nombreClinica)} ve y edita los mismos ejercicios, pautas y planes.</p>${cuerpo}</div>`;
 }

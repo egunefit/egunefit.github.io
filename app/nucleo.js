@@ -1,7 +1,7 @@
 // Núcleo de la PWA de entrenos: sin pantallas, lo usan la app del cliente, el editor de la fisio y los tests.
 // Funciona igual en el navegador y en Node (CompressionStream, Response, btoa y crypto son globales en ambos).
 // Importa biblioteca.js, que importa este: el ciclo funciona porque ninguno usa al otro al cargarse.
-import { zonaDe, esZona, esBase, deBase, conBase } from "./biblioteca.js?v=20261213-2";
+import { zonaDe, esZona, esBase, deBase, conBase } from "./biblioteca.js?v=20261215";
 
 export const APP = "plan-entreno";
 const PREFIJO = "p1.";   // versión del formato del enlace
@@ -145,7 +145,7 @@ export async function descifrar(cifrado, clave) {
 
 // ---------- Validación de lo que entra (enlace, archivo, copia, almacenamiento) ----------
 
-const esObjeto = x => x !== null && typeof x === "object" && !Array.isArray(x);
+export const esObjeto = x => x !== null && typeof x === "object" && !Array.isArray(x);
 const tiene = (o, id) => typeof id === "string" && Object.hasOwn(o, id);
 
 export function validarPlan(p) {
@@ -439,6 +439,23 @@ export function descartarBorrador(editor, id) {
   return { ...editor, borradores };
 }
 
+// Ids de los clientes de la profesional `pro`: los de planes enviados con su `pro` y los que solo tienen borrador, por
+// el del borrador (lo mismo que borra eliminar_mi_cuenta en supabase/esquema.sql).
+export const clientesDePro = (editor, pro) => [...editor.clientes.filter(c => c.pro === pro).map(c => c.id),
+  ...Object.entries(editor.borradores).filter(([id, b]) => b.pro === pro && !editor.clientes.some(c => c.id === id)).map(([id]) => id)];
+
+// Pasa los clientes `ids` (y sus borradores) a la profesional `pro`. Lo que no cambia conserva el mismo objeto.
+export function pasarClientes(editor, ids, pro) {
+  const pasa = new Set(ids);
+  return { ...editor, clientes: editor.clientes.map(c => (pasa.has(c.id) ? { ...c, pro } : c)),
+    borradores: Object.fromEntries(Object.entries(editor.borradores).map(([id, b]) => [id, pasa.has(id) ? { ...b, pro } : b])) };
+}
+
+// Borra el cliente con sus planes enviados y su borrador.
+export function borrarCliente(editor, id) {
+  return { ...descartarBorrador(editor, id), clientes: editor.clientes.filter(c => c.id !== id), planes: editor.planes.filter(p => p.id !== id) };
+}
+
 // ¿Es el cliente de este profesional? ver === "todos" lo ve todo; los clientes sin `pro` (de antes) son de todos.
 export const esDe = (cliente, uid, ver) => ver === "todos" || !cliente.pro || cliente.pro === uid;
 
@@ -483,6 +500,9 @@ export const urlVideo = url => {
 // Lo que viaja de una ficha (la categoría y los valores por defecto se quedan en el editor).
 const fichaDelPlan = ({ n, reg, nota, vid }) => ({ n, reg, ...(nota && { nota }), ...(vid && { vid }) });
 
+// Pauta con texto (título o cuerpo): las vacías no cuentan ni viajan.
+export const conTexto = p => p.t.trim() || p.x.trim();
+
 // Borrador → plan v1 listo para el enlace. Copia las fichas usadas y sus alternativas no archivadas, quita los
 // bloques y días vacíos, las pautas en blanco y los pesos que no se usan. Un día sin nombre va como «Día N» (lo que
 // enseña el editor). Fuera de topes o sin ejercicios: ErrorPlan con la lista.
@@ -503,7 +523,7 @@ export function generarPlan(editor, borrador, fecha) {
     for (const a of alt) fichas[a] ??= fichaDelPlan(bib[a]);   // alternativa: sin alt (si también va en un día, la pone su vuelta)
   }
   const pesos = Object.fromEntries(Object.entries(borrador.pesos).filter(([id]) => fichas[id]));
-  const pautas = borrador.pautas.filter(p => p.t.trim() || p.x.trim());
+  const pautas = borrador.pautas.filter(conTexto);
   const { notas: _, pro: __, ...resto } = borrador;   // pro: solo del editor, no viaja al cliente
   const notas = Object.fromEntries(Object.entries(borrador.notas ?? {}).filter(([id, x]) => ids.includes(id) && x.trim()));
   const plan = { ...resto, fecha, pautas, fichas, pesos, dias, ...(Object.keys(notas).length && { notas }) };
@@ -533,6 +553,7 @@ export function nuevoId() {
 
 // Puntos de código, no unidades UTF-16: sigue mejor el tamaño del enlace (un emoji compuesto cuenta varios).
 export const largo = s => [...(s ?? "")].length;
+export const unir = p => p.length > 1 ? `${p.slice(0, -1).join(", ")} y ${p.at(-1)}` : p[0] ?? "";   // «a, b y c»
 
 export const normal = s => s.normalize("NFD").replace(/\p{M}/gu, "").trim().toLowerCase().replace(/\s+/g, " ");
 

@@ -1,7 +1,7 @@
 // App del cliente. Pantallas de la maqueta de Iris: C1-C8 y E1-E5. La lógica sin pantallas está en nucleo.js.
-import { ErrorPlan, ErrorVersion, migrarEstado, DESCANSO, TOPES, deEnlace, deCorto, descifrar, leerArchivo, comparar, diferencias, aplicarPlan, estadoVacio, validarEstado, registrar, exportarCopia, exportarTabla, idYouTube, urlVideo, tiempoDe, idPropio, cuenta, coma, normal } from "./nucleo.js?v=20261213-2";
-import { ZONAS, BIBLIOTECA, buscarEjercicio, sinonimoDe, zonaDe, entradaDe, palabras } from "./biblioteca.js?v=20261213-2";
-import { SUPABASE_URL, SUPABASE_CLAVE } from "./config.js?v=20261213-2";
+import { ErrorPlan, ErrorVersion, migrarEstado, DESCANSO, TOPES, deEnlace, deCorto, descifrar, leerArchivo, comparar, diferencias, aplicarPlan, estadoVacio, validarEstado, registrar, exportarCopia, exportarTabla, idYouTube, urlVideo, tiempoDe, idPropio, cuenta, coma, normal, unir } from "./nucleo.js?v=20261215";
+import { ZONAS, BIBLIOTECA, buscarEjercicio, sinonimoDe, zonaDe, entradaDe, palabras } from "./biblioteca.js?v=20261215";
+import { SUPABASE_URL, SUPABASE_CLAVE } from "./config.js?v=20261215";
 
 const CLAVE = "plan-entreno";
 // Zona de esfuerzo buscada y tope (Basti, 2026-11-18: fijos en la v1; que los decida la fisio, en otra revisión).
@@ -53,14 +53,15 @@ const leerAjustes = () => {
 let ajustes = leerAjustes();
 const ponerAjuste = (k, v) => { ajustes = { ...ajustes, [k]: v }; try { if (!vista) localStorage.setItem(AJUSTES, JSON.stringify(ajustes)); } catch { /* vale hasta cerrar */ } };
 const ponerTema = t => globalThis.aplicarTema?.(t);
-const VERSION = "13 dic 2026 · 2";   // fecha de la publicación: cambiarla al publicar (README, «Estado»)
+const VERSION = "15 dic 2026";   // fecha de la publicación: cambiarla al publicar (README, «Estado»)
 // Rueda de Ajustes (Iris): forma de Lucide «settings» (ISC), 24 px en un toque de 44.
 const RUEDA = `<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
   <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/>
   <circle cx="12" cy="12" r="3"/></svg>`;
 
 let avisoCarga;
-let estado = cargar();
+let datosMasNuevos = false;   // cargar() vio datos de una versión más nueva: guardar() no los pisa (Basti, 2026-12-15)
+let estado = vista ? estadoVacio() : cargar();   // la vista previa ni lee ni guarda
 let dia = 0;   // pestaña abierta en el plan: índice del día, o "pautas"
 
 // ---------- Utilidades ----------
@@ -80,7 +81,6 @@ const diaMes = iso => {
 const minSeg = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 const entradas = plan => plan.dias.flatMap(d => d.bloques.flatMap(b => b.ej));
 const plural = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`;
-const unir = p => p.length > 1 ? `${p.slice(0, -1).join(", ")} y ${p.at(-1)}` : p[0] ?? "";   // «a, b y c»
 
 // Si lo guardado no se puede leer, se aparta tal cual en plan-entreno-rescate-<ms> (guardar() pisaría la clave) y
 // avisoCarga lleva el texto para el usuario (inicio lo enseña).
@@ -92,8 +92,13 @@ function cargar() {
     return e;
   } catch (err) {
     if (texto !== null) {
-      try { localStorage.setItem("plan-entreno-rescate-" + Date.now(), texto); } catch {}
-      avisoCarga = err instanceof ErrorVersion
+      // Una sola copia por texto.
+      try {
+        const claves = Object.keys(localStorage).filter(k => k.startsWith("plan-entreno-rescate-"));
+        if (!claves.some(k => localStorage.getItem(k) === texto)) localStorage.setItem("plan-entreno-rescate-" + Date.now(), texto);
+      } catch {}
+      datosMasNuevos = err instanceof ErrorVersion;
+      avisoCarga = datosMasNuevos
         ? "Tus datos son de una versión más nueva: cierra y vuelve a abrir la app para actualizarla."
         : "No se pudieron leer tus datos guardados; se han apartado sin borrar.";
     }
@@ -103,6 +108,10 @@ function cargar() {
 
 function guardar(nuevo) {
   if (vista) { estado = nuevo; return true; }
+  if (datosMasNuevos) {
+    aviso("No se ha guardado: cierra y vuelve a abrir la app para actualizarla.");
+    return false;
+  }
   try {
     localStorage.setItem(CLAVE, JSON.stringify(nuevo));
   } catch {
@@ -163,7 +172,7 @@ function aviso(texto) {
 async function inicio() {
   // En la vista previa, cada # del editor es un plan desde cero (el mismo rev ya visto no se ignora).
   if (vista) estado = estadoVacio();
-  if (avisoCarga) aviso(avisoCarga);
+  if (avisoCarga) { aviso(avisoCarga); avisoCarga = null; }   // una sola vez, no en cada hashchange
   if (estado.plan) dia = diaSugerido();
   const n = sesiones(estado);
   hitoInstalar = n >= 3 ? 2 : n >= 1 ? 1 : 0;
@@ -413,8 +422,8 @@ function pantallaIncompleto(error) {
     <h1 class="big">${nueva ? "Este plan es más nuevo que la app" : "Este enlace está incompleto"}</h1>
     <p>${nueva ? esc(error.message) : "Se ha cortado al copiarlo o al reenviarlo, y no se puede leer el plan."}</p>
     <div class="card" style="display:grid;gap:4px"><b>Qué puedes hacer</b>
-      <div>Vuelve a tocar el enlace en el mensaje original.</div>
-      <div>O pide que te lo reenvíen o que te manden el archivo <code>.plan</code>.</div></div>
+      ${nueva ? "<div>Cierra la app y vuelve a abrirla para actualizarla.</div>" : `<div>Vuelve a tocar el enlace en el mensaje original.</div>
+      <div>O pide que te lo reenvíen o que te manden el archivo <code>.plan</code>.</div>`}</div>
     <button class="mbtn" data-a="pegar">Pegar el enlace otra vez</button>
     <button class="mbtn alt" data-a="archivo">Abrir archivo .plan</button>
     ${estado.plan ? '<p class="note c">Tu plan actual y tu historial no se han tocado.</p>' : ""}
@@ -621,6 +630,7 @@ function hojaBorrar() {
       if (!vista) try { localStorage.removeItem(CLAVE); localStorage.removeItem(AJUSTES); } catch { /* sin almacenamiento, nada que borrar */ }
       quitarDescanso();
       estado = estadoVacio();
+      datosMasNuevos = false;   // los ha borrado el cliente: ya no hay nada que proteger
       dia = 0;
       ajustes = leerAjustes();
       ponerTema("");
@@ -860,13 +870,24 @@ function alternarHecho(e, valor = !regHoy(e.id)?.hecho) {
   if (anotar(e, { hecho: valor || undefined })) pantallaPlan(false);
 }
 
-function pauta(e, ficha, conDescanso = true) {
+// Reps del cliente con el texto de la pauta (Basti, 2026-12-15: si sube de 3 × 10 a 3 × 12, la tarjeta dice 3 × 12;
+// con rango, su número): las de hoy o las que trae C4, en lugar del número o rango del principio («10 por lado» →
+// «12 por lado»).
+function repsCliente(e) {
+  const n = regHoy(e.id)?.reps ?? repsDe(e, actual(e.id));
+  return n == null || !e.reps ? e.reps : String(e.reps).replace(/^\d+(?:\s*(?:-|–|a)\s*\d+)?/, n);
+}
+
+// delCliente: series y reps del cliente (C3 y cabecera de C4); sin él, las de la fisio (su pauta de solo lectura).
+function pauta(e, ficha, conDescanso = true, delCliente = false) {
+  const cli = delCliente && ficha.reg === "srp";
+  const series = cli && e.series ? nSeries(e) : e.series, reps = cli ? repsCliente(e) : e.reps;
   const partes = [];
-  if (e.series && e.reps) partes.push(`${e.series} × ${e.reps}`);
-  else if (e.series) partes.push(plural(e.series, "serie", "series"));
-  else if (e.reps) partes.push(/^\d+$/.test(e.reps) ? `${e.reps} reps` : e.reps);
+  if (series && reps) partes.push(`${series} × ${reps}`);
+  else if (series) partes.push(plural(series, "serie", "series"));
+  else if (reps) partes.push(/^\d+$/.test(reps) ? `${reps} reps` : reps);
   if (e.desc) partes.push(e.desc);
-  if (conDescanso && e.series > 1 && ficha.reg !== "chk") partes.push(`descanso ${minSeg(e.des ?? DESCANSO)}`);
+  if (conDescanso && series > 1 && ficha.reg !== "chk") partes.push(`descanso ${minSeg(e.des ?? DESCANSO)}`);
   return partes.join(" · ");
 }
 
@@ -893,7 +914,7 @@ function tarjeta(e, d, j) {
   const [foco, pill] = f.reg === "t" ? ["tiempo", seg ? duracion(seg) : "Tiempo"]
     : f.reg !== "srp" ? []
     : peso != null ? ["peso", kg(peso)]
-      : ["tot", esc(e.reps ? `${n} × ${e.reps}` : plural(n, "serie", "series"))];
+      : ["tot", esc(e.reps ? `${n} × ${repsCliente(e)}` : plural(n, "serie", "series"))];
   const hechas = r?.series ?? 0;
   const series = f.reg === "t" && !e.series
     ? `<div class="acts"><button data-a="hecho" ${ref} aria-pressed="${!!r?.hecho}">${r?.hecho ? "✓ Hecho" : "Marcar hecho"}</button></div>`
@@ -904,7 +925,7 @@ function tarjeta(e, d, j) {
     `<button data-a="ver" ${ref}>Editar</button>`,   // peso, series, cambiar… todo en C4 (Basti, 2026-11-30)
   ].filter(Boolean);
   return `<div class="card"><button class="exh" data-a="ver" ${foco ? `data-foco="${foco}"` : ""} ${ref}><div><div class="exn">${esc(f.n)}</div>${via}
-    <div class="rx">${esc(pauta(e, f))}</div></div>${pill ? `<span class="pill"${foco === "peso" ? "" : ' aria-hidden="true"'}>${pill}</span>` : ""}</button>${enlaceVideo(f)}${series}
+    <div class="rx">${esc(pauta(e, f, true, true))}</div></div>${pill ? `<span class="pill"${foco === "peso" ? "" : ' aria-hidden="true"'}>${pill}</span>` : ""}</button>${enlaceVideo(f)}${series}
     <div class="acts">${botones.join("")}</div></div>`;
 }
 

@@ -1,8 +1,8 @@
 // Editor ↔ filas de la tabla `datos` de Supabase (una fila por ficha, pauta, cliente, plan y borrador). Sin red:
 // la parte que habla con Supabase (red.js) y el editor usan esto para saber qué subir, qué aplicar de lo que baja y
 // qué choca con un cambio propio sin subir.
-import { editorVacio, migrarEditor } from "../app/nucleo.js?v=20261213-2";
-import { esBase } from "../app/biblioteca.js?v=20261213-2";
+import { editorVacio, migrarEditor, esObjeto } from "../app/nucleo.js?v=20261215";
+import { esBase } from "../app/biblioteca.js?v=20261215";
 
 // Dónde vive cada tipo en el editor: en un objeto por id (mapa) o en una lista (con cómo se saca su id).
 // Un plan generado es una fila por revisión.
@@ -38,14 +38,13 @@ export function filasCambiadas(antes, despues) {
 
 // Forma mínima de `datos` por tipo (lo que editor.js y validarEditor necesitan, sin exigir el formato actual: lo de
 // antes lo migra migrarEditor). Una fila de otra versión que no la cumpla se salta.
-const esObj = x => !!x && typeof x === "object" && !Array.isArray(x);
 const FORMA = {
-  ficha: (d, id) => esObj(d) && (esBase(id) || typeof d.n === "string" && typeof d.reg === "string"),
-  pauta: d => esObj(d) && typeof d.id === "string" && typeof d.t === "string" && typeof d.x === "string",
-  cliente: d => esObj(d) && typeof d.id === "string" && typeof d.cli === "string",
-  plan: d => esObj(d) && typeof d.id === "string" && Number.isInteger(d.rev) && Array.isArray(d.dias),
-  borrador: d => esObj(d) && typeof d.cli === "string" && Number.isInteger(d.rev) && Array.isArray(d.pautas)
-    && esObj(d.pesos) && Array.isArray(d.dias) && d.dias.every(x => Array.isArray(x?.bloques) && x.bloques.every(b => Array.isArray(b?.ej))),
+  ficha: (d, id) => esObjeto(d) && (esBase(id) || typeof d.n === "string" && typeof d.reg === "string"),
+  pauta: d => esObjeto(d) && typeof d.id === "string" && typeof d.t === "string" && typeof d.x === "string",
+  cliente: d => esObjeto(d) && typeof d.id === "string" && typeof d.cli === "string",
+  plan: d => esObjeto(d) && typeof d.id === "string" && Number.isInteger(d.rev) && Array.isArray(d.dias),
+  borrador: d => esObjeto(d) && typeof d.cli === "string" && Number.isInteger(d.rev) && Array.isArray(d.pautas)
+    && esObjeto(d.pesos) && Array.isArray(d.dias) && d.dias.every(x => Array.isArray(x?.bloques) && x.bloques.every(b => Array.isArray(b?.ej))),
 };
 
 // Editor con las filas aplicadas en orden: lo que ya está se cambia en su sitio, lo nuevo va al final y lo borrado
@@ -141,16 +140,17 @@ const iguales = (a, b) => !!a.borrado === !!b.borrado
   && (a.borrado || JSON.stringify(ordenado(a.datos)) === JSON.stringify(ordenado(b.datos)));
 
 // Reparte las filas que llegan ({ tipo, id, datos, borrado, cambiado, cambiado_por }). `visto`: { clave: cambiado }
-// de lo último que se conoce de cada fila. Solo cuenta lo más reciente que eso:
+// de lo último que se conoce de cada fila. Solo se salta la versión ya vista: Supabase da siempre la versión actual, y
+// su `cambiado` (`now()`, el inicio de la transacción) puede ser anterior al visto. Lo demás:
 // - sin cambio propio en la cola → `aplicar`;
 // - con cambio propio, de otra persona y distinto → `choques` (hay que decidir cuál se queda);
 // - con cambio propio, mío (otra pestaña u ordenador) o igual → nada: gana la cola.
-// Devuelve también `visto` al día. Las fechas son ISO en UTC de Supabase: se comparan como texto.
+// Devuelve también `visto` al día.
 export function repartir(remotas, { visto, cola, yo }) {
   const aplicar = [], choques = [], nuevoVisto = { ...visto };
   for (const r of remotas) {
     const k = clave(r);
-    if (visto[k] && r.cambiado <= visto[k]) continue;
+    if (r.cambiado === visto[k]) continue;
     nuevoVisto[k] = r.cambiado;
     if (!cola[k]) aplicar.push(r);
     else if (r.cambiado_por !== yo && !iguales(r, cola[k])) choques.push(r);

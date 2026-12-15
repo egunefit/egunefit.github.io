@@ -1,6 +1,7 @@
 // Lo que habla con Supabase: tabla `datos` y funciones de supabase/esquema.sql. `sb` es el cliente de supabase-js
 // (en el navegador, el de vendor/supabase.js). Cada función lanza el error de Supabase si falla (sin conexión, sesión
 // caducada, regla que no deja); qué hacer con él lo decide el editor. La lógica sin red está en nube.js.
+import { clave } from "./nube.js?v=20261215";
 
 const POR_PAGINA = 1000;   // lo más que devuelve Supabase en una consulta
 
@@ -39,20 +40,27 @@ export async function traer(sb, clinica, desde) {
     .map(({ creado, ...f }) => f);
 }
 
-// Sube filas de la cola ({ tipo, id, datos } o { tipo, id, borrado }). Devuelve [{ tipo, id, cambiado }].
+// Sube filas de la cola ({ tipo, id, datos } o { tipo, id, borrado }) solo si nadie las ha cambiado desde lo `visto`
+// ({ "tipo:id": cambiado }), en una llamada. Devuelve { hechas: [{ tipo, id, cambiado }], rechazadas }: las
+// rechazadas son la fila de la base ({ tipo, id, datos, borrado, cambiado, cambiado_por }), como las de `traer`.
 // Borrar marca la fila (no la quita): un plan ya enviado se puede seguir reenviando y los ids no se reutilizan.
-export async function subir(sb, clinica, filas) {
-  const subir = filas.map(f => ({ clinica_id: clinica, tipo: f.tipo, id: f.id, datos: f.borrado ? null : f.datos, borrado: !!f.borrado }));
-  return comprobar(await sb.from("datos").upsert(subir, { onConflict: "clinica_id,tipo,id" }).select("tipo, id, cambiado"));
-}
-
-// Id de una ficha nueva (e1, e2… de la clínica).
-export async function idFicha(sb, clinica) {
-  return comprobar(await sb.rpc("siguiente_ficha", { c: clinica }));
+export async function subir(sb, clinica, filas, visto) {
+  if (!filas.length) return { hechas: [], rechazadas: [] };
+  const antes = f => visto[clave(f)] ?? null;
+  const subir = filas.map(f => f.borrado
+    ? { tipo: f.tipo, id: f.id, borrado: true, antes: antes(f) }
+    : { tipo: f.tipo, id: f.id, datos: f.datos, antes: antes(f) });
+  const r = comprobar(await sb.rpc("subir_filas", { c: clinica, filas: subir }));
+  return {
+    hechas: r.filter(f => f.ok).map(({ tipo, id, cambiado }) => ({ tipo, id, cambiado })),
+    // Sin id, la fila ya no estaba en la base (p. ej., equipo borrado entretanto): no hay nada que recibir.
+    rechazadas: r.filter(f => !f.ok && f.id != null).map(({ ok, ...f }) => f),
+  };
 }
 
 // Ids de `n` fichas nuevas de una vez (e<primero>…e<primero+n-1>), en una sola llamada.
 export async function reservarFichas(sb, clinica, n) {
+  if (!n) return [];
   const primero = comprobar(await sb.rpc("reservar_fichas", { c: clinica, n }));
   return Array.from({ length: n }, (_, i) => "e" + (primero + i));
 }
@@ -92,4 +100,10 @@ export async function anular(sb, codigo) {
 }
 export async function quitar(sb, clinica, usuario) {
   borrada(await sb.from("miembros").delete().eq("clinica_id", clinica).eq("usuario", usuario).select("usuario"));
+}
+
+// Borra la cuenta de quien ha entrado, con sus clientes (y su equipo, si está sola). Única admin con más personas:
+// error con code EG002, sin borrar nada.
+export async function eliminarMiCuenta(sb) {
+  comprobar(await sb.rpc("eliminar_mi_cuenta"));
 }
