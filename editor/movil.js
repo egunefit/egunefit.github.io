@@ -3,13 +3,13 @@
 // 2026-12-08). Botones data-a="m…" y campos data-c="m…": acc y cam, que iniciarMovil pasa a los A y C del editor
 // (este módulo se carga antes que editor.js, que lo importa).
 import { TOPES, DESCANSO, nombreCompleto, cambiarNombre, normal, largo, coma, fijarPeso, alternativas, guardarGenerado, moverEjercicio,
-  pasoEjercicio, nuevoId, esDe, urlVideo, conTexto } from "../app/nucleo.js?v=20261215";
-import { ZONAS, SIN_ZONA, zonaDe, REG_DE_ZONA, deBase } from "../app/biblioteca.js?v=20261215";
-import { REG_HOJA, segundosDe } from "./hoja.js?v=20261215";
+  pasoEjercicio, nuevoId, esDe, urlVideo, conTexto } from "../app/nucleo.js?v=0.2.0";
+import { ZONAS, SIN_ZONA, zonaDe, REG_DE_ZONA, deBase } from "../app/biblioteca.js?v=0.2.0";
+import { REG_HOJA, MAX_REPS, MAX_VIDEO, segundosDe } from "./hoja.js?v=0.2.0";
 import { segVerPro, ed, bib, seVe, ocultar, notaBase, fichasOcultas, hayIgual, v, A, C, esc, hoy, isoDe, deIso, guardar, aviso, abrirDialogo, cerrarDialogo, clientesConocidos, abrirCliente,
   empezar, urlDe, cortoDe, abrirVista, MAX_ENLACE, pintar, diaNuevo, entradaDe, planParaGenerar, nube, fichaNueva, cambiarFicha,
   notaVideo, conPautas, textoCopia, cargarClinica, editar, SEMANAS, fecha, formatear, diasDesde, nombreFicha as nombreEj,
-  mando, otrasPro, susCosas, tuCuenta } from "./editor.js?v=20261215";
+  mando, otrasPro, nombreDePro, susCosas, tuCuenta, textoGuardado } from "./editor.js?v=0.2.0";
 
 export const MOVIL = matchMedia("(max-width:699px), (pointer:coarse) and (max-height:699px)");
 
@@ -83,9 +83,11 @@ function barra() {
   return `<nav class="m-tb" aria-label="Secciones">${SECCIONES.map(([p, t]) => `<button data-a="mIr" data-p="${p}" ${m.p === p ? 'aria-current="page"' : ""}>
     ${ICO[p]}${t}${p === "planes" && n ? `<span class="n" aria-label="${n}: toca revisar o terminar">${n}</span>` : ""}</button>`).join("")}</nav>`;
 }
-// mas: botón ⋯ a la derecha (HTML).
+// mas: botón ⋯ a la derecha (HTML). Entre el título y «mas», el estado de la nube (el #guardado de la barra del PC), solo
+// sin conexión, con error o con choques, en corto: lo pinta pintarGuardado del editor.
 const cabecera = (titulo, atras, mas = "") => `<header class="m-hd">${atras ? `<button class="m-atras" data-a="mAtras" aria-label="${atras}">‹</button>` : ""}
-  <h1 class="${atras ? "s difu" : ""}">${esc(titulo)}</h1>${mas}</header>`;
+  <h1 class="${atras ? "s difu" : ""}">${esc(titulo)}</h1>
+  <span class="m-sync note" id="guardado" role="status" ${textoGuardado(true) ? "" : "hidden"}>${textoGuardado(true)}</span>${mas}</header>`;
 
 const PANT = { planes: pantPlanes, nuevo: pantNuevo, dia: pantDia, ordenar: pantOrdenar, anadir: pantAnadir, bib: pantBib, ficha: pantFicha,
   pautas: pantPautas, ajustes: pantAjustes, equipo: pantEquipo };
@@ -139,7 +141,7 @@ const MAX_HIST = 3;   // planes enviados en la tarjeta abierta; el resto, en «H
 
 // De quién es el cliente: «sin asignar» si no tiene profesional y, con «Todos», el nombre de la suya.
 const quien = c => (!c.pro ? '<p class="m-rx"><span class="m-est s">sin asignar</span></p>'
-  : v.verPro === "todos" ? `<p class="m-rx m-pro">${esc(nube.nombres?.[c.pro] ?? "Otra profesional")}</p>` : "");
+  : v.verPro === "todos" ? `<p class="m-rx m-pro">${esc(nombreDePro(c.pro))}</p>` : "");
 
 function tarjetaCliente(c) {
   const nombre = esc(nombreDe(c)), ultimo = c.planes[0];
@@ -236,7 +238,7 @@ acc.mMas = b => {
     <button class="m-op" data-a="mNombre" data-id="${id}"><span>Cambiar nombre y apellidos</span><span class="ch">›</span></button>
     <button class="m-op" data-a="mFecha" data-id="${id}"><span>Fecha de revisión<small>${c.revisar ? corta(c.revisar) : "Sin fecha"}</small></span><span class="ch">›</span></button>
     ${c.pro ? "" : `<button class="m-op" data-a="mEsMio" data-id="${id}"><span>Es mío<small>Sin profesional asignada</small></span></button>`}
-    ${c.pro && mando(c) && otrasPro(c).length ? `<button class="m-op" data-a="mPasar" data-id="${id}"><span>Pasar a otra profesional<small>Ahora: ${esc(nube.nombres?.[c.pro] ?? "Otra profesional")}${c.pro === nube.yo ? " (tú)" : ""}</small></span><span class="ch" aria-hidden="true">›</span></button>` : ""}
+    ${c.pro && mando(c) && otrasPro(c).length ? `<button class="m-op" data-a="mPasar" data-id="${id}"><span>Pasar a otra profesional<small>Ahora: ${esc(nombreDePro(c.pro))}${c.pro === nube.yo ? " (tú)" : ""}</small></span><span class="ch" aria-hidden="true">›</span></button>` : ""}
     ${c.borr ? `<button class="m-op peligro" data-a="descartar" data-id="${id}">Descartar el borrador</button>` : ""}
     ${mando(c) ? `<button class="m-op peligro" data-a="borrarCli" data-id="${id}">Borrar cliente</button>` : ""}`);
 };
@@ -362,7 +364,7 @@ let enlace = null;   // el que se acaba de crear, para copiarlo o compartirlo
 // Enlace corto del plan (30 días) en una hoja; espera: un elemento de la hoja abierta mientras se crea (si ya no
 // está, la hoja se ha cerrado y no se abre otra).
 async function hojaEnlace(plan, titulo, espera) {
-  const url = await urlDe(plan), corto = await cortoDe(url);
+  const url = await urlDe(plan), corto = await cortoDe(url, plan.id);
   if (!espera.isConnected) return;
   enlace = corto ?? url;
   const cabe = !!corto || new TextEncoder().encode(url).length <= MAX_ENLACE;
@@ -1095,7 +1097,7 @@ function pantFicha() {
         <div class="chips">${REGS.map(([k, t]) => `<button class="chip" data-a="mReg" data-v="${k}" aria-pressed="${f.reg === k}">${t}</button>`).join("")}</div></div>
       <div class="m-f"><label class="lbl" for="f-z">Zona</label><select class="inp" id="f-z" data-c="mZona">${opcionesZona(f.zona)}</select></div>`}
       <div class="m-f"><label class="lbl" for="f-vid">Vídeo (enlace)</label>
-        <input class="inp" id="f-vid" type="url" data-c="fvid" value="${esc(f.vid)}" placeholder="https://youtu.be/…" autocapitalize="none" autocorrect="off" spellcheck="false" aria-describedby="f-vid-ok">
+        <input class="inp" id="f-vid" type="url" data-c="fvid" maxlength="${MAX_VIDEO}" value="${esc(f.vid)}" placeholder="https://youtu.be/…" autocapitalize="none" autocorrect="off" spellcheck="false" aria-describedby="f-vid-ok">
         <p class="note" id="f-vid-ok">${notaVideo(f.vid)}</p></div>
       <div class="m-f m-nota"><label class="lbl" for="f-nota">Indicaciones</label>
         <textarea class="inp" id="f-nota" data-c="mFnota" maxlength="${TOPES.nota}" placeholder="Cómo se hace, en 1-3 frases" aria-describedby="f-cont">${esc(nota)}</textarea>
@@ -1108,8 +1110,8 @@ function pantFicha() {
       <div class="m-f"><span class="lbl">Por defecto al añadirlo a un plan</span><div class="m-campos">
         <div class="m-f"><label class="lbl" for="f-ds">Series</label><input class="inp" id="f-ds" type="number" inputmode="numeric" min="1" max="${TOPES.series}" data-c="fdef" data-k="series" value="${def.series ?? ""}" placeholder="${f.reg === "srp" ? 3 : ""}"></div>
         ${f.reg === "t"
-          ? `<div class="m-f"><label class="lbl" for="f-dd">Duración</label><input class="inp" id="f-dd" data-c="fdef" data-k="desc" value="${esc(def.desc)}" placeholder="8 min"></div>`
-          : `<div class="m-f"><label class="lbl" for="f-dr">Reps</label><input class="inp" id="f-dr" data-c="fdef" data-k="reps" value="${esc(def.reps)}" placeholder="${f.reg === "srp" ? 10 : ""}"></div>`}
+          ? `<div class="m-f"><label class="lbl" for="f-dd">Duración</label><input class="inp" id="f-dd" data-c="fdef" data-k="desc" maxlength="${MAX_REPS}" value="${esc(def.desc)}" placeholder="8 min"></div>`
+          : `<div class="m-f"><label class="lbl" for="f-dr">Reps</label><input class="inp" id="f-dr" data-c="fdef" data-k="reps" maxlength="${MAX_REPS}" value="${esc(def.reps)}" placeholder="${f.reg === "srp" ? 10 : ""}"></div>`}
         <div class="m-f"><label class="lbl" for="f-des">Descanso</label><input class="inp" id="f-des" data-c="mDes" value="${def.des != null ? mmss(def.des) : ""}" placeholder="${mmss(DESCANSO)}" aria-describedby="f-des-mal"></div>
       </div><p class="m-error" id="f-des-mal" hidden>Descanso en minutos y segundos (1:30) o en segundos (90).</p></div>
       ${b ? `<p class="note">Ejercicio de base. Se guarda solo; lo que dejes vacío sigue como en la base. Los cambios le llegan a cada cliente con el siguiente plan que le envíes.</p>

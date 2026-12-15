@@ -1,8 +1,8 @@
 // Editor ↔ filas de la tabla `datos` de Supabase (una fila por ficha, pauta, cliente, plan y borrador). Sin red:
 // la parte que habla con Supabase (red.js) y el editor usan esto para saber qué subir, qué aplicar de lo que baja y
 // qué choca con un cambio propio sin subir.
-import { editorVacio, migrarEditor, esObjeto } from "../app/nucleo.js?v=20261215";
-import { esBase } from "../app/biblioteca.js?v=20261215";
+import { editorVacio, migrarEditor, esObjeto } from "../app/nucleo.js?v=0.2.0";
+import { esBase } from "../app/biblioteca.js?v=0.2.0";
 
 // Dónde vive cada tipo en el editor: en un objeto por id (mapa) o en una lista (con cómo se saca su id).
 // Un plan generado es una fila por revisión.

@@ -1,7 +1,7 @@
 // Núcleo de la PWA de entrenos: sin pantallas, lo usan la app del cliente, el editor de la fisio y los tests.
 // Funciona igual en el navegador y en Node (CompressionStream, Response, btoa y crypto son globales en ambos).
 // Importa biblioteca.js, que importa este: el ciclo funciona porque ninguno usa al otro al cargarse.
-import { zonaDe, esZona, esBase, deBase, conBase } from "./biblioteca.js?v=20261215";
+import { zonaDe, esZona, esBase, deBase, conBase } from "./biblioteca.js?v=0.2.0";
 
 export const APP = "plan-entreno";
 const PREFIJO = "p1.";   // versión del formato del enlace
@@ -151,12 +151,13 @@ const tiene = (o, id) => typeof id === "string" && Object.hasOwn(o, id);
 export function validarPlan(p) {
   futura(p, V_PLAN, MSG_PLAN);
   const ok = esObjeto(p) && p.v === V_PLAN && typeof p.id === "string" && typeof p.cli === "string" && Number.isInteger(p.rev)
-    && typeof p.fecha === "string" && esObjeto(p.fichas) && esObjeto(p.pesos) && Array.isArray(p.dias)
+    && /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(p.fecha) && esObjeto(p.fichas) && esObjeto(p.pesos) && Array.isArray(p.dias)
+    && Array.isArray(p.pautas) && p.pautas.every(x => esObjeto(x) && typeof x.t === "string" && typeof x.x === "string")
     && Object.values(p.fichas).every(f => esObjeto(f) && typeof f.n === "string"
       && (f.alt === undefined || Array.isArray(f.alt) && f.alt.every(a => tiene(p.fichas, a))))
     && Object.entries(p.pesos).every(([id, x]) => tiene(p.fichas, id) && esObjeto(x) && Number.isFinite(x.kg)
       && Number.isInteger(x.rev) && x.rev <= p.rev)
-    && p.dias.every(d => Array.isArray(d?.bloques) && d.bloques.every(b => Array.isArray(b?.ej)
+    && p.dias.every(d => typeof d?.n === "string" && Array.isArray(d.bloques) && d.bloques.every(b => Array.isArray(b?.ej)
       && b.ej.every(e => esObjeto(e) && tiene(p.fichas, e.id)
         && (e.des === undefined || Number.isInteger(e.des) && e.des >= 0))));
   if (!ok) throw new ErrorPlan("Plan con formato desconocido");
@@ -223,8 +224,8 @@ export function estadoVacio() {
 // Plan nuevo: el historial se conserva. Peso nuevo de la fisio = se aplica; si no, se queda el del cliente
 // (decisión de Basti, 2026-11-18). Un cambio fijo se olvida si el ejercicio o su alternativa ya no están (un
 // ejercicio propio sigue mientras siga el del plan; otro ejercicio de los días, elegido por nombre en C4, mientras los
-// dos sigan en los días).
-export function aplicarPlan(estado, plan) {
+// dos sigan en los días). hoy (AAAA-MM-DD): los registros de ese día pierden el `por` que el plan nuevo no trae.
+export function aplicarPlan(estado, plan, hoy) {
   const pesos = { ...estado.pesos, ...Object.fromEntries(pesosNuevos(estado.plan, plan).map(([id, x]) => [id, x.kg])) };
   const ids = idsDe(plan);
   const cambios = Object.fromEntries(Object.entries(estado.cambios)
@@ -239,7 +240,10 @@ export function aplicarPlan(estado, plan) {
     const antes = pautasDe(estado.plan), ahora = pautasDe(plan);
     for (const [id, p] of ahora) if (antes.get(id) !== p) desde[id] = plan.rev;
   }
-  return { ...estado, plan, pesos, cambios, nombres, desde };
+  // El `por` de hoy que ya no existe haría reventar la pantalla hasta medianoche: se quita (el de otros días, no).
+  const registros = estado.registros.map(r => r.fecha === hoy && r.por && !plan.fichas[r.por] && !estado.propios?.[r.por]
+    ? Object.fromEntries(Object.entries(r).filter(([k]) => k !== "por")) : r);
+  return { ...estado, plan, pesos, cambios, nombres, desde, registros };
 }
 
 // Pauta de cada ejercicio del plan (reps y duración de todas sus apariciones), comparable como texto.

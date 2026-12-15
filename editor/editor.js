@@ -2,15 +2,15 @@
 import { ErrorPlan, TOPES, DESCANSO, editorVacio, validarEditor, nuevaFicha, borradorNuevo, ultimoPlan, revisarDesde,
   fijarPeso, generarPlan, guardarGenerado, aEnlace, cifrar, aCorto, exportarPlan, exportarEditor, leerArchivo, nuevoId, alternativas,
   idYouTube, normal, slug, largo, migrarEditor, nombreCompleto, cambiarNombre, moverEjercicio, pasoEjercicio,
-  descartarBorrador, esDe, urlVideo, conTexto, clientesDePro, pasarClientes, borrarCliente, unir } from "../app/nucleo.js?v=20261215";
-import { ZONAS, zonaDe, REG_DE_ZONA, esBase, deBase, conBase, ponerFicha } from "../app/biblioteca.js?v=20261215";
-import { REG_HOJA, filasParaHoja, revisarHoja, aplicarHoja } from "./hoja.js?v=20261215";
-import { hojaExcel, leerExcel } from "./excel.js?v=20261215";
-import { SUPABASE_URL, SUPABASE_CLAVE } from "./config.js?v=20261215";
-import { clave, filasCambiadas, aplicarFilas, encolar, quitarSubidas, repartir, desde, idsAlSubir, cambiarIds, juntar } from "./nube.js?v=20261215";
-import { clinicaDe, nombresDe, nombresDeMiembros, traer, subir, reservarFichas, guardarEnlace, unirme, miembros, codigos, invitar, anular, quitar, eliminarMiCuenta } from "./red.js?v=20261215";
+  descartarBorrador, esDe, urlVideo, conTexto, clientesDePro, pasarClientes, borrarCliente, unir } from "../app/nucleo.js?v=0.2.0";
+import { ZONAS, zonaDe, REG_DE_ZONA, esBase, deBase, conBase, ponerFicha } from "../app/biblioteca.js?v=0.2.0";
+import { REG_HOJA, MAX_REPS, MAX_VIDEO, filasParaHoja, revisarHoja, aplicarHoja } from "./hoja.js?v=0.2.0";
+import { hojaExcel, leerExcel } from "./excel.js?v=0.2.0";
+import { SUPABASE_URL, SUPABASE_CLAVE } from "./config.js?v=0.2.0";
+import { clave, filasCambiadas, aplicarFilas, encolar, quitarSubidas, repartir, desde, idsAlSubir, cambiarIds, juntar } from "./nube.js?v=0.2.0";
+import { clinicaDe, nombresDe, nombresDeMiembros, traer, subir, reservarFichas, guardarEnlace, unirme, miembros, codigos, invitar, anular, quitar, eliminarMiCuenta } from "./red.js?v=0.2.0";
 import { MOVIL, pintarMovil, iniciarMovil, apilar, desapilar, opcionesZona, claveZona, nombreZona, clientes, fichaDe, nombreDe,
-  porApellido, porFecha, corta, renombrar, ponerRevisar, buscable, pendientesMios } from "./movil.js?v=20261215";
+  porApellido, porFecha, corta, renombrar, ponerRevisar, buscable, pendientesMios } from "./movil.js?v=0.2.0";
 
 // Lo que el editor guardaba en este navegador antes de las cuentas: ya solo se lee para subirlo a la clínica.
 const CLAVE = "plan-entreno-editor";
@@ -287,7 +287,7 @@ function formFicha(id) {
         <div class="f"><span class="lbl">Se registra con</span><div class="chips">${Object.entries(REG_HOJA).map(([r, t]) =>
           `<button class="chip" data-a="freg" data-v="${r}" aria-pressed="${f.reg === r}">${t}</button>`).join("")}</div></div>`}
       </div>
-      <div class="f"><label for="f-vid">Vídeo (enlace)</label><input class="inp" id="f-vid" data-c="fvid" value="${esc(f.vid)}" placeholder="https://youtu.be/…">
+      <div class="f"><label for="f-vid">Vídeo (enlace)</label><input class="inp" id="f-vid" data-c="fvid" maxlength="${MAX_VIDEO}" value="${esc(f.vid)}" placeholder="https://youtu.be/…">
         <p class="note" id="f-vid-ok">${notaVideo(f.vid)}</p></div>
       <div class="f"><label for="f-nota">Indicaciones</label><textarea class="inp" id="f-nota" data-c="fnota" placeholder="Cómo se hace, en 1-3 frases">${esc(f.nota)}</textarea>
         ${contador("c-fnota", f.nota, TOPES.nota)}</div>
@@ -298,8 +298,8 @@ function formFicha(id) {
       <div class="f"><span class="lbl">Por defecto al añadirlo a un plan</span><div class="g3">
         <div class="f"><label for="f-ds">Series</label><input class="inp" id="f-ds" type="number" min="1" max="${TOPES.series}" data-c="fdef" data-k="series" value="${def.series ?? ""}" placeholder="${f.reg === "srp" ? 3 : ""}"></div>
         ${f.reg === "t"
-          ? `<div class="f"><label for="f-dd">Duración</label><input class="inp" id="f-dd" data-c="fdef" data-k="desc" value="${esc(def.desc)}" placeholder="8 min"></div>`
-          : `<div class="f"><label for="f-dr">Reps</label><input class="inp" id="f-dr" data-c="fdef" data-k="reps" value="${esc(def.reps)}" placeholder="${f.reg === "srp" ? 10 : ""}"></div>`}
+          ? `<div class="f"><label for="f-dd">Duración</label><input class="inp" id="f-dd" data-c="fdef" data-k="desc" maxlength="${MAX_REPS}" value="${esc(def.desc)}" placeholder="8 min"></div>`
+          : `<div class="f"><label for="f-dr">Reps</label><input class="inp" id="f-dr" data-c="fdef" data-k="reps" maxlength="${MAX_REPS}" value="${esc(def.reps)}" placeholder="${f.reg === "srp" ? 10 : ""}"></div>`}
         <div class="f"><label for="f-des">Descanso (s)</label><input class="inp" id="f-des" type="number" min="0" step="5" data-c="fdef" data-k="des" value="${def.des ?? ""}" placeholder="${DESCANSO}"></div>
       </div></div>
       ${b ? `<p class="note">Ejercicio de base. Se guarda solo; lo que dejes vacío sigue como en la base. Los cambios le llegan a cada cliente con el siguiente plan que le envíes.</p>
@@ -1109,13 +1109,13 @@ const MAX_ENLACE = 7 * 1024;   // lo que cabe con holgura en WhatsApp y correo (
 const APP_URL = new URL("../app/", location.href).href;
 const urlDe = async plan => `${APP_URL}#${await aEnlace(plan)}`;
 // Enlace corto (Basti, 2026-11-30): el largo, cifrado en Supabase (30 días). Sin sesión o si Supabase no responde,
-// null, y se envía el largo.
-async function cortoDe(url) {
+// null, y se envía el largo. Va con el id del cliente: borrarlo borra sus enlaces.
+async function cortoDe(url, cliente) {
   const n = nube;
   if (!vigente(n)) return null;
   try {
     const { cifrado, clave } = await cifrar(url.slice(url.indexOf("#") + 1));
-    return `${APP_URL}#${aCorto(await guardarEnlace(n.sb, n.clinica, cifrado), clave)}`;
+    return `${APP_URL}#${aCorto(await guardarEnlace(n.sb, n.clinica, cifrado, cliente), clave)}`;
   } catch {
     return null;
   }
@@ -1166,7 +1166,7 @@ A.generar = async () => {
 // v.gen: el plan generado que enseña F3 y su enlace (también para «Reenviar» desde Mis planes).
 async function mostrarGenerado(plan) {
   const url = await urlDe(plan);
-  v.gen = { plan, url, corto: await cortoDe(url) };
+  v.gen = { plan, url, corto: await cortoDe(url, plan.id) };
   v.pant = "gen";
   pintar();
   scrollTo(0, 0);
@@ -1245,7 +1245,7 @@ function filaCli(c, repetidos) {
   const p = c.planes[0], sel = c.id === v.selCli;
   return `<tr${sel ? ' class="sel"' : ""}>
     <td><button class="lnk nm" data-a="cliSel" data-id="${c.id}" aria-pressed="${sel}">${esc(nombreDe(c))}</button>
-      ${v.verPro === "todos" && c.pro ? `<small>${esc(nube.nombres?.[c.pro] ?? "Otra profesional")}</small>` : ""}
+      ${v.verPro === "todos" && c.pro ? `<small>${esc(nombreDePro(c.pro))}</small>` : ""}
       ${c.pro ? "" : `<small><span class="est ign">sin asignar</span> <button class="btn alt sm" data-a="esMio" data-id="${c.id}">Es mío</button></small>`}
       ${repetidos.has(c.id) ? `<small>${c.alta ? `desde ${fecha(c.alta)} · ` : ""}${plural(c.planes.length, "plan", "planes")}</small>` : ""}</td>
     <td>${c.borr ? '<span class="est nue">borrador</span>' : c.toca ? '<span class="est cam">toca revisar</span>' : ""}</td>
@@ -1318,7 +1318,8 @@ function panelCli(c) {
 // ---------- Pasar un cliente a otra profesional y borrarlo (maqueta de Iris, cuenta/ D1-D6) ----------
 // Solo la fisio del cliente y la admin (Basti, 2026-12-15); las reglas de Supabase dejan a todo el equipo.
 const mando = c => nube?.rol === "admin" || (!!c.pro && c.pro === nube?.yo);
-const nombrePro = c => `${esc(nube.nombres?.[c.pro] ?? "Otra profesional")}${c.pro === nube.yo ? ' <span class="tag">· tú</span>' : ""}`;
+const nombreDePro = u => nube.nombres?.[u] ?? "Otra profesional";
+const nombrePro = c => `${esc(nombreDePro(c.pro))}${c.pro === nube.yo ? ' <span class="tag">· tú</span>' : ""}`;
 // Compañeras a las que se puede pasar el cliente: [[usuario, nombre]], sin quien ya lo tiene.
 const otrasPro = c => Object.entries(nube.nombres ?? {}).filter(([u]) => u !== c.pro);
 // «sus 4 planes y su borrador», «su plan», «su borrador»…
@@ -1558,13 +1559,13 @@ A.importarSi = async b => {
 // ---------- Nube ----------
 // El editor es el de la clínica de la fisio que ha entrado, en Supabase. Se abre con la copia de este navegador
 // (CLAVE_NUBE: editor, cola de cambios sin subir y lo visto de cada fila) y se sincroniza al guardar (con un margen
-// para no subir cada tecla), cada minuto, al volver a la pestaña y al volver la conexión. Sin sesión, pantalla de
+// para no subir cada tecla), cada minuto, al volver a la pestaña, al ocultarla o cerrarla y al volver la conexión. Sin sesión, pantalla de
 // entrar. Lo que el editor guardaba antes en este navegador (CLAVE) se ofrece subir a la clínica.
 // nube: { sb, yo, clinica, nombreClinica, rol, nombres, visto, cola, choques, error }; sb es null mientras no hay sesión.
 
 const CLAVE_NUBE = "plan-entreno-editor-nube";
 const MARGEN_SUBIDA = 1500, CADA = 60_000;
-const GUARDA = ["yo", "clinica", "nombreClinica", "rol", "nombres", "visto", "cola", "choques"];
+const GUARDA = ["yo", "correo", "clinica", "nombreClinica", "rol", "nombres", "visto", "cola", "choques"];
 
 function guardarCopiaNube() {
   try {
@@ -1585,17 +1586,25 @@ function guardar(nuevo) {
   tSubida = setTimeout(sincronizar, MARGEN_SUBIDA);
 }
 
-function textoGuardado() {
+// corto: el de la cabecera del móvil (.m-sync, ~150 px), solo sin conexión, con error o con choques; si no, "".
+function textoGuardado(corto = false) {
   const n = Object.keys(nube.cola).length;
-  if (!n) return "Guardado en la nube";
-  const esperando = plural(n, "cambio esperando", "cambios esperando");
-  if (nube.choques.length) return `Cambios de alguien del equipo sin decidir · ${esperando}`;
+  if (!n) return corto ? "" : "Guardado en la nube";
+  const esperando = corto ? `${n} sin subir` : plural(n, "cambio esperando", "cambios esperando");
+  if (nube.choques.length) return corto ? "Choque por decidir" : `Cambios de alguien del equipo sin decidir · ${esperando}`;
   // Sin red, supabase-js reintenta las lecturas ~7 s antes de fallar: si el navegador ya lo sabe, se dice al momento.
   if (!navigator.onLine) return `Sin conexión · ${esperando}`;
-  if (nube.error) return `No se ha podido guardar en la nube · ${esperando}`;
-  return "Guardando…";
+  if (nube.error) return `${corto ? "Sin guardar" : "No se ha podido guardar en la nube"} · ${esperando}`;
+  return corto ? "" : "Guardando…";
 }
-const pintarGuardado = () => { const g = $("guardado"); if (g) g.textContent = textoGuardado(); };
+// En la cabecera del móvil (.m-sync), «Guardando…» no sale: aparecería y se iría en cada edición (Iris, 2026-12-15).
+const pintarGuardado = () => {
+  const g = $("guardado");
+  if (!g) return;
+  const corto = g.classList.contains("m-sync");
+  g.textContent = textoGuardado(corto);
+  if (corto) g.hidden = !g.textContent;
+};
 
 // Ficha nueva: el id lo da la clínica (no se repite entre compañeras) y pide conexión. El editor se toma después de
 // la espera: mientras, pueden haber llegado cambios (si no, guardar los desharía). El botón, desactivado mientras.
@@ -1661,7 +1670,8 @@ async function sincronizarUnaVez() {
     if (pendientes.length) {
       const { hechas, rechazadas } = await subir(n.sb, n.clinica, pendientes, n.visto);
       if (!sigue()) return;
-      n.cola = quitarSubidas(n.cola, pendientes.filter(f => hechas.some(h => clave(h) === clave(f))));
+      const ok = new Set(hechas.map(clave));
+      n.cola = quitarSubidas(n.cola, pendientes.filter(f => ok.has(clave(f))));
       for (const h of hechas) n.visto[clave(h)] = h.cambiado;
       // Lo que alguien cambió entre bajar y subir no se ha pisado: llega como cualquier cambio. Si no choca (era
       // mío o igual), se vuelve a subir ya con lo visto al día.
@@ -1678,7 +1688,27 @@ async function sincronizarUnaVez() {
   }
   guardarCopiaNube();
   if (cambio) repintar(); else pintarGuardado();
-  if (n.choques.length && capa.hidden) mostrarChoques();
+  avisarChoques();
+}
+
+// Avisa de los choques una sola vez cada vez que llegan otros nuevos (no en cada sincronización): con un campo
+// enfocado, un aviso con «Revisar» (el diálogo le quitaría el foco) y, si no lo usa, el diálogo en la primera
+// sincronización sin campo enfocado; si no, el diálogo, o lo actualiza si ya está abierto.
+let choquesAvisados = "", choquesEnAviso = "";
+const firmaChoques = () => nube.choques.map(c => `${clave(c)}@${c.cambiado}`).sort().join("|");
+function avisarChoques() {
+  const firma = firmaChoques();
+  if (!firma) { choquesAvisados = choquesEnAviso = ""; return; }
+  if (firma === choquesAvisados) return;
+  const abierto = !capa.hidden && dlg.querySelector('[data-a="choqueMia"]');
+  if (!capa.hidden && !abierto) return;   // otro diálogo abierto: se reintenta en la siguiente
+  if (!abierto && document.activeElement?.matches("input, textarea, select")) {
+    if (firma !== choquesEnAviso) aviso("Alguien del equipo ha cambiado lo mismo que tú.", { t: "Revisar", a: "choqueRevisar" });
+    choquesEnAviso = firma;
+    return;
+  }
+  choquesAvisados = firma;
+  mostrarChoques();
 }
 
 // Repinta sin quitarle a la fisio el campo en el que escribe (cambios de compañeras mientras edita).
@@ -1715,7 +1745,9 @@ function mostrarChoques() {
     <p>Solo puede quedar una versión.</p>
     <div class="btns"><button class="btn" data-a="choqueSuya">Ver su versión</button>
     <button class="btn alt" data-a="choqueMia">Seguir con la mía</button></div>`);
+  dlg.querySelector('[data-a="choqueMia"]').focus();   // lo seguro: «Ver su versión» tira lo propio
 }
+A.choqueRevisar = () => { $("aviso").textContent = ""; choquesAvisados = firmaChoques(); mostrarChoques(); };
 A.choqueSuya = () => {
   ed = aplicarFilas(ed, nube.choques);
   nube.cola = Object.fromEntries(Object.entries(nube.cola).filter(([k]) => !nube.choques.some(c => clave(c) === k)));
@@ -1730,9 +1762,14 @@ A.choqueMia = () => {
   sincronizar();
 };
 
-// Código de invitación del enlace (?codigo=…): se lee una vez y se quita de la barra de direcciones.
-let codigoUrl = new URLSearchParams(location.search).get("codigo")?.trim().slice(0, 40) ?? "";
-if (codigoUrl) history.replaceState(null, "", location.pathname);
+// Código de invitación del enlace (#codigo=…: el fragmento no llega al servidor ni a sus logs; se acepta también el
+// ?codigo=… de los enlaces de antes): se lee una vez y se quita de la barra de direcciones, dejando lo demás del fragmento.
+const enHash = new URLSearchParams(location.hash.slice(1));
+let codigoUrl = (enHash.get("codigo") ?? new URLSearchParams(location.search).get("codigo") ?? "").trim().slice(0, 40);
+if (codigoUrl) {
+  enHash.delete("codigo");
+  history.replaceState(null, "", location.pathname + (String(enHash) ? `#${enHash}` : ""));
+}
 
 const SESION_CERRADA = "La sesión se ha cerrado. Vuelve a entrar: tus cambios siguen guardados en este navegador.";
 
@@ -1757,7 +1794,7 @@ async function conectar() {
     // Sin red, una sesión caducada no se puede renovar, pero sigue ahí: con la copia de la fisio se sigue trabajando
     // y supabase-js la renueva cuando vuelve la conexión.
     if (nube?.yo && error?.name === "AuthRetryableFetchError") return abrirNube();
-    // Con el enlace de una invitación (?codigo=…) y sin cuenta en este navegador, se abre «Crear cuenta» con el código.
+    // Con el enlace de una invitación (#codigo=…) y sin cuenta en este navegador, se abre «Crear cuenta» con el código.
     return nube || !codigoUrl ? mostrarAcceso("entrar", nube ? SESION_CERRADA : "") : mostrarAcceso("crear", "", { codigo: codigoUrl });
   }
   const yo = sesion.user.id;
@@ -1775,6 +1812,7 @@ async function conectar() {
   }
   codigoUrl = "";
   if (nube?.yo !== yo || nube.clinica !== c.id) {
+    if (Object.keys(nube?.cola ?? {}).length) return preguntarCola(nube.yo === yo);
     vaciarEditor();
     nube = { yo, clinica: c.id, nombres: {}, visto: {}, cola: {}, choques: [], error: null };
   }
@@ -1784,6 +1822,28 @@ async function conectar() {
   await abrirNube();
 }
 
+// Se entra con otra cuenta (u otro equipo) y este navegador guarda cambios sin subir de la copia anterior: entrar los
+// tiraría. Detrás del diálogo queda «Entrar» (cerrarlo sin elegir no tira nada). Por defecto, volver con la de antes.
+// Con la misma cuenta en otro equipo no hay vuelta: el editor entra siempre en su primer equipo (clinicaDe), así que
+// esos cambios ya no se pueden subir; «Volver» solo los deja guardados en este navegador.
+function preguntarCola(mismaCuenta) {
+  const n = Object.keys(nube.cola).length, uno = n === 1;
+  const de = mismaCuenta ? `${esc(nube.nombreClinica ?? "otro equipo")}` : "otra cuenta";
+  const porque = mismaCuenta ? ` y ya no se ${uno ? "puede" : "pueden"} subir desde esta cuenta` : "";
+  mostrarAcceso("entrar");
+  abrirDialogo(`<h3>Hay cambios sin subir de ${de}</h3>
+    <p>Este navegador guarda ${plural(n, "cambio", "cambios")} de ${de} que no se ${uno ? "ha" : "han"} subido a la nube${porque}. Si entras ahora, se ${uno ? "pierde" : "pierden"}.</p>
+    <div class="btns"><button class="btn" data-a="colaVolver"${mismaCuenta ? " data-misma" : ""}>${mismaCuenta ? "Volver" : "Volver y entrar con la de antes"}</button>
+    <button class="btn peligro" data-a="colaTirar">Entrar y ${uno ? "perderlo" : "perderlos"}</button></div>`);
+}
+A.colaVolver = async b => {
+  const misma = "misma" in b.dataset;
+  try { await sb?.auth.signOut({ scope: "local" }); } catch {}
+  mostrarAcceso("entrar", misma ? "Tus cambios siguen guardados en este navegador. Si entras, se pierden."
+    : "Entra con la cuenta de antes para subir tus cambios: siguen guardados en este navegador.");
+};
+A.colaTirar = () => { cerrarDialogo(); olvidarNube(); conectar(); };
+
 let escuchando = false;
 async function abrirNube() {
   nube.sb = sb;
@@ -1792,7 +1852,10 @@ async function abrirNube() {
   if (!escuchando) {
     escuchando = true;
     setInterval(sincronizar, CADA);
-    document.addEventListener("visibilitychange", () => { if (!document.hidden) sincronizar(); });
+    // Al volver a la pestaña, y al ocultarla o cerrarla (sin esperar al margen) si hay algo sin subir.
+    const subirSiHay = () => { if (Object.keys(nube?.cola ?? {}).length) sincronizar(); };
+    document.addEventListener("visibilitychange", () => (document.hidden ? subirSiHay() : sincronizar()));
+    addEventListener("pagehide", subirSiHay);
     addEventListener("online", sincronizar);
     addEventListener("offline", pintarGuardado);
   }
@@ -1908,12 +1971,13 @@ A.reenviarEnlace = async b => {   // «Mandarlo otra vez» (A3); A.reenviar es e
 const ponerError = (id, texto) => { $(id).textContent = texto; $(id).hidden = false; };
 
 // Al abrir el editor con el enlace del correo: supabase-js ya ha entrado con él (sesión de recuperación). Sin
-// sesión, o con un enlace caducado o ya usado, «Este enlace ya no vale».
+// sesión, o con un enlace caducado o ya usado, «Este enlace ya no vale» (si ya había sesión, entra en el editor).
 async function abrirRecuperacion() {
   let sesion = null;
-  if (recuperacion === "nueva") try { ({ data: { session: sesion } } = await sb.auth.getSession()); } catch {}
+  try { ({ data: { session: sesion } } = await sb.auth.getSession()); } catch {}
   history.replaceState(null, "", location.pathname + location.search);
-  if (sesion) mostrarAcceso("nueva", "", { correo: sesion.user.email });
+  if (sesion && recuperacion === "nueva") mostrarAcceso("nueva", "", { correo: sesion.user.email });
+  else if (sesion) conectar();   // un enlace viejo con la sesión abierta en este navegador: entra sin más
   else mostrarAcceso("caducado");
 }
 
@@ -2086,10 +2150,14 @@ function pantClinica() {
 A.invitar = async b => {
   b.disabled = true;
   let cod;
-  try { cod = await invitar(sb, nube.clinica); } catch { b.disabled = false; return aviso("No se ha podido crear el código. Comprueba la conexión."); }
+  try { cod = await invitar(sb, nube.clinica); } catch (e) {
+    b.disabled = false;
+    return aviso(e.code === "EG006" ? "Hay demasiados códigos sin usar. Anula alguno antes de crear otro."
+      : "No se ha podido crear el código. Comprueba la conexión.");
+  }
   // El enlace abre el editor con el código ya puesto (ver «Entrar»).
   const url = new URL("./", location.href), caduca = new Date();
-  url.searchParams.set("codigo", cod);
+  url.hash = `codigo=${encodeURIComponent(cod)}`;
   caduca.setDate(caduca.getDate() + 7);
   const texto = `Únete al equipo en el editor de planes: ${url}\nCódigo: ${cod} (caduca el ${formatear(caduca)})`;
   abrirDialogo(`<h3>Invitar al equipo</h3><p class="codigo">${esc(cod)}</p>
@@ -2115,7 +2183,7 @@ A.anular = async b => {
 A.quitar = b => {
   const m = v.clin.miembros.find(x => x.usuario === b.dataset.u);
   abrirDialogo(`<h3>¿Quitar a ${esc(m.nombre)}?</h3>
-    <p>Deja de ver y editar los datos del equipo al momento. Lo que ha hecho se queda.</p>
+    <p>Deja de ver y editar los datos del equipo al momento. Lo que ha hecho se queda, y sus clientes pasan a «sin asignar».</p>
     <p class="note">Para que vuelva, crea un código nuevo.</p>
     <div class="btns"><button class="btn alt" data-a="cerrar">Cancelar</button>
     <button class="btn peligro" data-a="quitarSi" data-u="${m.usuario}">Quitar</button></div>`);
@@ -2123,7 +2191,13 @@ A.quitar = b => {
 A.quitarSi = async b => {
   const nombre = nube.nombres[b.dataset.u];
   b.disabled = true;
-  try { await quitar(sb, nube.clinica, b.dataset.u); } catch { b.disabled = false; return aviso("No se ha podido quitar. Comprueba la conexión."); }
+  // EG005: ya no estaba (otra admin la ha quitado antes): como si se hubiera hecho.
+  try { await quitar(sb, nube.clinica, b.dataset.u); } catch (e) {
+    if (e.code !== "EG005") { b.disabled = false; return aviso("No se ha podido quitar. Comprueba la conexión."); }
+  }
+  // Lo mismo aquí: si no, un cambio sin subir de uno de sus clientes (la nube lo da por mío) le devolvería el `pro`.
+  const suyos = clientesDePro(ed, b.dataset.u);
+  if (suyos.length) guardar(pasarClientes(ed, suyos, undefined));
   cerrarDialogo();
   aviso(`${nombre} ya no es del equipo`);
   cargarClinica();
@@ -2288,7 +2362,7 @@ function ofrecerLocal() {
 export { segVerPro, ed, bib, seVe, ocultar, notaBase, fichasOcultas, hayIgual, v, A, C, esc, hoy, isoDe, deIso, guardar, aviso, abrirDialogo, cerrarDialogo, clientesConocidos, abrirCliente,
   empezar, urlDe, cortoDe, abrirVista, MAX_ENLACE, pintar, diaNuevo, entradaDe, planDelBorrador, nube, fichaNueva, cambiarFicha,
   notaVideo, conPautas, textoCopia, cargarClinica, planParaGenerar, editar, SEMANAS, fecha, formatear, diasDesde, nombreFicha,
-  mando, otrasPro, susCosas, tuCuenta };
+  mando, otrasPro, nombreDePro, susCosas, tuCuenta, textoGuardado };
 iniciarMovil();
 MOVIL.addEventListener("change", () => { cerrarDialogo(); pintar(); });
 

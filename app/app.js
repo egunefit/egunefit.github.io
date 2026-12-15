@@ -1,7 +1,7 @@
 // App del cliente. Pantallas de la maqueta de Iris: C1-C8 y E1-E5. La lógica sin pantallas está en nucleo.js.
-import { ErrorPlan, ErrorVersion, migrarEstado, DESCANSO, TOPES, deEnlace, deCorto, descifrar, leerArchivo, comparar, diferencias, aplicarPlan, estadoVacio, validarEstado, registrar, exportarCopia, exportarTabla, idYouTube, urlVideo, tiempoDe, idPropio, cuenta, coma, normal, unir } from "./nucleo.js?v=20261215";
-import { ZONAS, BIBLIOTECA, buscarEjercicio, sinonimoDe, zonaDe, entradaDe, palabras } from "./biblioteca.js?v=20261215";
-import { SUPABASE_URL, SUPABASE_CLAVE } from "./config.js?v=20261215";
+import { ErrorPlan, ErrorVersion, migrarEstado, DESCANSO, TOPES, deEnlace, deCorto, descifrar, leerArchivo, comparar, diferencias, aplicarPlan, estadoVacio, validarEstado, registrar, exportarCopia, exportarTabla, idYouTube, urlVideo, tiempoDe, idPropio, cuenta, coma, normal, unir } from "./nucleo.js?v=0.2.0";
+import { ZONAS, BIBLIOTECA, buscarEjercicio, sinonimoDe, zonaDe, entradaDe, palabras } from "./biblioteca.js?v=0.2.0";
+import { SUPABASE_URL, SUPABASE_CLAVE } from "./config.js?v=0.2.0";
 
 const CLAVE = "plan-entreno";
 // Zona de esfuerzo buscada y tope (Basti, 2026-11-18: fijos en la v1; que los decida la fisio, en otra revisión).
@@ -53,7 +53,7 @@ const leerAjustes = () => {
 let ajustes = leerAjustes();
 const ponerAjuste = (k, v) => { ajustes = { ...ajustes, [k]: v }; try { if (!vista) localStorage.setItem(AJUSTES, JSON.stringify(ajustes)); } catch { /* vale hasta cerrar */ } };
 const ponerTema = t => globalThis.aplicarTema?.(t);
-const VERSION = "15 dic 2026";   // fecha de la publicación: cambiarla al publicar (README, «Estado»)
+const VERSION = "0.2.0";   // SemVer: cambiarla al publicar (README, «Estado»)
 // Rueda de Ajustes (Iris): forma de Lucide «settings» (ISC), 24 px en un toque de 44.
 const RUEDA = `<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
   <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/>
@@ -61,6 +61,7 @@ const RUEDA = `<svg viewBox="0 0 24 24" width="24" height="24" fill="none" strok
 
 let avisoCarga;
 let datosMasNuevos = false;   // cargar() vio datos de una versión más nueva: guardar() no los pisa (Basti, 2026-12-15)
+let textoVisto = null;   // lo último que se leyó de o se escribió en CLAVE: si cambia, otra ventana (Chrome / la app instalada) ha guardado
 let estado = vista ? estadoVacio() : cargar();   // la vista previa ni lee ni guarda
 let dia = 0;   // pestaña abierta en el plan: índice del día, o "pautas"
 
@@ -86,6 +87,7 @@ const plural = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`;
 // avisoCarga lleva el texto para el usuario (inicio lo enseña).
 function cargar() {
   const texto = localStorage.getItem(CLAVE);
+  textoVisto = texto;
   try {
     const e = migrarEstado(JSON.parse(texto));
     validarEstado(e);
@@ -113,7 +115,8 @@ function guardar(nuevo) {
     return false;
   }
   try {
-    localStorage.setItem(CLAVE, JSON.stringify(nuevo));
+    textoVisto = JSON.stringify(nuevo);
+    localStorage.setItem(CLAVE, textoVisto);
   } catch {
     aviso("No se ha podido guardar en este móvil");
     return false;
@@ -121,6 +124,24 @@ function guardar(nuevo) {
   estado = nuevo;
   navigator.storage?.persist?.();   // que el navegador no lo borre por falta de espacio
   return true;
+}
+
+// Chrome y la app instalada comparten localStorage pero cada una guarda su `estado`: antes de cambiarlo se relee lo
+// guardado, para no pisar lo que hizo la otra ventana (aceptar una revisión, marcar series). true si había algo nuevo.
+function releer() {
+  if (vista || datosMasNuevos) return false;
+  let texto;
+  try { texto = localStorage.getItem(CLAVE); } catch { return false; }
+  if (texto === textoVisto) return false;
+  estado = cargar();
+  if (avisoCarga) { aviso(avisoCarga); avisoCarga = null; }
+  return true;
+}
+
+// Al volver a la app o al guardar la otra ventana: si hay datos nuevos, se repinta con ellos.
+function alCambiarFuera() {
+  if (!releer()) return;
+  estado.plan ? pantallaPlan() : pantallaPegar();
 }
 
 // arriba = false: repintar sin mover el scroll (al marcar una serie).
@@ -133,7 +154,7 @@ function pintar(html, acciones = {}, arriba = true) {
 
 // Botones con data-a="nombre" → acciones[nombre](botón).
 function conectar(raiz, acciones) {
-  for (const b of raiz.querySelectorAll("[data-a]")) b.onclick = () => acciones[b.dataset.a](b);
+  for (const b of raiz.querySelectorAll("[data-a]")) b.onclick = () => { releer(); acciones[b.dataset.a](b); };
 }
 
 function abrirHoja(html, acciones) {
@@ -207,7 +228,7 @@ function llega(plan, aMano) {
 
 function usar(plan) {
   const primero = !estado.plan;
-  if (!guardar(aplicarPlan(estado, plan))) return;
+  if (!guardar(aplicarPlan(estado, plan, hoy()))) return;
   dia = 0;
   if (primero && avisarInstalar()) return pantallaGuardado();
   pantallaPlan();
@@ -655,7 +676,7 @@ const hoy = () => isoDe(new Date());
 
 const regHoy = id => estado.registros.find(r => r.fecha === hoy() && r.id === id);
 // Ejercicio que se hace en lugar de `id`: el cambio de hoy, el fijo o el del plan.
-const actual = id => regHoy(id)?.por ?? estado.cambios[id] ?? id;
+const actual = id => { const x = regHoy(id)?.por ?? estado.cambios[id] ?? id; return ficha(x) ? x : id; };   // sin ficha (plan o copia que ya no la trae): el del plan
 const kg = n => `${coma(n)} kg`;   // espacio que no corta: «20 / kg» no se parte (Iris, 2026-11-29)
 // Vacío: undefined (Number("") daría 0: vaciar el peso lo dejaba en 0 kg).
 const numero = v => { const n = String(v).trim() && Number(String(v).replace(",", ".")); return Number.isFinite(n) && n >= 0 ? n : undefined; };
@@ -709,7 +730,8 @@ function deLaPauta(e, id = actual(e.id)) {
 }
 
 // Mezcla cambios en el registro de hoy del ejercicio `e.id` (lo crea con la pauta si no existe) y guarda.
-function anotar(e, cambios, base = estado) {
+function anotar(e, cambios, base) {
+  if (!base) { releer(); base = estado; }
   const { fecha: _f, rev: _r, ...previo } = base.registros.find(r => r.fecha === hoy() && r.id === e.id) ?? { id: e.id, ...deLaPauta(e) };
   // dia: la pestaña del plan desde la que se anota por primera vez (C5 la enseña en cada fila; Basti, 2026-11-26).
   // No cambia si luego se toca desde otra pestaña que también lleva el ejercicio.
@@ -860,7 +882,9 @@ function terminarCrono() {
 
 function marcarSerie(e, i) {
   prepararSonido();
-  const antes = regHoy(e.id)?.series ?? 0, ahora = i <= antes ? i - 1 : i;
+  // Tocar la última hecha la desmarca; una anterior no hace nada (Basti, 2026-12-15).
+  const antes = regHoy(e.id)?.series ?? 0, ahora = i === antes ? i - 1 : i;
+  if (i < antes) return;
   if (!anotar(e, { series: ahora })) return;
   if (ahora > antes) empezarDescanso(e.des ?? DESCANSO);
   pantallaPlan(false);
@@ -1442,7 +1466,8 @@ capa.querySelector(".dim").onclick = cerrarHoja;
 addEventListener("keydown", e => { if (e.key === "Escape") cerrarHoja(); });
 // Pantalla encendida mientras se entrena: se pide con el primer toque y al volver a la app (se pierde al salir).
 addEventListener("click", pantallaEncendida, { once: true });
-document.addEventListener("visibilitychange", () => { if (!document.hidden) { pantallaEncendida(); if (descanso.fin) tickDescanso(); } });
+addEventListener("storage", ev => { if (ev.key === CLAVE) alCambiarFuera(); });
+document.addEventListener("visibilitychange", () => { if (!document.hidden) { alCambiarFuera(); pantallaEncendida(); if (descanso.fin) tickDescanso(); } });
 addEventListener("hashchange", inicio);   // un enlace abierto en la misma pestaña solo cambia el #: no recarga
 // ?vista=enviado: un plan ya enviado, desde Mis planes del editor (Iris, 2026-12-09).
 if (vista) app.insertAdjacentHTML("beforebegin", `<div class="vista" role="note">${new URLSearchParams(location.search).get("vista") === "enviado"

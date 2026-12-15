@@ -1,12 +1,13 @@
 // La biblioteca en Excel (maqueta de Iris, aprobada por Basti el 2026-12-09), sin la librería: qué filas salen al
 // descargar, qué pasa con cada fila al subir y cómo queda la biblioteca. excel.js lee y escribe el .xlsx (ExcelJS).
 // Columnas A-I y el id en la J, oculta: empareja cada fila con su ejercicio aunque cambie el nombre.
-import { TOPES, largo, normal, urlVideo, nuevaFicha, alternativas } from "../app/nucleo.js?v=20261215";
-import { ZONAS, SIN_ZONA, REG_DE_ZONA, entradaDe, conBase, ponerFicha } from "../app/biblioteca.js?v=20261215";
+import { TOPES, largo, normal, urlVideo, nuevaFicha, alternativas } from "../app/nucleo.js?v=0.2.0";
+import { ZONAS, SIN_ZONA, REG_DE_ZONA, entradaDe, conBase, ponerFicha } from "../app/biblioteca.js?v=0.2.0";
 
 export const COLUMNAS = ["Nombre", "Zona", "Se registra con", "Vídeo", "Indicaciones", "Alternativas", "Series", "Reps", "Descanso", "id"];
 export const REG_HOJA = { srp: "Peso y reps", t: "Tiempo", chk: "Casilla" };
 export const MAX_FILAS = 1000;
+export const MAX_REPS = 40, MAX_VIDEO = 300;   // caracteres de Reps (o duración) y de Vídeo, en el Excel y en los campos
 
 const orden = new Intl.Collator("es");
 const celda = x => (x == null ? "" : String(x).trim());
@@ -96,12 +97,14 @@ export function revisarHoja(bib, filas) {
     if (f?.base && (z !== undefined && z !== f.zona || rg !== undefined && rg !== f.reg))
       return mal("En los ejercicios de base no se cambian la zona ni cómo se registra.");
     if (vid && !urlVideo(vid)) return mal("El vídeo tiene que ser un enlace que empiece por http:// o https://.");
+    if (largo(vid) > MAX_VIDEO) return mal(`Vídeo de más de ${MAX_VIDEO} caracteres.`);
     if (largo(nota) > TOPES.nota) return mal(`Indicaciones de más de ${TOPES.nota} caracteres.`);
     const alts = alt ? leerAlternativas(alt, nombres) : { ids: [] };
     if (alts.mal) return mal(`La alternativa «${alts.mal}» no está en la biblioteca.`);
     if (id && alts.ids.includes(id)) return mal(`La alternativa «${n}» es el mismo ejercicio.`);
     if (series && !(/^\d+$/.test(series) && Number(series) >= 1 && Number(series) <= TOPES.series))
       return mal(`Series: un número del 1 al ${TOPES.series}.`);
+    if (largo(reps) > MAX_REPS) return mal(`Reps de más de ${MAX_REPS} caracteres.`);
     const s = segundosDe(des);
     if (Number.isNaN(s) || s > 3600) return mal("Descanso: en minutos y segundos (1:30) o en segundos (90).");
     // Nombre de otro visible (que no se renombra en el archivo): error, salvo una propia con el nombre de base o un

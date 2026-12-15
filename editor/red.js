@@ -1,7 +1,7 @@
 // Lo que habla con Supabase: tabla `datos` y funciones de supabase/esquema.sql. `sb` es el cliente de supabase-js
 // (en el navegador, el de vendor/supabase.js). Cada función lanza el error de Supabase si falla (sin conexión, sesión
 // caducada, regla que no deja); qué hacer con él lo decide el editor. La lógica sin red está en nube.js.
-import { clave } from "./nube.js?v=20261215";
+import { clave } from "./nube.js?v=0.2.0";
 
 const POR_PAGINA = 1000;   // lo más que devuelve Supabase en una consulta
 
@@ -44,13 +44,16 @@ export async function traer(sb, clinica, desde) {
 // ({ "tipo:id": cambiado }), en una llamada. Devuelve { hechas: [{ tipo, id, cambiado }], rechazadas }: las
 // rechazadas son la fila de la base ({ tipo, id, datos, borrado, cambiado, cambiado_por }), como las de `traer`.
 // Borrar marca la fila (no la quita): un plan ya enviado se puede seguir reenviando y los ids no se reutilizan.
+// De LOTE en LOTE filas por llamada (subir_filas acepta como mucho 1000).
+export const LOTE = 500;
 export async function subir(sb, clinica, filas, visto) {
-  if (!filas.length) return { hechas: [], rechazadas: [] };
   const antes = f => visto[clave(f)] ?? null;
   const subir = filas.map(f => f.borrado
     ? { tipo: f.tipo, id: f.id, borrado: true, antes: antes(f) }
     : { tipo: f.tipo, id: f.id, datos: f.datos, antes: antes(f) });
-  const r = comprobar(await sb.rpc("subir_filas", { c: clinica, filas: subir }));
+  const r = [];
+  for (let i = 0; i < subir.length; i += LOTE)
+    r.push(...comprobar(await sb.rpc("subir_filas", { c: clinica, filas: subir.slice(i, i + LOTE) })));
   return {
     hechas: r.filter(f => f.ok).map(({ tipo, id, cambiado }) => ({ tipo, id, cambiado })),
     // Sin id, la fila ya no estaba en la base (p. ej., equipo borrado entretanto): no hay nada que recibir.
@@ -65,9 +68,10 @@ export async function reservarFichas(sb, clinica, n) {
   return Array.from({ length: n }, (_, i) => "e" + (primero + i));
 }
 
-// Guarda un enlace cifrado (nucleo.js, cifrar) y devuelve su id para el enlace corto.
-export async function guardarEnlace(sb, clinica, cifrado) {
-  return comprobar(await sb.rpc("guardar_enlace", { c: clinica, cif: cifrado }));
+// Guarda un enlace cifrado (nucleo.js, cifrar) del cliente y devuelve su id para el enlace corto. Borrar el cliente
+// borra sus enlaces.
+export async function guardarEnlace(sb, clinica, cifrado, cliente) {
+  return comprobar(await sb.rpc("guardar_enlace", { c: clinica, cif: cifrado, cli: cliente }));
 }
 
 // ---------- Clínica: compañeras y códigos de invitación ----------
@@ -92,14 +96,14 @@ export async function invitar(sb, clinica) {
   return comprobar(await sb.rpc("invitar", { c: clinica }));
 }
 
-// Anular un código y quitar a una compañera (solo la admin). Las reglas no dan error si no dejan: no borran nada, y
-// entonces se lanza un error.
+// Anular un código (solo la admin). Las reglas no dan error si no dejan: no borran nada, y entonces se lanza un error.
 const borrada = filas => { if (!comprobar(filas).length) throw new Error("No se ha borrado nada"); };
 export async function anular(sb, codigo) {
   borrada(await sb.from("invitaciones").delete().eq("codigo", codigo).select("codigo"));
 }
+// Quitar a una compañera (solo la admin): sus clientes y borradores quedan sin asignar. Si ya no estaba, code EG005.
 export async function quitar(sb, clinica, usuario) {
-  borrada(await sb.from("miembros").delete().eq("clinica_id", clinica).eq("usuario", usuario).select("usuario"));
+  comprobar(await sb.rpc("quitar", { c: clinica, u: usuario }));
 }
 
 // Borra la cuenta de quien ha entrado, con sus clientes (y su equipo, si está sola). Única admin con más personas:

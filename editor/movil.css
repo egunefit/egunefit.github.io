@@ -17,6 +17,7 @@ html:has(#ed.m) body{overscroll-behavior:none}
 .m-hd{display:flex;align-items:center;gap:8px;min-height:56px;padding:max(6px,env(safe-area-inset-top)) 14px 6px;background:var(--card);border-bottom:1px solid var(--line);flex:none}
 .m-hd h1{flex:1;min-width:0;margin:0;font:700 26px/1 var(--head);text-transform:uppercase;letter-spacing:.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .m-hd h1.s{font-size:21px}
+.m-sync{flex:none;max-width:46%;margin:0;font-size:12px;line-height:1.15;text-align:right}
 .m-hd h1.difu{text-overflow:clip}
 .m-hd h1.difu.corta{-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 40px),transparent);mask-image:linear-gradient(to right,#000 calc(100% - 40px),transparent)}
 .m-atras{border:0;background:none;color:var(--accent);min-width:44px;min-height:44px;padding:0 4px 0 0;font:600 30px/1 var(--body)}
