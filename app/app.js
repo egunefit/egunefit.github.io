@@ -1,7 +1,7 @@
 // App del cliente. Pantallas de la maqueta de Iris: C1-C8 y E1-E5. La lógica sin pantallas está en nucleo.js.
-import { ErrorPlan, ErrorVersion, migrarEstado, DESCANSO, TOPES, deEnlace, deCorto, descifrar, leerArchivo, comparar, diferencias, aplicarPlan, estadoVacio, validarEstado, registrar, exportarCopia, exportarTabla, idYouTube, urlVideo, tiempoDe, idPropio, cuenta, coma, normal, unir } from "./nucleo.js?v=0.2.0";
-import { ZONAS, BIBLIOTECA, buscarEjercicio, sinonimoDe, zonaDe, entradaDe, palabras } from "./biblioteca.js?v=0.2.0";
-import { SUPABASE_URL, SUPABASE_CLAVE } from "./config.js?v=0.2.0";
+import { ErrorPlan, ErrorVersion, migrarEstado, DESCANSO, TOPES, deEnlace, deCorto, descifrar, leerArchivo, comparar, diferencias, aplicarPlan, estadoVacio, validarEstado, registrar, exportarCopia, exportarTabla, idYouTube, urlVideo, tiempoDe, idPropio, cuenta, coma, normal, unir } from "./nucleo.js?v=0.3.0";
+import { ZONAS, BIBLIOTECA, buscarEjercicio, sinonimoDe, zonaDe, entradaDe, palabras } from "./biblioteca.js?v=0.3.0";
+import { SUPABASE_URL, SUPABASE_CLAVE } from "./config.js?v=0.3.0";
 
 const CLAVE = "plan-entreno";
 // Zona de esfuerzo buscada y tope (Basti, 2026-11-18: fijos en la v1; que los decida la fisio, en otra revisión).
@@ -53,7 +53,7 @@ const leerAjustes = () => {
 let ajustes = leerAjustes();
 const ponerAjuste = (k, v) => { ajustes = { ...ajustes, [k]: v }; try { if (!vista) localStorage.setItem(AJUSTES, JSON.stringify(ajustes)); } catch { /* vale hasta cerrar */ } };
 const ponerTema = t => globalThis.aplicarTema?.(t);
-const VERSION = "0.2.0";   // SemVer: cambiarla al publicar (README, «Estado»)
+const VERSION = "0.3.0";   // SemVer: cambiarla al publicar (README, «Estado»)
 // Rueda de Ajustes (Iris): forma de Lucide «settings» (ISC), 24 px en un toque de 44.
 const RUEDA = `<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
   <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/>
@@ -73,6 +73,9 @@ const formatoFecha = new Intl.DateTimeFormat("es-ES", { day: "numeric", month: "
 const deIso = iso => { const [a, m, d] = iso.split("-").map(Number); return new Date(a, m - 1, d); };
 const isoDe = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const fecha = iso => formatoFecha.format(deIso(iso)).replace(".", "");
+// «mar 22 dic» (Próxima revisión, Iris 3b): sin año, la revisión cae en las semanas siguientes.
+const formatoRevision = new Intl.DateTimeFormat("es-ES", { weekday: "short", day: "numeric", month: "short" });
+const diaRevision = iso => formatoRevision.format(deIso(iso)).replace(",", "").replaceAll(".", "");
 // «2/5», y con el año si no es este («2/5/25»), para no confundirlas (Iris).
 const diaMes = iso => {
   const f = deIso(iso), dm = `${f.getDate()}/${f.getMonth() + 1}`;
@@ -183,9 +186,8 @@ let tAviso;
 function aviso(texto) {
   const a = $("aviso");
   a.textContent = texto;
-  a.hidden = false;
   clearTimeout(tAviso);
-  tAviso = setTimeout(() => (a.hidden = true), 3500);
+  tAviso = setTimeout(() => (a.textContent = ""), 3500);
 }
 
 // ---------- Llegada del plan ----------
@@ -197,6 +199,7 @@ async function inicio() {
   if (estado.plan) dia = diaSugerido();
   const n = sesiones(estado);
   hitoInstalar = n >= 3 ? 2 : n >= 1 ? 1 : 0;
+  calcularCopia();
   if (/^#[pc]/.test(location.hash)) {
     let plan, largo;
     try {
@@ -386,6 +389,23 @@ const franjaInstalar = () => avisarInstalar() && hitoInstalar > (leerInstalar().
       <button class="x" data-a="cerrarFranja" aria-label="Cerrar">✕</button></div>`
   : "";
 
+// Recordatorio de copia en C3 tras SIN_COPIA días de entreno sin ella (si se cambia de móvil o el navegador borra
+// los datos, es lo único que salva el historial). ✕ lo calla otros SIN_COPIA días de entreno; con la franja de
+// instalar a la vista, no sale (una franja cada vez). Se calcula al abrir, como la de instalar.
+const SIN_COPIA = 5;
+let avisarCopia = false;
+const calcularCopia = () => {
+  const total = sesiones(estado), sin = sesiones(estado, esFecha(estado.ultimaCopia) ? estado.ultimaCopia : "");
+  // Tras borrar o importar una copia más corta, el total baja de lo que había al cerrar: ya no calla.
+  const cerrada = ajustes.copiaCerrada ?? 0;
+  avisarCopia = !vista && sin >= SIN_COPIA && (total < cerrada || total >= cerrada + SIN_COPIA);
+};
+const franjaCopia = () => avisarCopia
+  ? `<div class="card franja"><b>Haz una copia de tu historial</b>
+      <button class="mbtn alt" data-a="copiaFranja">Exportar copia</button>
+      <button class="x" data-a="cerrarCopia" aria-label="Cerrar">✕</button></div>`
+  : "";
+
 // C2 · Instalar en iPhone (Safari sin instalar: no se guarda nada aquí)
 function pantallaInstalar(plan) {
   pintar(`<div class="center">
@@ -488,7 +508,7 @@ function hojaOtro(plan) {
 // ---------- C8 · Ajustes: copia, datos, temporizador y tema (y E4) ----------
 
 const COPIA_ANTIGUA = 30;   // días: a partir de aquí, recordatorio en C8
-const sesiones = e => new Set(e.registros.filter(cuenta).map(r => r.fecha)).size;
+const sesiones = (e, desde = "") => new Set(e.registros.filter(r => cuenta(r) && r.fecha > desde).map(r => r.fecha)).size;
 const diasDesde = iso => Math.round((deIso(hoy()) - deIso(iso)) / 864e5);
 const esFecha = x => typeof x === "string" && /^\d{4}-\d\d-\d\d$/.test(x);
 
@@ -543,7 +563,7 @@ function pantallaAjustes(error) {
       <div class="row"><span>Versión</span><span class="note">${VERSION}</span></div>
     </div>`, {
     volver: () => (estado.plan ? alHistorial(0, ".aj") : pantallaPegar()),
-    exportar, tabla: exportarCsv, archivo: elegirArchivo, pegar: pantallaPegar,
+    exportar: () => exportar(), tabla: exportarCsv, archivo: elegirArchivo, pegar: pantallaPegar,
     instalar: () => instalar(() => pantallaAjustes()),
     tema: b => {
       ponerAjuste("tema", b.dataset.v);
@@ -591,7 +611,8 @@ function pantallaPrivacidad() {
 }
 
 // Con el menú de compartir del sistema (nube, WhatsApp, Archivos) si lo hay; si no o si falla, se descarga.
-// false si se cancela.
+// false si se cancela; "descargado" si se ha descargado (Chrome Android no comparte .json: NotAllowedError aunque
+// canShare diga que sí).
 async function compartir(archivo) {
   try {
     if (!navigator.canShare?.({ files: [archivo] })) throw new Error("sin compartir");
@@ -603,14 +624,20 @@ async function compartir(archivo) {
     a.download = archivo.name;
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    return "descargado";
   }
   return true;
 }
 
-async function exportar() {
+async function exportar(despues = pantallaAjustes) {
   const archivo = new File([exportarCopia(estado, hoy())], `copia-plan-entreno-${hoy()}.json`, { type: "application/json" });
-  if (!await compartir(archivo)) return;   // cancelada: no cuenta como copia hecha
-  if (guardar({ ...estado, ultimaCopia: hoy() })) pantallaAjustes();
+  const hecho = await compartir(archivo);
+  if (!hecho) return;   // cancelada: no cuenta como copia hecha
+  if (!guardar({ ...estado, ultimaCopia: hoy() })) return;
+  avisarCopia = false;
+  despues();
+  // Sin el menú de compartir, que se sepa dónde ha ido (Basti, 2026-12-16; texto para Iris).
+  if (hecho === "descargado") aviso("Copia guardada en Descargas");
 }
 
 const exportarCsv = () => compartir(new File([exportarTabla(estado, nombreDe)], `tabla-plan-entreno-${hoy()}.csv`, { type: "text/csv" }));
@@ -665,6 +692,7 @@ function hojaBorrar() {
 
 function usarCopia(copia) {
   if (!guardar(copia)) return;
+  calcularCopia();
   dia = estado.plan ? diaSugerido() : 0;
   estado.plan ? pantallaPlan() : pantallaPegar();
   aviso("Copia importada");
@@ -672,14 +700,21 @@ function usarCopia(copia) {
 
 // ---------- Registro de hoy ----------
 
-const hoy = () => isoDe(new Date());
+// Una sesión que cruza la medianoche sigue en el día en que empezó: hasta 3 h después de lo último anotado
+// (ajustes.sesion, de este móvil). Si no, a las 00:00 la mitad de la sesión pasaba a otro día.
+const SIGUE = 3 * 36e5;
+const hoy = () => {
+  const d = isoDe(new Date()), s = ajustes.sesion;
+  return s?.fecha < d && Date.now() - s.t < SIGUE ? s.fecha : d;
+};
 
 const regHoy = id => estado.registros.find(r => r.fecha === hoy() && r.id === id);
 // Ejercicio que se hace en lugar de `id`: el cambio de hoy, el fijo o el del plan.
 const actual = id => { const x = regHoy(id)?.por ?? estado.cambios[id] ?? id; return ficha(x) ? x : id; };   // sin ficha (plan o copia que ya no la trae): el del plan
 const kg = n => `${coma(n)} kg`;   // espacio que no corta: «20 / kg» no se parte (Iris, 2026-11-29)
 // Vacío: undefined (Number("") daría 0: vaciar el peso lo dejaba en 0 kg).
-const numero = v => { const n = String(v).trim() && Number(String(v).replace(",", ".")); return Number.isFinite(n) && n >= 0 ? n : undefined; };
+// Tope de 999 (kg, reps, series): «9e99» pasaba como número.
+const numero = v => { const n = String(v).trim() && Number(String(v).replace(",", ".")); return Number.isFinite(n) && n >= 0 ? Math.min(n, 999) : undefined; };
 // Series que tiene hoy el ejercicio (Basti, 2026-11-30: las fija el cliente en C4; los círculos de C3 marcan las
 // hechas): las de hoy, o las de su último día entrenado, o las de la pauta. Como reps, tiempo y peso: si la pauta
 // cambia sus series (ps: las de la pauta cuando el cliente puso las suyas), vuelven a las de la pauta.
@@ -710,7 +745,7 @@ function tiempo(e) {
 // Lo que suben − y + (y el botón de sumar del temporizador): minutos en cardio, segundos en lo corto.
 const salto = s => (s >= 120 ? 60 : 5);
 const extra = s => (s >= 120 ? 60 : 10);
-const duracion = s => (s >= 60 && s % 60 === 0 ? `${s / 60} min` : s < 60 ? `${s} s` : minSeg(s));
+const duracion = s => (s >= 60 && s % 60 === 0 ? `${s / 60} min` : s < 60 ? `${s} s` : `${minSeg(s)} min`);
 
 // Reps con que viene relleno: las últimas que hizo el cliente en un día entrenado (Basti, 2026-11-29; antes, con reps
 // fijas, las de la fisio); con rango («8-12», doble progresión), dentro del rango (Basti, 2026-11-26). Sin historial,
@@ -737,7 +772,10 @@ function anotar(e, cambios, base) {
   // No cambia si luego se toca desde otra pestaña que también lleva el ejercicio.
   const entrada = { ...previo, ...cambios, dia: previo.dia ?? (typeof dia === "number" ? nombreDia(base.plan.dias[dia]) : undefined) };
   for (const k of Object.keys(entrada)) if (entrada[k] === undefined) delete entrada[k];
-  return guardar(registrar(base, hoy(), entrada));
+  const h = hoy();
+  if (!guardar(registrar(base, h, entrada))) return false;
+  ponerAjuste("sesion", { fecha: h, t: Date.now() });
+  return true;
 }
 
 function hecho(e) {
@@ -781,8 +819,11 @@ const pantallaEncendida = () => navigator.wakeLock?.request("screen").catch(() =
 const barra = $("descanso");
 let descanso = { fin: 0, iv: 0 };
 
+// Con la pantalla apagada el fin del descanso no suena (el navegador para la página): se pide tenerla encendida,
+// como en el temporizador. Si el cliente la apaga a mano, no hay nada que hacer (límite de la plataforma).
 function empezarDescanso(seg) {
   prepararSonido();
+  pantallaEncendida();
   descanso.fin = Date.now() + seg * 1000;
   barra.classList.remove("fin");
   barra.hidden = false;
@@ -961,7 +1002,9 @@ function pantallaPlan(arriba = true) {
   if (dia === "hist") {
     ({ cuerpo, sub } = historial());
   } else if (dia === "pautas") {
-    cuerpo = (plan.nota ? `<div class="card presc">${esc(plan.nota)}</div>` : "")
+    // Próxima revisión (la pone la fisio en el editor); vencida no se enseña: ya no dice nada al cliente.
+    cuerpo = (esFecha(plan.revisar) && plan.revisar >= hoy() ? `<div class="card row"><b>Próxima revisión</b><span>${diaRevision(plan.revisar)}</span></div>` : "")
+      + (plan.nota ? `<div class="card presc">${esc(plan.nota)}</div>` : "")
       + plan.pautas.map(p => `<div class="card pauta"><b>${esc(p.t)}</b><span>${esc(p.x)}</span></div>`).join("");
   } else {
     const bloques = plan.dias[dia].bloques;
@@ -977,14 +1020,16 @@ function pantallaPlan(arriba = true) {
   pintar(`<div class="ah"><h1>${esc(titulo)}</h1>
       <small>${sub ?? (navigator.onLine ? `Plan del ${fecha(plan.fecha)}` : '<span class="off">Sin conexión · todo guardado</span>')}</small>
       <button class="aj" data-a="datos" aria-label="Ajustes">${RUEDA}</button></div>
-    ${franjaInstalar()}
+    ${franjaInstalar() || franjaCopia()}
     <div class="tabs" role="tablist">${pestanas.map(([i, n]) =>
-      `<button class="tab" role="tab" aria-selected="${i === dia}" data-a="tab" data-i="${i}">${esc(n)}</button>`).join("")}</div>
-    ${cuerpo}`, {
+      `<button class="tab" role="tab" id="tab-${i}" aria-controls="panel" aria-selected="${i === dia}" tabindex="${i === dia ? 0 : -1}" data-a="tab" data-i="${i}">${esc(n)}</button>`).join("")}</div>
+    <div id="panel" role="tabpanel" aria-labelledby="tab-${dia}">${cuerpo}</div>`, {
     tab: b => { dia = isNaN(b.dataset.i) ? b.dataset.i : Number(b.dataset.i); pantallaPlan(); },
     datos: () => pantallaAjustes(),
     instalar: () => instalar(() => pantallaPlan(false)),
     cerrarFranja: () => { ponerInstalar({ cerrado: hitoInstalar }); pantallaPlan(false); },
+    copiaFranja: () => exportar(() => pantallaPlan(false)),
+    cerrarCopia: () => { ponerAjuste("copiaCerrada", sesiones(estado)); avisarCopia = false; pantallaPlan(false); },
     serie: b => marcarSerie(entrada(b), Number(b.dataset.i)),
     hecho: b => alternarHecho(entrada(b)),
     crono: b => empezarCrono(entrada(b)),
@@ -993,6 +1038,16 @@ function pantallaPlan(arriba = true) {
     ejhist: b => pantallaEjHist(b.dataset.k, scrollY),
     notas: () => pantallaNotas(scrollY),
   }, arriba);
+  // Flechas, Inicio y Fin entre pestañas (patrón de pestañas de ARIA): la pestaña se abre y conserva el foco.
+  app.querySelector(".tabs").onkeydown = ev => {
+    const ts = [...app.querySelectorAll(".tab")], i = ts.indexOf(document.activeElement);
+    const k = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: ts.length - 1 }[ev.key];
+    if (i < 0 || k == null) return;
+    ev.preventDefault();
+    const t = ts[(k + ts.length) % ts.length], n = t.dataset.i;
+    t.click();   // repinta: el foco va a la pestaña nueva
+    app.querySelector(`.tab[data-i="${n}"]`)?.focus();
+  };
   // La cuadrícula se abre en lo más reciente (a la derecha).
   for (const x of app.querySelectorAll("[data-end]")) x.scrollLeft = x.scrollWidth;
 }
@@ -1221,8 +1276,10 @@ function pantallaEjercicio(e, foco) {
     <input id="c-${campo}" inputmode="decimal" autocomplete="off" placeholder="—" value="${valor == null ? "" : coma(valor)}">
     <button data-a="mas" data-c="${campo}" aria-label="Más">+</button></div></div>`;
   // Las alternativas de la fisio y los propios que el cliente ya ha usado en lugar de este ejercicio.
-  const propios = Object.entries(estado.propios ?? {}).filter(([, p]) => p.o === e.id).map(([x]) => x);
-  const opciones = [e.id, ...(orig.alt ?? []).filter(x => plan.fichas[x]), ...propios];
+  // Un propio con el nombre de una de ellas (la fisio la añadió después) no sale dos veces, salvo si es el de hoy.
+  const deFisio = [e.id, ...(orig.alt ?? []).filter(x => plan.fichas[x])], nombres = new Set(deFisio.map(x => normal(plan.fichas[x].n)));
+  const propios = Object.entries(estado.propios ?? {}).filter(([, p]) => p.o === e.id && !nombres.has(normal(p.n))).map(([x]) => x);
+  const opciones = [...deFisio, ...propios];
   if (!opciones.includes(id)) opciones.push(id);   // otra ficha del plan elegida en la biblioteca («en tu plan»)
   const seg = f.reg === "t" ? tiempo(e) : 0;
   const t = f.reg === "t" ? `<div><span class="lbl">${e.series ? "Tiempo de cada serie" : "Tiempo"}</span><div class="step">

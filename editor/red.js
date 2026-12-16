@@ -1,7 +1,7 @@
 // Lo que habla con Supabase: tabla `datos` y funciones de supabase/esquema.sql. `sb` es el cliente de supabase-js
 // (en el navegador, el de vendor/supabase.js). Cada función lanza el error de Supabase si falla (sin conexión, sesión
 // caducada, regla que no deja); qué hacer con él lo decide el editor. La lógica sin red está en nube.js.
-import { clave } from "./nube.js?v=0.2.0";
+import { clave } from "./nube.js?v=0.3.0";
 
 const POR_PAGINA = 1000;   // lo más que devuelve Supabase en una consulta
 
@@ -104,6 +104,11 @@ export async function anular(sb, codigo) {
 // Quitar a una compañera (solo la admin): sus clientes y borradores quedan sin asignar. Si ya no estaba, code EG005.
 export async function quitar(sb, clinica, usuario) {
   comprobar(await sb.rpc("quitar", { c: clinica, u: usuario }));
+}
+
+// Hacer admin a alguien del equipo (solo la admin; migración 006). Si ya no estaba, code EG005.
+export async function hacerAdmin(sb, clinica, usuario) {
+  comprobar(await sb.rpc("hacer_admin", { c: clinica, u: usuario }));
 }
 
 // Borra la cuenta de quien ha entrado, con sus clientes (y su equipo, si está sola). Única admin con más personas:

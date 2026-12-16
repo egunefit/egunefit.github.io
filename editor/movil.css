@@ -132,6 +132,9 @@ button.m-card:active{background:color-mix(in srgb,var(--accent) 8%,var(--card))}
 .m-lista{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:0 12px}
 .m-li{display:flex;align-items:center;gap:10px;width:100%;min-height:54px;padding:6px 0;border:0;border-bottom:1px solid var(--line);background:none;text-align:left;font-size:16px;color:var(--ink)}
 .m-li:last-child{border-bottom:0}
+/* «Hacer admin» y «Quitar» de Equipo: en su propia línea bajo nombre y fecha (Iris 3b: con nombre largo, el nombre ocupaba 4 líneas) */
+.m-li.m-mi{flex-wrap:wrap}
+.m-bts{display:flex;flex-wrap:wrap;flex-basis:100%;gap:6px;padding-bottom:4px}
 .m-li:disabled{color:var(--mute)}
 .m-li .g,.m-op .g{flex:1;min-width:0}
 .m-li b{font-weight:600}
@@ -178,6 +181,7 @@ button.m-card:active{background:color-mix(in srgb,var(--accent) 8%,var(--card))}
 .m-menu h3{margin:10px 0 0;font:600 12px var(--body);letter-spacing:.07em;text-transform:uppercase;color:var(--mute)}
 
 /* Aviso: por encima de la barra de secciones o de la del plan */
+.m>.banner{flex:none;margin:8px 14px 0}   /* «abierto en otra pestaña», bajo la cabecera */
 body:has(.m-tb) #aviso{bottom:calc(72px + env(safe-area-inset-bottom))}
 body:has(.m-bar) #aviso{bottom:calc(84px + env(safe-area-inset-bottom))}
 

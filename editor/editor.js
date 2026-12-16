@@ -2,15 +2,15 @@
 import { ErrorPlan, TOPES, DESCANSO, editorVacio, validarEditor, nuevaFicha, borradorNuevo, ultimoPlan, revisarDesde,
   fijarPeso, generarPlan, guardarGenerado, aEnlace, cifrar, aCorto, exportarPlan, exportarEditor, leerArchivo, nuevoId, alternativas,
   idYouTube, normal, slug, largo, migrarEditor, nombreCompleto, cambiarNombre, moverEjercicio, pasoEjercicio,
-  descartarBorrador, esDe, urlVideo, conTexto, clientesDePro, pasarClientes, borrarCliente, unir } from "../app/nucleo.js?v=0.2.0";
-import { ZONAS, zonaDe, REG_DE_ZONA, esBase, deBase, conBase, ponerFicha } from "../app/biblioteca.js?v=0.2.0";
-import { REG_HOJA, MAX_REPS, MAX_VIDEO, filasParaHoja, revisarHoja, aplicarHoja } from "./hoja.js?v=0.2.0";
-import { hojaExcel, leerExcel } from "./excel.js?v=0.2.0";
-import { SUPABASE_URL, SUPABASE_CLAVE } from "./config.js?v=0.2.0";
-import { clave, filasCambiadas, aplicarFilas, encolar, quitarSubidas, repartir, desde, idsAlSubir, cambiarIds, juntar } from "./nube.js?v=0.2.0";
-import { clinicaDe, nombresDe, nombresDeMiembros, traer, subir, reservarFichas, guardarEnlace, unirme, miembros, codigos, invitar, anular, quitar, eliminarMiCuenta } from "./red.js?v=0.2.0";
+  descartarBorrador, esDe, urlVideo, conTexto, clientesDePro, pasarClientes, borrarCliente, unir } from "../app/nucleo.js?v=0.3.0";
+import { ZONAS, zonaDe, REG_DE_ZONA, esBase, deBase, conBase, ponerFicha } from "../app/biblioteca.js?v=0.3.0";
+import { REG_HOJA, MAX_REPS, MAX_VIDEO, filasParaHoja, revisarHoja, aplicarHoja } from "./hoja.js?v=0.3.0";
+import { hojaExcel, leerExcel } from "./excel.js?v=0.3.0";
+import { SUPABASE_URL, SUPABASE_CLAVE } from "./config.js?v=0.3.0";
+import { clave, filasCambiadas, aplicarFilas, encolar, quitarSubidas, repartir, desde, idsAlSubir, cambiarIds, juntar, colaSinDatos, colaConDatos } from "./nube.js?v=0.3.0";
+import { clinicaDe, nombresDe, nombresDeMiembros, traer, subir, reservarFichas, guardarEnlace, unirme, miembros, codigos, invitar, anular, quitar, hacerAdmin, eliminarMiCuenta } from "./red.js?v=0.3.0";
 import { MOVIL, pintarMovil, iniciarMovil, apilar, desapilar, opcionesZona, claveZona, nombreZona, clientes, fichaDe, nombreDe,
-  porApellido, porFecha, corta, renombrar, ponerRevisar, buscable, pendientesMios } from "./movil.js?v=0.2.0";
+  porApellido, porFecha, corta, renombrar, ponerRevisar, buscable, pendientesMios } from "./movil.js?v=0.3.0";
 
 // Lo que el editor guardaba en este navegador antes de las cuentas: ya solo se lee para subirlo a la clínica.
 const CLAVE = "plan-entreno-editor";
@@ -40,7 +40,7 @@ const bib = () => (bibDe === ed.biblioteca ? bibCache : (bibCache = conBase((bib
 // verPro: clientes de Mis planes, «mios» o «todos» (se recuerda en este navegador).
 const CLAVE_VER = "plan-entreno-editor-ver";
 const v = { pant: "bib", sel: null, zona: "", buscar: "", cli: null, dia: 0, acceso: null, clin: null,
-  orden: "apellido", buscaCli: "", selCli: null, editCab: null, fichaDia: false,
+  orden: "apellido", buscaCli: "", selCli: null, editCab: null, fichaDia: false, prov: null,
   verPro: (() => { try { return localStorage.getItem(CLAVE_VER) === "todos" ? "todos" : "mios"; } catch { return "mios"; } })() };
 
 // ---------- Utilidades ----------
@@ -128,6 +128,10 @@ function actualizarContador(id, texto, tope) {
 
 // ---------- Armazón ----------
 
+// Las otras pestañas del editor abiertas en este navegador (ver abrirNube).
+const otrasPestanas = new Set();
+const bannerPestanas = '<div class="banner pestanas"><span><b>El editor está abierto en otra pestaña.</b> Cierra una: si trabajas en las dos, los cambios de una pueden borrar los de la otra.</span></div>';
+
 const NAV = [["bib", "Biblioteca"], ["plan", "Nuevo plan"], ["planes", "Mis planes"], ["pautas", "Pautas guardadas"], ["clinica", "Equipo"]];
 
 function pintar() {
@@ -137,10 +141,16 @@ function pintar() {
   // Aún comprobando la sesión (sin sb hasta abrirNube): la copia de este navegador no se enseña hasta saber quién es
   // (PC compartido).
   if (!nube?.sb) { raiz.innerHTML = ""; return; }
-  if (movil) return pintarMovil(raiz);
+  if (movil) {
+    pintarMovil(raiz);
+    if (otrasPestanas.size) raiz.querySelector(".m-hd")?.insertAdjacentHTML("afterend", bannerPestanas);
+    return;
+  }
   const pantallas = { bib: pantBiblioteca, excel: pantExcel, plan: pantPlan, gen: pantGenerar, planes: pantPlanes, pautas: pantPautas, clinica: pantClinica };
-  // Revisar un cliente que ya tiene planes es «Mis planes», no «Nuevo plan» (crítica de Iris, P2).
-  const activa = v.pant === "plan" && ed.planes.some(p => p.id === v.cli) ? "planes"
+  // Revisar un cliente que ya tiene planes, o seguir un borrador abierto desde Mis planes, es «Mis planes», no «Nuevo
+  // plan» (crítica de Iris, P2). El plan generado, según de dónde se vino.
+  const activa = v.desde === "planes" && (v.pant === "plan" || v.pant === "gen") ? "planes"
+    : v.pant === "plan" && ed.planes.some(p => p.id === v.cli) ? "planes"
     : v.pant === "gen" ? "plan" : v.pant === "excel" ? "bib" : v.pant;
   const scrollLista = $("items")?.scrollTop;   // la lista de la biblioteca no vuelve arriba al repintar
   raiz.innerHTML = `<nav class="side" aria-label="Editor">
@@ -150,7 +160,7 @@ function pintar() {
       <button class="copia${copiaVieja() ? " vieja" : ""}" data-a="copia"><b>Copia del equipo</b>${textoCopia()}</button>
       <div class="yo"><span>${esc(nube.nombres[nube.yo] ?? "")}</span><button class="lnk" data-a="salir">Salir</button></div>
     </nav>
-    <main class="pane">${pantallas[v.pant]()}</main>`;
+    <main class="pane">${otrasPestanas.size ? bannerPestanas : ""}${pantallas[v.pant]()}</main>`;
   if ($("items")) { filtrarLista(); if (scrollLista) $("items").scrollTop = scrollLista; }
 }
 
@@ -168,7 +178,7 @@ document.addEventListener("input", ev => {
 
 A.cerrar = cerrarDialogo;
 A.ir = b => {
-  v.pant = b.dataset.p;
+  v.pant = v.desde = b.dataset.p;
   v.editCab = null;
   v.fichaDia = false;
   if (v.pant === "plan") v.cli = null;   // «Nuevo plan» empieza por elegir cliente
@@ -262,6 +272,8 @@ A.filtro = b => {
   for (const x of document.querySelectorAll(".fil .chip")) x.setAttribute("aria-pressed", x.dataset.z === v.zona);
   filtrarLista();
   cerrarFichaEscondida();
+  // «N más en otras zonas» desaparece al pulsarlo: el foco pasa a «Todos» en vez de perderse en el body.
+  if (b.id === "mas-zonas") document.querySelector('.fil .chip[data-z=""]')?.focus();
 };
 A.ver = b => {
   v.sel = b.dataset.id;
@@ -303,10 +315,10 @@ function formFicha(id) {
         <div class="f"><label for="f-des">Descanso (s)</label><input class="inp" id="f-des" type="number" min="0" step="5" data-c="fdef" data-k="des" value="${def.des ?? ""}" placeholder="${DESCANSO}"></div>
       </div></div>
       ${b ? `<p class="note">Ejercicio de base. Se guarda solo; lo que dejes vacío sigue como en la base. Los cambios le llegan a cada cliente con el siguiente plan que le envíes.</p>
-      <div class="btns">${f.oculta ? `<button class="btn" data-a="fichaMostrar" data-id="${id}">Volver a mostrar</button>`
-        : `<button class="btn alt" data-a="fichaOcultar">Ocultar de la biblioteca</button>`}</div>`
+      ${v.fichaDia ? "" : `<div class="btns">${f.oculta ? `<button class="btn" data-a="fichaMostrar" data-id="${id}">Volver a mostrar</button>`
+        : `<button class="btn alt" data-a="fichaOcultar">Ocultar de la biblioteca</button>`}</div>`}`
       : `<p class="note">Los cambios en la ficha le llegan a cada cliente con el siguiente plan que le envíes. Borrar un ejercicio no libera su id: el historial de los clientes no se mezcla.</p>
-      <div class="btns"><button class="btn peligro sm" data-a="fichaBorrar">Borrar ejercicio</button></div>`}
+      ${v.fichaDia ? "" : '<div class="btns"><button class="btn peligro sm" data-a="fichaBorrar">Borrar ejercicio</button></div>'}`}
     </div>`;
 }
 
@@ -340,6 +352,8 @@ C.fn = c => {
   cambiarFicha({ n: c.value });
   const nm = document.querySelector(`#items [data-id="${v.sel}"] .nm`);
   if (nm) { nm.textContent = nombreFicha(bib()[v.sel]); nm.classList.toggle("vacio", !bib()[v.sel].n.trim()); }
+  const enDia = v.fichaDia && document.querySelector(`td.nm .lnk.ej[data-id="${CSS.escape(v.sel)}"]`);   // F2
+  if (enDia) enDia.textContent = nombreFicha(bib()[v.sel]);
   const b = deBase(v.sel), nota = $("f-n-base");
   if (b && nota) nota.innerHTML = notaBase(b, bib()[v.sel].n !== b.n);
 };
@@ -528,19 +542,56 @@ const clientesConocidos = (ver = v.verPro) => [...ed.clientes,
   ...Object.entries(ed.borradores).filter(([id]) => !ed.clientes.some(c => c.id === id)).map(([id, b]) => ({ id, nom: b.nom, ape: b.ape, cli: b.cli, pro: b.pro }))]
   .filter(c => esDe(c, nube?.yo, ver));
 
-const borrador = () => ed.borradores[v.cli];
+// El borrador de un cliente o, si es el plan abierto con «Revisar» y aún sin cambios, el provisional (v.prov): se
+// guarda en ed.borradores al primer cambio, para que solo mirarlo no deje un borrador (revisión de Iris). Lo que
+// cuenta borradores (insignia, «Seguir», «Descartar») mira solo los guardados.
+const borradorDe = id => ed.borradores[id] ?? (v.prov?.id === id ? v.prov.b : undefined);
+const borrador = () => borradorDe(v.cli);
 function guardarBorrador(b, repintar) {
+  const primero = !ed.borradores[v.cli];
+  v.prov = null;
   guardar({ ...ed, borradores: { ...ed.borradores, [v.cli]: b } });
   if (repintar) pintar();
+  else if (primero) {
+    // Primer cambio sin repintar (el foco sigue en el campo): la insignia de Mis planes y «Descartar», en su sitio.
+    const nav = document.querySelector('.side [data-p="planes"]'), nota = document.querySelector("#p-plan");
+    if (nav) nav.innerHTML = `Mis planes${cuentaPendientes()}`;
+    if (nota) nota.innerHTML = notaPlan(b);
+  }
 }
 
+// M2: qué cambia en el borrador respecto al plan enviado. Un ejercicio que no estaba, «nuevo»; uno cuya pauta, notas
+// o peso no son los del enviado (en ese día, o en el primero en que salía), «cambia». d: índice del día.
+const PAUTA = ["series", "reps", "desc", "des", "esf", "nota"];
+export function marcaCambio(b, e, d) {
+  const antes = ultimoPlan(ed, b.id);
+  if (!antes) return "";
+  const de = dia => dia?.bloques.flatMap(x => x.ej).find(x => x.id === e.id);
+  const viejo = de(antes.dias[d]) ?? antes.dias.map(de).find(Boolean);
+  if (!viejo) return '<span class="est nue">nuevo</span>';
+  const cambia = PAUTA.some(k => (e[k] ?? "") !== (viejo[k] ?? "")) || (b.notas?.[e.id] ?? "").trim() !== (antes.notas?.[e.id] ?? "").trim()
+    || b.pesos[e.id]?.kg !== antes.pesos[e.id]?.kg;
+  return cambia ? '<span class="est cam">cambia</span>' : "";
+}
+// Ejercicios del enviado que ya no están en el borrador (nombres).
+export function quitadosDelEnviado(b) {
+  const antes = ultimoPlan(ed, b.id), ids = p => new Set(p.dias.flatMap(d => d.bloques.flatMap(x => x.ej.map(e => e.id))));
+  if (!antes) return [];
+  const ahora = ids(b);
+  return [...ids(antes)].filter(id => !ahora.has(id)).map(id => nombreFicha(bib()[id] ?? antes.fichas[id]));
+}
+
+const notaPlan = b => {
+  const anterior = ultimoPlan(ed, v.cli), fuera = quitadosDelEnviado(b);
+  return `Plan ${b.rev}${anterior ? ` · parte del enviado el ${fecha(anterior.fecha)}` : ""}${fuera.length ? ` · quitados: ${esc(fuera.join(", "))}` : ""}${anterior && ed.borradores[v.cli] ? ` · <button class="lnk" data-a="descartar" data-id="${v.cli}">Descartar los cambios</button>` : ""}`;
+};
 function pantPlan() {
   if (!borrador()) return pantClienteNuevo();
-  const b = borrador(), anterior = ultimoPlan(ed, v.cli);
+  const b = borrador();
   if (v.dia >= b.dias.length) v.dia = Math.max(0, b.dias.length - 1);
   const d = b.dias[v.dia];
   return `<div class="ph"><div><h2>Plan de ${esc(b.cli.trim() || "cliente nuevo")}</h2>
-      <p class="note">Plan ${b.rev}${anterior ? ` · parte del enviado el ${fecha(anterior.fecha)} · <button class="lnk" data-a="descartar" data-id="${v.cli}">Descartar los cambios</button>` : ""}</p></div></div>
+      <p class="note" id="p-plan">${notaPlan(b)}</p></div></div>
     <div class="cab">
       <div class="f"><label for="p-nom">Nombre</label><input class="inp" id="p-nom" data-c="pnom" maxlength="${TOPES.nombre}" value="${esc(b.nom ?? b.cli)}"></div>
       <div class="f"><label for="p-ape">Apellidos (opcional)</label><input class="inp" id="p-ape" data-c="pnom" maxlength="${TOPES.nombre}" value="${esc(b.ape)}">
@@ -604,16 +655,17 @@ function empezar(nom, ape) {
   guardarBorrador(b, true);
 }
 
-// Abre el borrador del cliente; si no tiene, uno nuevo a partir de su último plan, con el nombre que tiene ahora (el
-// plan lleva el de cuando se envió).
+// Abre el borrador del cliente; si no tiene, uno provisional a partir de su último plan (v.prov, ver borradorDe), con
+// el nombre que tiene ahora (el plan lleva el de cuando se envió).
 function abrirCliente(id) {
   v.cli = id;
   v.dia = 0;
   v.fichaDia = false;
   v.pant = "plan";
-  if (!ed.borradores[id]) {
+  if (ed.borradores[id]) v.prov = null;
+  else {
     const p = ultimoPlan(ed, id), c = ed.clientes.find(x => x.id === id) ?? p;
-    guardarBorrador(cambiarNombre(revisarDesde(p), c.nom ?? c.cli, c.ape));
+    v.prov = { id, b: cambiarNombre(revisarDesde(p), c.nom ?? c.cli, c.ape) };
   }
   pintar();
   scrollTo(0, 0);
@@ -628,7 +680,7 @@ function selectRevisar(revisar, id = "p-rev", accion = "previsar") {
   const fechaDe = n => { const d = new Date(); d.setDate(d.getDate() + 7 * n); return isoDe(d); };
   const propias = SEMANAS.map(n => [fechaDe(n), `${n} semanas (${fecha(fechaDe(n))})`]);
   const otra = revisar && !propias.some(([f]) => f === revisar) ? [[revisar, `el ${fecha(revisar)}${revisar < hoy() ? " (vencida)" : ""}`]] : [];
-  return `<select class="inp" id="${id}" data-c="${accion}" aria-label="Fecha de revisión"><option value="">Sin fecha</option>
+  return `<select class="inp" id="${id}" data-c="${accion}"${id === "p-rev" ? "" : ' aria-label="Fecha de revisión"'}><option value="">Sin fecha</option>
     ${[...otra, ...propias].map(([f, t]) => `<option value="${f}" ${f === revisar ? "selected" : ""}>${t}</option>`).join("")}</select>`;
 }
 
@@ -697,7 +749,7 @@ function pintarDia(b, d) {
 // Anchos de la revisión táctil de Iris: la tabla cabe en una tablet en vertical (800 px).
 const COLS = [
   ["series", "Series", 60, ["srp", "t", "chk"]], ["desc", "Duración", 80, ["t"]], ["reps", "Reps", 64, ["srp", "chk"]],
-  ["peso", "Peso (kg)", 76, ["srp", "chk"]], ["des", "Descanso (s)", 80, ["srp", "t"]], ["esf", "Esfuerzo", 72, ["srp", "t"]],
+  ["peso", "Peso (kg)", 76, ["srp", "chk"]], ["des", "Descanso (s)", 100, ["srp", "t"]], ["esf", "Esfuerzo", 76, ["srp", "t"]],
 ];
 function columnasDe(ej) {
   const regs = new Set(ej.map(e => bib()[e.id]?.reg ?? "srp"));
@@ -708,7 +760,9 @@ function pintarBloque(b, x, bi, nBloques, total, colsDia) {
   const cols = columnasDe(x.ej).length ? colsDia : [];
   // Lleno: el botón lo dice en vez de quedarse sin responder.
   const lleno = total >= TOPES.ejercicios, max = `Máximo ${TOPES.ejercicios} ejercicios por día`;
-  const filas = x.ej.map((e, j) => filaEjercicio(b, e, bi, j, total, cols)).join("");
+  // El asa solo se desactiva si no hay adónde mover: un ejercicio solo en el día y un solo bloque.
+  const fija = total === 1 && nBloques === 1;
+  const filas = x.ej.map((e, j) => filaEjercicio(b, e, bi, j, fija, cols)).join("");
   return `<section class="bloque" data-b="${bi}" aria-label="Bloque ${esc(x.n)}">
     <div class="bh"><input class="inp" data-c="bloqueNombre" data-b="${bi}" value="${esc(x.n)}" aria-label="Nombre del bloque">
       <label><input type="checkbox" data-c="bloqueElegir" data-b="${bi}" ${x.elegir ? "checked" : ""}> el cliente elige uno</label>
@@ -731,7 +785,7 @@ function pintarBloque(b, x, bi, nBloques, total, colsDia) {
 const celda = (e, k, bi, j, attrs, etiqueta, clase = "inp c") =>
   `<input class="${clase}" data-c="ej" data-k="${k}" data-b="${bi}" data-j="${j}" value="${esc(e[k])}" aria-label="${etiqueta}" ${attrs}>`;
 
-function filaEjercicio(b, e, bi, j, n, cols) {
+function filaEjercicio(b, e, bi, j, fija, cols) {
   const f = bib()[e.id] ?? { n: "Ejercicio que ya no está", reg: "srp" };
   const nm = esc(nombreFicha(f)), alt = alternativas(bib(), f), url = urlVideo(f.vid);
   const no = '<span class="nd" aria-hidden="true">·</span>';   // columna que no va con este ejercicio
@@ -740,15 +794,15 @@ function filaEjercicio(b, e, bi, j, n, cols) {
     series: () => celda(e, "series", bi, j, `type="number" min="1" max="${TOPES.series}" ${vacio}`, `Series de ${nm}`),
     desc: () => celda(e, "desc", bi, j, vacio, `Duración de ${nm}`),
     reps: () => celda(e, "reps", bi, j, vacio, `Reps de ${nm}`),
-    peso: () => `<input class="inp c" type="number" min="0" step="0.5" data-c="peso" data-id="${e.id}" value="${b.pesos[e.id]?.kg ?? ""}" ${vacio} aria-label="Peso inicial de ${nm} (kg)">`,
+    peso: () => `<input class="inp c" type="number" min="0" step="0.5" data-c="peso" data-id="${esc(e.id)}" value="${b.pesos[e.id]?.kg ?? ""}" ${vacio} aria-label="Peso inicial de ${nm} (kg)">`,
     des: () => celda(e, "des", bi, j, `type="number" min="0" step="5" ${vacio} title="Vacío: ${DESCANSO} s"`, `Descanso de ${nm} (s)`),
     esf: () => celda(e, "esf", bi, j, `type="number" min="1" max="10" ${vacio}`, `Esfuerzo de ${nm}`),
   };
   return `<tr${v.fichaDia && v.sel === e.id ? ' class="sel"' : ""}>
-    <td class="mv"><button class="ico asa" data-b="${bi}" data-j="${j}" ${n === 1 ? "disabled" : ""} aria-label="Mover ${nm}: arrastra, o flechas arriba y abajo" title="Arrastra para mover">⠿</button></td>
-    <td class="nm">${seVe(bib()[e.id]) ? `<button class="lnk ej" data-a="fichaDia" data-id="${e.id}" title="Ver la ficha">${nm}</button>` : `<b>${nm}</b>`}${url ? ` <a class="vid" href="${esc(url)}" target="_blank" rel="noopener" title="Ver el vídeo" aria-label="Vídeo de ${nm}">▶</a>` : ""}${f.oculta ? ' <small class="warn">oculto en la biblioteca</small>' : f.archivada && !f.base ? ' <small class="warn">borrado de la biblioteca</small>' : ""}
+    <td class="mv"><button class="ico asa" data-b="${bi}" data-j="${j}" ${fija ? "disabled" : ""} aria-label="Mover ${nm}: arrastra, o flechas arriba y abajo" title="Arrastra para mover">⠿</button></td>
+    <td class="nm">${seVe(bib()[e.id]) ? `<button class="lnk ej" data-a="fichaDia" data-id="${esc(e.id)}" title="Ver la ficha">${nm}</button>` : `<b>${nm}</b>`} ${marcaCambio(b, e, v.dia)}${url ? ` <a class="vid" href="${esc(url)}" target="_blank" rel="noopener" title="Ver el vídeo" aria-label="Vídeo de ${nm}">▶</a>` : ""}${f.oculta ? ' <small class="warn">oculto en la biblioteca</small>' : f.archivada && !f.base ? ' <small class="warn">borrado de la biblioteca</small>' : ""}
       ${alt.length ? `<small>alternativa: ${alt.map(a => esc(nombreFicha(bib()[a]))).join(", ")}</small>` : ""}
-      <input class="inp" data-c="notaGen" data-id="${e.id}" value="${esc(b.notas?.[e.id])}" placeholder="Nota para todos los días (opcional)" aria-label="Nota de ${nm} para todos los días">
+      <input class="inp" data-c="notaGen" data-id="${esc(e.id)}" value="${esc(b.notas?.[e.id])}" placeholder="Nota para todos los días (opcional)" aria-label="Nota de ${nm} para todos los días">
       ${celda(e, "nota", bi, j, 'placeholder="Nota solo de este día (opcional)"', `Nota de ${nm} solo de este día`, "inp")}</td>
     ${cols.map(([k, , , r]) => `<td>${r.includes(f.reg) ? campo[k]() : no}</td>`).join("")}
     <td><button class="ico" data-a="ejQuitar" data-b="${bi}" data-j="${j}" aria-label="Quitar ${nm}">✕</button></td>
@@ -797,40 +851,64 @@ document.addEventListener("pointerdown", ev => {
   ev.preventDefault();
   // Escucha en el documento: mover la fila en el DOM suelta la captura del puntero.
   const fila = asa.closest("tr"), de = { b: Number(asa.dataset.b), j: Number(asa.dataset.j) };
-  let destino = null;   // el bloque bajo el puntero (resaltado); sin tabla si está vacío: la fila va al principio
+  let destino = null;   // el bloque bajo el puntero (resaltado)
   const marcar = s => {
     if (s === destino) return;
     destino?.classList.remove("destino");
     (destino = s).classList.add("destino");
   };
+  // Un bloque vacío no tiene tabla: se le pone una provisional para que la fila se vea allí antes de soltar
+  // (pintar() la rehace al soltar). Las provisionales que se quedan vacías se quitan.
+  const tbodyDe = s => {
+    let t = s.querySelector("tbody");
+    if (!t) {
+      const tw = Object.assign(document.createElement("div"), { className: "tw tmp", innerHTML: '<table class="pt"><tbody></tbody></table>' });
+      s.querySelector(".bh").after(tw);
+      t = tw.querySelector("tbody");
+    }
+    return t;
+  };
   marcar(asa.closest(".bloque"));
   fila.classList.add("arrastrando");
+  let y = ev.clientY, sigue = true, movido = false;   // sin mover aún, no se desplaza (pulsar el asa de la última fila)
+  const colocar = () => {
+    const s = [...document.querySelectorAll(".bloque")].find(x => { const r = x.getBoundingClientRect(); return y >= r.top && y < r.bottom; });
+    if (s) marcar(s);
+    const tbody = tbodyDe(destino);
+    // Antes de la primera fila cuya mitad queda por debajo del puntero; si no hay, al final.
+    const sig = [...tbody.children].find(o => {
+      if (o === fila) return false;
+      const r = o.getBoundingClientRect();
+      return y < r.top + r.height / 2;
+    });
+    if (fila.parentElement !== tbody || sig !== fila.nextElementSibling) tbody.insertBefore(fila, sig ?? null);
+    for (const t of document.querySelectorAll(".tw.tmp")) if (!t.querySelector("tr")) t.remove();
+  };
   const seguir = e => {
     if (e.pointerId !== ev.pointerId) return;
-    const s = [...document.querySelectorAll(".bloque")].find(x => { const r = x.getBoundingClientRect(); return e.clientY >= r.top && e.clientY < r.bottom; });
-    if (s) marcar(s);
-    const tbody = destino.querySelector("tbody");
-    if (tbody) {
-      // Antes de la primera fila cuya mitad queda por debajo del puntero; si no hay, al final.
-      const sig = [...tbody.children].find(o => {
-        if (o === fila) return false;
-        const r = o.getBoundingClientRect();
-        return e.clientY < r.top + r.height / 2;
-      });
-      if (fila.parentElement !== tbody || sig !== fila.nextElementSibling) tbody.insertBefore(fila, sig ?? null);
-    }
-    if (e.clientY < 60) scrollBy(0, -12); else if (e.clientY > innerHeight - 60) scrollBy(0, 12);
+    y = e.clientY;
+    movido = true;
+    colocar();
   };
+  // Cerca del borde, la página se desplaza sola mientras el puntero siga allí, aunque no se mueva (con el dedo
+  // quieto en el borde no llegan pointermove; como el arrastre del móvil).
+  const desplazar = () => {
+    if (!sigue) return;
+    const k = !movido ? 0 : y < 60 ? -1 : y > innerHeight - 60 ? 1 : 0;
+    if (k) { scrollBy(0, 12 * k); colocar(); }
+    requestAnimationFrame(desplazar);
+  };
+  requestAnimationFrame(desplazar);
   const soltar = e => {
     if (e.pointerId !== ev.pointerId) return;
+    sigue = false;
     document.removeEventListener("pointermove", seguir);
     document.removeEventListener("pointerup", soltar);
     document.removeEventListener("pointercancel", soltar);
     fila.classList.remove("arrastrando");
     destino.classList.remove("destino");
     if (e.type === "pointercancel") return pintar();
-    const tbody = destino.querySelector("tbody");
-    moverEj(de, { b: Number(destino.dataset.b), j: tbody ? [...tbody.children].indexOf(fila) : 0 });
+    moverEj(de, { b: Number(destino.dataset.b), j: [...fila.parentElement.children].indexOf(fila) });
   };
   document.addEventListener("pointermove", seguir);
   document.addEventListener("pointerup", soltar);
@@ -1071,7 +1149,8 @@ function pintarPautasPlan(b) {
       <button class="chip add" data-a="pautaPropia">+ Texto propio</button></div>
     ${ed.pautas.length ? '<p class="note">Bloques de texto guardados; cada uno se puede retocar para este cliente.</p>' : ""}</div>`;
 }
-const etiquetaPautas = b => `Pautas (${b.pautas.filter(conTexto).length})`;
+// Sin número con 0 (Iris 3b).
+const etiquetaPautas = b => { const n = b.pautas.filter(conTexto).length; return n ? `Pautas (${n})` : "Pautas"; };
 // Sin repintar (perdería el foco): solo el número de la pestaña «Pautas (N)».
 C.pauta = c => {
   editar(b => { b.pautas[c.dataset.i][c.dataset.k] = c.value; });
@@ -1139,8 +1218,10 @@ function planDelBorrador() {
 async function abrirVista(plan) {
   const w = window.open("", "vista-previa", "popup,width=420,height=860");
   if (!w) return aviso("El navegador ha bloqueado la ventana. Permite las ventanas emergentes de esta página.");
-  w.location.href = `${APP_URL}?vista#${await aEnlace(plan)}`;
+  try { w.location.href = `${APP_URL}?vista#${await aEnlace(plan)}`; }
+  catch { w.close(); aviso(NO_VISTA); }   // si no, la ventana se quedaba en blanco
 }
+const NO_VISTA = "No se ha podido preparar la vista previa de este plan.";
 A.vistaPrevia = () => { const p = planDelBorrador(); if (p) abrirVista(p); };
 
 // Lo más que guarda Supabase de un enlace corto: 100 000 caracteres cifrados (esquema.sql, tabla enlaces), unos 73 KB
@@ -1156,11 +1237,16 @@ async function planParaGenerar() {
     <div class="btns"><button class="btn" data-a="cerrar">Volver al plan</button></div>`);
   return null;
 }
-A.generar = async () => {
-  const plan = await planParaGenerar();
-  if (!plan) return;
-  guardar(guardarGenerado(ed, plan, hoy(), nube?.yo));
-  await mostrarGenerado(plan);
+// El botón, desactivado mientras tanto: un doble clic creaba dos enlaces cortos (también en el móvil).
+A.generar = async b => {
+  b.disabled = true;
+  try {
+    const plan = await planParaGenerar();
+    if (!plan) return;
+    guardar(guardarGenerado(ed, plan, hoy(), nube?.yo));
+    v.prov = null;
+    await mostrarGenerado(plan);
+  } finally { b.disabled = false; }
 };
 
 // v.gen: el plan generado que enseña F3 y su enlace (también para «Reenviar» desde Mis planes).
@@ -1299,7 +1385,8 @@ function panelCli(c) {
         <input class="inp" id="cc-ape" maxlength="${TOPES.nombre}" aria-label="Apellidos (opcional)" placeholder="Apellidos (opcional)" value="${esc(c.ape)}" autocomplete="off">
         <p class="note">Intro guarda; Esc cancela. Los planes enviados conservan su nombre.</p></form>`
     : `<button class="edcab nom" data-a="cabEditar" data-k="nom" title="Cambiar" aria-label="${esc(nombreDe(c))}: cambiar nombre y apellidos">${esc(nombreDe(c))}</button>`;
-  const rev = v.editCab === "rev" ? selectRevisar(c.revisar, "cc-rev", "cabRev")
+  // Sin plan ni borrador, la fecha no tendría dónde guardarse (ponerRevisar).
+  const rev = !(ultimo || c.borr) ? "" : v.editCab === "rev" ? selectRevisar(c.revisar, "cc-rev", "cabRev")
     : `<button class="edcab" data-a="cabEditar" data-k="rev" title="Cambiar" aria-label="Cambiar la fecha de revisión">${c.revisar ? `${c.toca ? "Tocaba revisar el" : "Revisar el"} ${corta(c.revisar)}` : "Sin fecha de revisión"}</button>`;
   return `<aside class="plado pcli" aria-label="Cliente">
     <div class="cabcli">${nom}${rev}${c.borr ? `<p class="note">Plan ${c.borr.rev} sin enviar</p>` : ""}</div>
@@ -1445,8 +1532,13 @@ A.verPlan = async b => {
   abrirDialogo(`<h3>Plan del ${fecha(p.fecha)} · como lo vio ${esc(p.cli.trim() || "el cliente")}</h3>
     <iframe class="vista" title="Plan ${p.rev}, como lo ve el cliente"></iframe>
     <div class="btns"><button class="btn alt" data-a="cerrar">Cerrar</button></div>`, "grande");
-  const url = `${APP_URL}?vista=enviado#${await aEnlace(p)}`, f = dlg.querySelector("iframe.vista");
-  if (f) f.src = url;
+  let url;
+  try { url = `${APP_URL}?vista=enviado#${await aEnlace(p)}`; }
+  catch { url = null; }   // si no, el diálogo se quedaba en blanco
+  const f = dlg.querySelector("iframe.vista");
+  if (!f) return;
+  if (url) f.src = url;
+  else f.replaceWith(Object.assign(document.createElement("p"), { className: "note", textContent: NO_VISTA }));
 };
 A.historial = b => {
   const c = fichaDe(b.dataset.id);
@@ -1569,7 +1661,7 @@ const GUARDA = ["yo", "correo", "clinica", "nombreClinica", "rol", "nombres", "v
 
 function guardarCopiaNube() {
   try {
-    localStorage.setItem(CLAVE_NUBE, JSON.stringify({ ...Object.fromEntries(GUARDA.map(k => [k, nube[k]])), editor: ed }));
+    localStorage.setItem(CLAVE_NUBE, JSON.stringify({ ...Object.fromEntries(GUARDA.map(k => [k, nube[k]])), cola: colaSinDatos(nube.cola), editor: ed }));
   } catch {
     aviso("No se ha podido guardar la copia de este navegador. Los cambios se siguen subiendo a la nube.");
   }
@@ -1682,13 +1774,24 @@ async function sincronizarUnaVez() {
       }
     }
     n.error = null;
+    n.fallos = 0;
   } catch (e) {
     if (!sigue()) return;
     n.error = e;
+    // Quitada del equipo, traer() da [] sin error y solo falla subir: sin esto la cola crece hasta recargar.
+    if (e?.code === "42501" || /No eres de esta/.test(e?.message) || (n.fallos = (n.fallos ?? 0) + 1) >= 3) sigoEnElEquipo(n);
   }
   guardarCopiaNube();
   if (cambio) repintar(); else pintarGuardado();
   avisarChoques();
+}
+
+// Si ya no es del equipo (o es de otro), conectar() lo dice y la lleva a «Tengo un código». Sin red, nada.
+async function sigoEnElEquipo(n) {
+  n.fallos = 0;
+  let c;
+  try { c = await clinicaDe(n.sb, n.yo); } catch { return; }
+  if (vigente(n) && c?.id !== n.clinica) conectar();
 }
 
 // Avisa de los choques una sola vez cada vez que llegan otros nuevos (no en cada sincronización): con un campo
@@ -1779,7 +1882,8 @@ function leerCopiaNube() {
   try {
     const c = JSON.parse(localStorage.getItem(CLAVE_NUBE));
     validarEditor(c.editor);
-    return { ...c, editor: migrarEditor(c.editor) };
+    const editor = migrarEditor(c.editor);
+    return { ...c, editor, cola: colaConDatos(c.cola ?? {}, editor) };
   } catch {
     return null;
   }
@@ -1806,9 +1910,14 @@ async function conectar() {
     return nube?.yo === yo ? abrirNube() : mostrarAcceso("sinred");
   }
   if (!c) {
-    const msg = nube?.yo === yo ? `Ya no eres de ${nube.nombreClinica}. Si es un error, pide un código nuevo a quien administra el equipo.` : "";
-    if (nube?.yo === yo) olvidarNube();
-    return mostrarAcceso("codigo", msg, { codigo: codigoUrl });
+    // La han quitado del equipo: lo sin subir ya no se puede subir y se tira con la copia (se le dice). Su nombre de
+    // antes, ya escrito para entrar en otro.
+    if (nube?.yo !== yo) return mostrarAcceso("codigo", "", { codigo: codigoUrl });
+    const n = Object.keys(nube.cola).length, nombre = nube.nombres[yo] ?? "";
+    const perdidos = n ? ` ${n === 1 ? "Un cambio tuyo no se había subido y se ha perdido." : `${n} cambios tuyos no se habían subido y se han perdido.`}` : "";
+    const msg = `Ya no eres de ${nube.nombreClinica}. Si es un error, pide un código nuevo a quien administra el equipo.${perdidos}`;
+    olvidarNube();
+    return mostrarAcceso("codigo", msg, { codigo: codigoUrl, nombre, quitada: true });
   }
   codigoUrl = "";
   if (nube?.yo !== yo || nube.clinica !== c.id) {
@@ -1837,9 +1946,9 @@ function preguntarCola(mismaCuenta) {
     <button class="btn peligro" data-a="colaTirar">Entrar y ${uno ? "perderlo" : "perderlos"}</button></div>`);
 }
 A.colaVolver = async b => {
-  const misma = "misma" in b.dataset;
+  const misma = "misma" in b.dataset, uno = Object.keys(nube?.cola ?? {}).length === 1;
   try { await sb?.auth.signOut({ scope: "local" }); } catch {}
-  mostrarAcceso("entrar", misma ? "Tus cambios siguen guardados en este navegador. Si entras, se pierden."
+  mostrarAcceso("entrar", misma ? (uno ? "Tu cambio sigue guardado en este navegador. Si entras, se pierde." : "Tus cambios siguen guardados en este navegador. Si entras, se pierden.")
     : "Entra con la cuenta de antes para subir tus cambios: siguen guardados en este navegador.");
 };
 A.colaTirar = () => { cerrarDialogo(); olvidarNube(); conectar(); };
@@ -1858,6 +1967,24 @@ async function abrirNube() {
     addEventListener("pagehide", subirSiHay);
     addEventListener("online", sincronizar);
     addEventListener("offline", pintarGuardado);
+    // Dos pestañas del editor se pisan la copia de este navegador y, con la misma cuenta, la nube no ve choque
+    // (punto 17): aviso fijo en las dos mientras sigan abiertas (revisión de Iris). Cada pestaña dice «hola» al abrir
+    // y «adios» al cerrar; las demás contestan «aqui». Otro equipo con la misma cuenta no se ve desde aquí (límite
+    // conocido), y una pestaña que se cuelga no dice «adios»: el aviso sigue hasta recargar.
+    if ("BroadcastChannel" in window) {
+      const canal = new BroadcastChannel("eguneedit"), id = crypto.randomUUID();
+      const decir = t => canal.postMessage({ t, id });
+      canal.onmessage = ({ data: { t, id: otra } }) => {
+        const antes = otrasPestanas.size;
+        if (t === "adios") otrasPestanas.delete(otra); else otrasPestanas.add(otra);
+        if (t === "hola") decir("aqui");
+        if (otrasPestanas.size !== antes) repintar();
+      };
+      decir("hola");
+      addEventListener("pagehide", () => decir("adios"));
+      // Al volver de la caché del navegador, los «adios» de mientras se perdieron: las que sigan contestan «aqui».
+      addEventListener("pageshow", ev => { if (ev.persisted) { otrasPestanas.clear(); repintar(); decir("hola"); } });
+    }
   }
   const n = nube;
   nombresDe(sb, n.clinica).then(x => { if (!vigente(n)) return; n.nombres = x; repintar(); }, () => {});
@@ -1877,7 +2004,7 @@ function mostrarAcceso(modo, msg = "", datos = {}) {
 function vaciarEditor() {
   ed = editorVacio();
   v.pant = "bib";
-  v.sel = v.cli = null;
+  v.sel = v.cli = v.prov = null;
 }
 function olvidarNube() {
   nube = null;
@@ -1892,7 +2019,7 @@ function olvidarNube() {
 // que no es un error («Tu cuenta se ha eliminado»).
 
 function pantAcceso() {
-  const { modo, msg, hecho = "", nombre = "", codigo = "", correo: escrito = "" } = v.acceso;
+  const { modo, msg, hecho = "", quitada = false, nombre = "", codigo = "", correo: escrito = "" } = v.acceso;
   const campo = (id, etiqueta, attrs) => `<div class="f"><label for="${id}">${etiqueta}</label><input class="inp" id="${id}" ${attrs}></div>`;
   const correo = campo("a-correo", "Correo", `type="email" autocomplete="username" required value="${esc(escrito)}"`);
   const contrasena = nueva => campo("a-clave", "Contraseña", `type="password" required ${nueva ? 'minlength="10" autocomplete="new-password"' : 'autocomplete="current-password"'}`);
@@ -1911,7 +2038,7 @@ function pantAcceso() {
       <div class="btns"><button class="btn">Crear cuenta</button></div>
       <p class="note">¿Ya tienes cuenta? ${lnk("acceso", "Entrar", "entrar")}</p>`,
     codigo: `<h2>Entrar en un equipo</h2>${error}
-      <p>Tu cuenta aún no es de ningún equipo. Escribe el código que te dieron.</p>${tuNombre}${cod}
+      <p>${quitada ? "Escribe el código que te den para entrar en otro equipo." : "Tu cuenta aún no es de ningún equipo. Escribe el código que te dieron."}</p>${tuNombre}${cod}
       <div class="btns"><button class="btn">Entrar en el equipo</button></div>
       <p class="note">${lnk("salir", "Salir")}</p>`,
     sinred: `<h2>No se ha podido abrir el equipo</h2><p>Comprueba la conexión y vuelve a intentarlo.</p>
@@ -2132,7 +2259,7 @@ function pantClinica() {
     : `<div class="tw fisios"><table class="mp"><thead><tr><th>Miembro</th><th>Rol</th><th>Desde</th><th><span class="vh">Acciones</span></th></tr></thead><tbody>
       ${c.miembros.map(m => `<tr><td><b>${esc(m.nombre)}</b>${m.usuario === nube.yo ? ' <span class="tag">· tú</span>' : ""}</td>
         <td>${m.rol === "admin" ? "Admin" : "Miembro"}</td><td>${fechaTs(m.alta)}</td>
-        <td class="a">${admin && m.usuario !== nube.yo ? `<button class="btn alt sm" data-a="quitar" data-u="${m.usuario}">Quitar</button>` : ""}</td></tr>`).join("")}
+        <td class="a">${admin && m.usuario !== nube.yo ? botonesMiembro(m) : ""}</td></tr>`).join("")}
       </tbody></table></div>
       ${admin ? `<h3 class="blk">Invitar a alguien</h3>
         <div class="cods"><p class="note">Se lo pasas en persona o por WhatsApp y con él crea su cuenta. Sirve una vez y caduca a los 7 días.</p>
@@ -2161,7 +2288,7 @@ A.invitar = async b => {
   caduca.setDate(caduca.getDate() + 7);
   const texto = `Únete al equipo en el editor de planes: ${url}\nCódigo: ${cod} (caduca el ${formatear(caduca)})`;
   abrirDialogo(`<h3>Invitar al equipo</h3><p class="codigo">${esc(cod)}</p>
-    <p class="note">Enlace: <span class="link">${esc(url)}</span></p>
+    <div class="f"><p class="note">Enlace:</p><div class="link">${esc(url)}</div></div>
     <p>Pásaselo en persona o por WhatsApp: con él crea su cuenta en el editor. Sirve una vez y caduca el ${formatear(caduca)} (a los 7 días).</p>
     <div class="btns">${navigator.share ? `<button class="btn" data-a="compartirCodigo" data-texto="${esc(texto)}">Compartir</button>` : ""}
     <button class="btn${navigator.share ? " alt" : ""}" data-a="copiarCodigo" data-texto="${esc(texto)}">Copiar</button>
@@ -2180,8 +2307,32 @@ A.anular = async b => {
   try { await anular(sb, b.dataset.cod); aviso(`Código ${b.dataset.cod} ${"caducado" in b.dataset ? "borrado" : "anulado"}`); } catch { b.disabled = false; return aviso("No se ha podido anular. Comprueba la conexión."); }
   cargarClinica();
 };
+// Lo que la admin puede hacer con otra persona del equipo (PC y móvil).
+export const botonesMiembro = m => (m.rol === "admin" ? "" : `<button class="btn alt sm" data-a="hacerAdmin" data-u="${m.usuario}">Hacer admin</button> `)
+  + `<button class="btn alt sm" data-a="quitar" data-u="${m.usuario}">Quitar</button>`;
+// Hacer admin a otra persona (Basti, 2026-12-16: para que la única admin pueda irse). Desde el editor no se deshace:
+// se dice antes.
+const miembroDe = u => v.clin.miembros.find(x => x.usuario === u);
+A.hacerAdmin = b => {
+  const m = miembroDe(b.dataset.u);
+  abrirDialogo(`<h3>¿Hacer admin a ${esc(m.nombre)}?</h3>
+    <p>Podrá invitar y quitar a otras personas del equipo, también a ti. Desde el editor no se puede deshacer.</p>
+    <div class="btns"><button class="btn alt" data-a="cerrar">Cancelar</button>
+    <button class="btn" data-a="hacerAdminSi" data-u="${m.usuario}">Hacer admin</button></div>`);
+};
+A.hacerAdminSi = async b => {
+  const nombre = miembroDe(b.dataset.u)?.nombre;
+  b.disabled = true;
+  try { await hacerAdmin(sb, nube.clinica, b.dataset.u); } catch (e) {
+    b.disabled = false;
+    return aviso(e.code === "EG005" ? `${nombre} ya no es del equipo.` : "No se ha podido hacer. Comprueba la conexión.");
+  }
+  cerrarDialogo();
+  aviso(`${nombre} ya es admin`);
+  cargarClinica();
+};
 A.quitar = b => {
-  const m = v.clin.miembros.find(x => x.usuario === b.dataset.u);
+  const m = miembroDe(b.dataset.u);
   abrirDialogo(`<h3>¿Quitar a ${esc(m.nombre)}?</h3>
     <p>Deja de ver y editar los datos del equipo al momento. Lo que ha hecho se queda, y sus clientes pasan a «sin asignar».</p>
     <p class="note">Para que vuelva, crea un código nuevo.</p>
@@ -2189,7 +2340,7 @@ A.quitar = b => {
     <button class="btn peligro" data-a="quitarSi" data-u="${m.usuario}">Quitar</button></div>`);
 };
 A.quitarSi = async b => {
-  const nombre = nube.nombres[b.dataset.u];
+  const nombre = miembroDe(b.dataset.u)?.nombre;
   b.disabled = true;
   // EG005: ya no estaba (otra admin la ha quitado antes): como si se hubiera hecho.
   try { await quitar(sb, nube.clinica, b.dataset.u); } catch (e) {
@@ -2235,7 +2386,7 @@ function loQueTiene() {
 function dialogoUnicaAdmin(n) {
   abrirDialogo(`<h3>Antes, alguien más tiene que administrar el equipo</h3>
     <p>Solo tú administras <b>${esc(nube.nombreClinica)}</b> y hay ${plural(n, "persona más", "personas más")}. Sin nadie que lo administre, no se podría invitar ni quitar a nadie.</p>
-    <p>Pasar la administración a otra persona aún no se puede hacer desde el editor. Escríbenos a <b>egunefit@gmail.com</b> y lo hacemos por ti.</p>
+    <p>En la lista del equipo, pulsa «Hacer admin» junto a quien vaya a administrarlo, y luego vuelve a «Eliminar mi cuenta».</p>
     <div class="btns"><button class="btn" data-a="cerrar">Entendido</button></div>`);
 }
 // B2 (con clientes suyos: ofrece pasarlos antes) o B2c (sin clientes suyos). `pasados`: el aviso de después de pasarlos.
@@ -2255,7 +2406,7 @@ function dialogoEliminar(pasados = "") {
 A.pasarMios = b => {
   const u = b.dataset.u ?? $("b-a").value, ids = clientesDePro(ed, nube.yo);
   guardar(pasarClientes(ed, ids, u));
-  const quien = `<b>${esc(v.clin.miembros.find(m => m.usuario === u)?.nombre ?? "")}</b>`;
+  const quien = `<b>${esc(miembroDe(u)?.nombre ?? "")}</b>`;
   dialogoEliminar(ids.length === 1 ? `Tu cliente es ahora de ${quien}.` : `Tus ${ids.length} clientes son ahora de ${quien}.`);
 };
 
@@ -2362,7 +2513,7 @@ function ofrecerLocal() {
 export { segVerPro, ed, bib, seVe, ocultar, notaBase, fichasOcultas, hayIgual, v, A, C, esc, hoy, isoDe, deIso, guardar, aviso, abrirDialogo, cerrarDialogo, clientesConocidos, abrirCliente,
   empezar, urlDe, cortoDe, abrirVista, MAX_ENLACE, pintar, diaNuevo, entradaDe, planDelBorrador, nube, fichaNueva, cambiarFicha,
   notaVideo, conPautas, textoCopia, cargarClinica, planParaGenerar, editar, SEMANAS, fecha, formatear, diasDesde, nombreFicha,
-  mando, otrasPro, nombreDePro, susCosas, tuCuenta, textoGuardado };
+  mando, otrasPro, nombreDePro, susCosas, tuCuenta, textoGuardado, borradorDe, borrador, guardarBorrador };
 iniciarMovil();
 MOVIL.addEventListener("change", () => { cerrarDialogo(); pintar(); });
 

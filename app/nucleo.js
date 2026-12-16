@@ -1,7 +1,7 @@
 // Núcleo de la PWA de entrenos: sin pantallas, lo usan la app del cliente, el editor de la fisio y los tests.
 // Funciona igual en el navegador y en Node (CompressionStream, Response, btoa y crypto son globales en ambos).
 // Importa biblioteca.js, que importa este: el ciclo funciona porque ninguno usa al otro al cargarse.
-import { zonaDe, esZona, esBase, deBase, conBase } from "./biblioteca.js?v=0.2.0";
+import { zonaDe, esZona, esBase, deBase, conBase } from "./biblioteca.js?v=0.3.0";
 
 export const APP = "plan-entreno";
 const PREFIJO = "p1.";   // versión del formato del enlace
@@ -271,7 +271,7 @@ export const coma = n => String(n).replace(".", ",");
 // Tiempo de partida de un ejercicio de tiempo, en segundos: lo menos de la pauta («8-12 min» → 480, «20-30 s» → 20,
 // «1,5 min» → 90); 0 si no lleva tiempo. Lo más lo va subiendo el cliente (progresión, Basti 2026-11-24).
 export function tiempoDe(desc) {
-  const m = /(\d+(?:[.,]\d+)?)(?:\s*(?:-|–|a)\s*\d+(?:[.,]\d+)?)?\s*(min(?:utos?)?|s(?:eg(?:undos?)?)?)\b/i.exec(desc ?? "");
+  const m = /(\d+(?:[.,]\d+)?)(?:\s*(?:-|–|a)\s*\d+(?:[.,]\d+)?)?\s*(min(?:utos?)?|s(?:eg(?:undos?)?)?)(?![\p{L}\d])/iu.exec(desc ?? "");   // no \b: «10 sólo» no son 10 s
   return m ? Math.round(Number(m[1].replace(",", ".")) * (/^min/i.test(m[2]) ? 60 : 1)) : 0;
 }
 

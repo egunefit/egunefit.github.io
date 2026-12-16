@@ -1,8 +1,8 @@
 // Editor ↔ filas de la tabla `datos` de Supabase (una fila por ficha, pauta, cliente, plan y borrador). Sin red:
 // la parte que habla con Supabase (red.js) y el editor usan esto para saber qué subir, qué aplicar de lo que baja y
 // qué choca con un cambio propio sin subir.
-import { editorVacio, migrarEditor, esObjeto } from "../app/nucleo.js?v=0.2.0";
-import { esBase } from "../app/biblioteca.js?v=0.2.0";
+import { editorVacio, migrarEditor, esObjeto } from "../app/nucleo.js?v=0.3.0";
+import { esBase } from "../app/biblioteca.js?v=0.3.0";
 
 // Dónde vive cada tipo en el editor: en un objeto por id (mapa) o en una lista (con cómo se saca su id).
 // Un plan generado es una fila por revisión.
@@ -123,6 +123,22 @@ export function juntar(destino, origen) {
 
 // La última versión de cada fila sustituye a la anterior: se sube solo lo último.
 export const encolar = (cola, filas) => ({ ...cola, ...Object.fromEntries(filas.map(f => [clave(f), f])) });
+
+// La copia de este navegador guarda la cola sin `datos`: son los del editor (lo que está en la cola nunca se pisa con
+// lo que baja), y guardarlos dos veces doblaba lo usado de localStorage tras un Excel grande. Al leerla, se sacan del
+// editor; una fila que ya no está en él (no debería pasar) se queda con sus datos si los tiene (copias de antes) o se
+// pierde.
+export const colaSinDatos = cola => Object.fromEntries(Object.entries(cola).map(([k, { datos: _, ...f }]) => [k, f]));
+export function colaConDatos(cola, editor) {
+  const r = {}, por = {};   // por: los elementos del editor de cada tipo
+  for (const [k, f] of Object.entries(cola)) {
+    if (!TIPOS[f.tipo]) continue;
+    if (f.borrado) { r[k] = f; continue; }
+    const datos = (por[f.tipo] ??= elementos(editor, f.tipo)).get(f.id) ?? f.datos;
+    if (datos) r[k] = { ...f, datos };
+  }
+  return r;
+}
 
 // Quita de la cola lo que se ha subido, salvo lo que ha vuelto a cambiar mientras se subía.
 export function quitarSubidas(cola, subidas) {

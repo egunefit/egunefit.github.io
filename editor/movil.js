@@ -3,13 +3,13 @@
 // 2026-12-08). Botones data-a="m…" y campos data-c="m…": acc y cam, que iniciarMovil pasa a los A y C del editor
 // (este módulo se carga antes que editor.js, que lo importa).
 import { TOPES, DESCANSO, nombreCompleto, cambiarNombre, normal, largo, coma, fijarPeso, alternativas, guardarGenerado, moverEjercicio,
-  pasoEjercicio, nuevoId, esDe, urlVideo, conTexto } from "../app/nucleo.js?v=0.2.0";
-import { ZONAS, SIN_ZONA, zonaDe, REG_DE_ZONA, deBase } from "../app/biblioteca.js?v=0.2.0";
-import { REG_HOJA, MAX_REPS, MAX_VIDEO, segundosDe } from "./hoja.js?v=0.2.0";
+  pasoEjercicio, nuevoId, esDe, urlVideo, conTexto } from "../app/nucleo.js?v=0.3.0";
+import { ZONAS, SIN_ZONA, zonaDe, REG_DE_ZONA, deBase } from "../app/biblioteca.js?v=0.3.0";
+import { REG_HOJA, MAX_REPS, MAX_VIDEO, segundosDe } from "./hoja.js?v=0.3.0";
 import { segVerPro, ed, bib, seVe, ocultar, notaBase, fichasOcultas, hayIgual, v, A, C, esc, hoy, isoDe, deIso, guardar, aviso, abrirDialogo, cerrarDialogo, clientesConocidos, abrirCliente,
   empezar, urlDe, cortoDe, abrirVista, MAX_ENLACE, pintar, diaNuevo, entradaDe, planParaGenerar, nube, fichaNueva, cambiarFicha,
   notaVideo, conPautas, textoCopia, cargarClinica, editar, SEMANAS, fecha, formatear, diasDesde, nombreFicha as nombreEj,
-  mando, otrasPro, nombreDePro, susCosas, tuCuenta, textoGuardado } from "./editor.js?v=0.2.0";
+  mando, otrasPro, nombreDePro, susCosas, tuCuenta, botonesMiembro, textoGuardado, borradorDe, borrador as borr, guardarBorrador, marcaCambio, quitadosDelEnviado } from "./editor.js?v=0.3.0";
 
 export const MOVIL = matchMedia("(max-width:699px), (pointer:coarse) and (max-height:699px)");
 
@@ -62,6 +62,14 @@ addEventListener("popstate", () => {
   pasos = Math.max(0, pasos - 1);
   if (!$("capa").hidden) return cerrarDialogo(true);
   if (PADRE[m.p]) { m.p = PADRE[m.p]; pintar(); }
+});
+// Teclado cerrado con «atrás» (Android): el campo seguía enfocado y la barra de abajo, oculta (movil.css, «Con el
+// teclado abierto»). Si la pantalla crece de golpe con un campo enfocado, se suelta el campo, como al tocar fuera.
+let altoAntes = innerHeight;
+addEventListener("resize", () => {
+  const crece = innerHeight - altoAntes > 150, campo = document.activeElement;
+  altoAntes = innerHeight;
+  if (crece && campo?.closest?.(".m") && campo.matches("input:not([type=checkbox]),textarea")) campo.blur();
 });
 
 // ---------- Armazón ----------
@@ -325,9 +333,11 @@ acc.mNombre = b => {
     <p class="note">Los planes ya enviados conservan el nombre con el que se enviaron.</p>
     <button class="btn">Guardar</button><button type="button" class="btn alt" data-a="cerrar">Cancelar</button></form>`);
 };
-// Cambia el cliente y su borrador (si los tiene); el nombre de los planes enviados no cambia.
+// Cambia el cliente y su borrador (si los tiene); el nombre de los planes enviados no cambia. El plan abierto aún sin
+// cambios (v.prov) toma el nombre nuevo sin pasar a borrador: es un cambio del cliente, no del plan.
 export function renombrar(id, nom, ape) {
   const borr = ed.borradores[id];
+  if (v.prov?.id === id) v.prov = { id, b: cambiarNombre(v.prov.b, nom, ape) };
   guardar({ ...ed, clientes: ed.clientes.map(c => (c.id === id ? cambiarNombre(c, nom, ape) : c)),
     ...(borr && { borradores: { ...ed.borradores, [id]: cambiarNombre(borr, nom, ape) } }) });
 }
@@ -336,7 +346,7 @@ export function renombrar(id, nom, ape) {
 // ya tiene el suyo) y en el borrador, si lo hay. Desde el plan abierto (data-borr): la del borrador, que
 // irá en el plan siguiente.
 acc.mFecha = b => {
-  const borr = !!b.dataset.borr, c = fichaDe(b.dataset.id), actual = borr ? c.borr.revisar : c.revisar;
+  const borr = !!b.dataset.borr, c = fichaDe(b.dataset.id), actual = borr ? borradorDe(c.id).revisar : c.revisar;
   const dentro = n => { const d = new Date(); d.setDate(d.getDate() + 7 * n); return isoDe(d); };
   const ops = [["", "Sin fecha"], ...(actual && !SEMANAS.some(n => dentro(n) === actual) ? [[actual, `El ${corta(actual)}`]] : []),
     ...SEMANAS.map(n => [dentro(n), `En ${n} semanas`, corta(dentro(n))])];
@@ -346,10 +356,13 @@ acc.mFecha = b => {
 // f: la fecha ISO o "" (sin fecha); soloBorr: desde el plan abierto. También la usa Mis planes del PC.
 export function ponerRevisar(id, f, soloBorr) {
   const c = fichaDe(id), conFecha = x => { const { revisar, ...r } = x; return f ? { ...r, revisar: f } : r; };
-  // Desde Mis planes con borrador, también en él: es el que pasa al plan siguiente.
+  // Desde Mis planes con borrador, también en él: es el que pasa al plan siguiente. Desde el plan abierto aún sin
+  // cambios, es su primer cambio: el provisional pasa a borrador.
+  const borr = soloBorr ? borradorDe(id) : c.borr;
+  if (soloBorr) v.prov = null;
   guardar({ ...ed,
     ...(c.planes.length && !soloBorr && { planes: ed.planes.map(p => (p === c.planes[0] ? conFecha(p) : p)) }),
-    ...(c.borr && { borradores: { ...ed.borradores, [id]: conFecha(c.borr) } }) });
+    ...(borr && { borradores: { ...ed.borradores, [id]: conFecha(borr) } }) });
 }
 acc.mFechaSi = b => {
   ponerRevisar(b.dataset.id, b.dataset.f, !!b.dataset.borr);
@@ -431,7 +444,6 @@ document.addEventListener("submit", ev => {
 
 const LARGO_NOMBRE = 30;   // nombres de día y de bloque (Iris)
 const AVISO_NOTA = 230;    // el contador de las notas sale a partir de aquí
-const borr = () => ed.borradores[v.cli];
 const nombreDia = (d, i) => d.n?.trim() || `Día ${i + 1}`;
 const fichaEj = id => bib()[id] ?? { n: "Ejercicio que ya no está", reg: "srp" };
 const totalDia = d => d.bloques.reduce((s, x) => s + x.ej.length, 0);
@@ -449,13 +461,14 @@ function pantDia() {
   const pautas = b.pautas.filter(conTexto).length;
   // El «+» va fuera del tablist (solo admite pestañas), pero en la misma fila deslizable.
   const tabs = `<div class="m-tabs"><div class="m-tl" role="tablist" aria-label="Pautas y días del plan">
-    <button class="paut" role="tab" aria-selected="${m.pautas}" data-a="mPautas">Pautas <span class="m-num">${pautas}</span></button>
+    <button class="paut" role="tab" aria-selected="${m.pautas}" data-a="mPautas">Pautas${pautas ? ` <span class="m-num">${pautas}</span>` : ""}</button>
     ${b.dias.map((x, i) => { const sel = !m.pautas && i === v.dia;
       return `<button role="tab" aria-selected="${sel}" data-a="mDia" data-i="${i}" ${sel ? 'aria-haspopup="dialog" aria-description="Toca para cambiar el nombre o borrarlo"' : ""}>${esc(nombreDia(x, i))}</button>`; }).join("")}</div>
     ${b.dias.length < TOPES.dias ? '<button class="dnuevo" data-a="mDiaNuevo" aria-label="Añadir día">+</button>' : ""}</div>`;
+  const fuera = quitadosDelEnviado(b);
   const cuerpo = m.pautas ? pautasPlan(b)
     : !d ? '<p class="m-vacio">Añade el primer día con «+».</p>'
-    : `${d.bloques.map((x, bi) => bloque(b, d, x, bi)).join("")}
+    : `${fuera.length ? `<p class="note m-pista">Quitados del plan enviado: ${esc(fuera.join(", "))}</p>` : ""}${d.bloques.map((x, bi) => bloque(b, d, x, bi)).join("")}
       <button class="btn alt" data-a="mBloqueNuevo">+ Bloque nuevo</button>
       ${totalDia(d) > 1 ? '<p class="note m-pista">Mantén pulsado un ejercicio para moverlo.</p>' : ""}`;
   return `${cabecera(nombreDe(b), "Volver a Mis planes", '<button class="m-mas" data-a="mPlanMas" aria-label="Opciones del plan">⋯</button>')}
@@ -506,7 +519,7 @@ const otrosDias = (b, id) => b.dias.map((d, i) => [d, i]).filter(([d, i]) => i !
 function tarjetaEj(b, e, bi, j) {
   const f = fichaEj(e.id), nombre = esc(nombreEj(f)), kg = b.pesos[e.id]?.kg, url = urlVideo(f.vid);
   if (m.ej !== e.id)
-    return `<button class="m-card m-ej" data-a="mEj" data-id="${e.id}" aria-expanded="false"><div class="m-exh"><div><p class="m-exn">${nombre}${url ? ' <span class="m-vid" aria-label="tiene vídeo">▶</span>' : ""}</p>
+    return `<button class="m-card m-ej" data-a="mEj" data-id="${esc(e.id)}" aria-expanded="false"><div class="m-exh"><div><p class="m-exn">${nombre}${url ? ' <span class="m-vid" aria-label="tiene vídeo">▶</span>' : ""} ${marcaCambio(b, e, v.dia)}</p>
       <p class="m-rx">${resumen(e, f, kg)}</p></div>${kg !== undefined && f.reg !== "chk" ? `<span class="m-pill">${coma(kg)} kg</span>` : ""}</div></button>`;
   for (const k in errores) delete errores[k];
   const alt = alternativas(bib(), f).map(a => esc(nombreEj(bib()[a])));
@@ -522,21 +535,21 @@ function tarjetaEj(b, e, bi, j) {
   // las ve seguidas en el mismo recuadro.
   const otros = otrosDias(b, e.id), general = b.notas?.[e.id] ?? "", conEspecifica = e.nota || m.especifica.has(`${v.dia}:${e.id}`);
   return `<div class="m-card m-ej abierta">
-    <div class="m-exh"><div><button class="m-exn m-tit" data-a="mEj" data-id="${e.id}" aria-expanded="true">${nombre}</button>${url ? ` <a class="m-vid" href="${esc(url)}" target="_blank" rel="noopener" aria-label="Vídeo de ${nombre}">▶</a>` : ""}
+    <div class="m-exh"><div><button class="m-exn m-tit" data-a="mEj" data-id="${esc(e.id)}" aria-expanded="true">${nombre}</button>${url ? ` <a class="m-vid" href="${esc(url)}" target="_blank" rel="noopener" aria-label="Vídeo de ${nombre}">▶</a>` : ""} ${marcaCambio(b, e, v.dia)}
       ${f.oculta ? '<p class="m-alt warn">Oculto en la biblioteca</p>' : f.archivada && !f.base ? '<p class="m-alt warn">Borrado de la biblioteca</p>' : ""}
       ${alt.length ? `<p class="m-alt">alternativa: ${alt.join(", ")}</p>` : ""}</div>
-      <button class="m-mas" data-a="mEjMas" data-id="${e.id}" data-b="${bi}" data-j="${j}" aria-label="Más opciones de ${nombre}">⋯</button></div>
+      <button class="m-mas" data-a="mEjMas" data-id="${esc(e.id)}" data-b="${bi}" data-j="${j}" aria-label="Más opciones de ${nombre}">⋯</button></div>
     ${filas}
     <p class="m-error" id="m-c-err" aria-live="polite"></p>
     <div class="m-f m-nota"><label class="lbl" for="m-c-nota">Nota (opcional)</label>
-      <textarea class="inp" id="m-c-nota" data-c="mNota" data-id="${e.id}" maxlength="${TOPES.nota}" aria-describedby="m-c-cont"
+      <textarea class="inp" id="m-c-nota" data-c="mNota" data-id="${esc(e.id)}" maxlength="${TOPES.nota}" aria-describedby="m-c-cont"
         placeholder="Se ve todos los días${otros.length ? ` (también en ${esc(otros.join(", "))})` : ""}">${esc(general)}</textarea>
       <span class="note m-cont" id="m-c-cont">${cuenta(general)}</span></div>
     ${conEspecifica ? `<div class="m-f m-nota"><label class="lbl" for="m-c-notad">Nota específica</label>
-      <textarea class="inp" id="m-c-notad" data-c="mNotaDia" data-id="${e.id}" maxlength="${TOPES.nota}" aria-describedby="m-c-contd"
+      <textarea class="inp" id="m-c-notad" data-c="mNotaDia" data-id="${esc(e.id)}" maxlength="${TOPES.nota}" aria-describedby="m-c-contd"
         placeholder="Solo este día; se añade a la de arriba">${esc(e.nota ?? "")}</textarea>
       <span class="note m-cont" id="m-c-contd">${cuenta(e.nota ?? "")}</span></div>`
-    : otros.length ? `<button class="m-mas-nota" data-a="mEspecifica" data-id="${e.id}">+ Nota específica</button>` : ""}
+    : otros.length ? `<button class="m-mas-nota" data-a="mEspecifica" data-id="${esc(e.id)}">+ Nota específica</button>` : ""}
   </div>`;
 }
 
@@ -576,7 +589,7 @@ cam.mEj = c => {
   for (const i of k === "des" ? ["m-c-desm", "m-c-dess"] : [c.id]) $(i).setAttribute("aria-invalid", !!error);
   $("m-c-err").textContent = Object.values(errores).join(" ");
   if (error) return;
-  if (k === "kg") return guardar({ ...ed, borradores: { ...ed.borradores, [v.cli]: fijarPeso(borr(), id, valor) } });
+  if (k === "kg") return guardarBorrador(fijarPeso(borr(), id, valor));
   editar(b => { const e = ejDelDia(b, id); if (valor === undefined) delete e[k]; else e[k] = valor; });
 };
 // Notas: se guardan como se escriben (vacía = sin nota) y el contador sale cerca del tope.
@@ -632,7 +645,7 @@ function pantOrdenar() {
     ${d.bloques.map((x, bi) => { const nb = esc(x.n.trim() || "Bloque");
       return `<section class="m-blq" data-b="${bi}" aria-label="Bloque ${nb}"><div class="m-bh"><span>${nb}</span></div>
       <div class="m-ejs">${x.ej.map((e, j) => { const n = esc(nombreEj(fichaEj(e.id)));
-        return `<div class="m-ord m-ej" data-id="${e.id}"><span class="m-asa-ord" aria-hidden="true">⠿</span><b>${n}</b>
+        return `<div class="m-ord m-ej" data-id="${esc(e.id)}"><span class="m-asa-ord" aria-hidden="true">⠿</span><b>${n}</b>
           ${flecha(bi, j, e.id, n, -1, "Subir", "↑")}${flecha(bi, j, e.id, n, 1, "Bajar", "↓")}</div>`; }).join("")}</div>
       <span class="m-fin"></span></section>`; }).join("")}</div>`;
 }
@@ -905,10 +918,17 @@ document.addEventListener("submit", ev => {
 
 // Generar: el plan pasa a Mis planes (como en el PC) y su enlace sale en una hoja allí. Si falta algo, lo dice el
 // diálogo del editor.
-acc.mGenerar = async () => {
-  const plan = await planParaGenerar();
+acc.mGenerar = async b => {
+  b.disabled = true;   // doble toque: un solo enlace (como en el PC)
+  // Y el segundo toque no cierra la hoja, cuyo «Cerrar» sale en el mismo sitio (Android real, S2): 600 ms sin toques en ella.
+  const tragar = e => { if (e.target.closest?.("#capa")) { e.stopImmediatePropagation(); e.preventDefault(); } };
+  addEventListener("click", tragar, true);
+  setTimeout(() => removeEventListener("click", tragar, true), 600);
+  let plan;
+  try { plan = await planParaGenerar(); } finally { b.disabled = false; }
   if (!plan) return;
   guardar(guardarGenerado(ed, plan, hoy(), nube?.yo));
+  v.prov = null;
   m.p = "planes";
   m.abierto = plan.id;
   m.ej = null;
@@ -1229,9 +1249,9 @@ function pantEquipo() {
       <button class="btn alt sm" data-a="anular" data-cod="${esc(x.codigo)}" ${caducado(x) ? "data-caducado" : ""}>${caducado(x) ? "Borrar" : "Anular"}</button></div>`).join("");
   const cuerpo = !c ? '<p class="m-vacio">Cargando…</p>'
     : c.error ? '<p class="m-error">No se ha podido cargar el equipo. Comprueba la conexión.</p><button class="btn alt" data-a="mEquipo">Reintentar</button>'
-    : `<div class="m-lista">${c.miembros.map(x => `<div class="m-li"><span class="g"><b>${esc(x.nombre)}${x.usuario === nube.yo ? " · tú" : ""}</b>
+    : `<div class="m-lista">${c.miembros.map(x => `<div class="m-li m-mi"><span class="g"><b>${esc(x.nombre)}${x.usuario === nube.yo ? " · tú" : ""}</b>
         <small>${x.rol === "admin" ? "Admin" : "Miembro"} · desde el ${fechaTs(x.alta)}</small></span>
-        ${admin && x.usuario !== nube.yo ? `<button class="btn alt sm" data-a="quitar" data-u="${x.usuario}">Quitar</button>` : ""}</div>`).join("")}</div>
+        ${admin && x.usuario !== nube.yo ? `<span class="m-bts">${botonesMiembro(x)}</span>` : ""}</div>`).join("")}</div>
       ${admin ? `<p class="m-grp">Invitar a alguien</p>
         <p class="note">Se lo pasas en persona o por WhatsApp y con él crea su cuenta. Sirve una vez y caduca a los 7 días.</p>
         <button class="btn" data-a="invitar">Crear código</button>
