@@ -1,36 +1,31 @@
 // La biblioteca en Excel (maqueta de Iris, aprobada por Basti el 2026-12-09), sin la librería: qué filas salen al
 // descargar, qué pasa con cada fila al subir y cómo queda la biblioteca. excel.js lee y escribe el .xlsx (ExcelJS).
 // Columnas A-I y el id en la J, oculta: empareja cada fila con su ejercicio aunque cambie el nombre.
-import { TOPES, largo, normal, urlVideo, nuevaFicha, alternativas } from "../app/nucleo.js?v=0.3.0";
-import { ZONAS, SIN_ZONA, REG_DE_ZONA, entradaDe, conBase, ponerFicha } from "../app/biblioteca.js?v=0.3.0";
+import { TOPES } from "../libre/nucleo/formato.js?v=0.4.0";
+import { urlVideo, alternativas } from "../libre/nucleo/edicion.js?v=0.4.0";
+import { nuevaFicha } from "./clientes.js?v=0.4.0";
+import { ZONAS, SIN_ZONA, REG_DE_ZONA, entradaDe, conBase, ponerFicha, REG_HOJA, MAX_REPS, MAX_VIDEO,
+  segundosDe } from "../libre/nucleo/biblioteca.js?v=0.4.0";
+import { largo, normal } from "../libre/comun/texto.js?v=0.4.0";
+import { minSeg } from "../libre/comun/fechas.js?v=0.4.0";
 
+// REG_HOJA, los topes y segundosDe son también de la ficha del editor: están en libre/nucleo/biblioteca.js.
+export { REG_HOJA, MAX_REPS, MAX_VIDEO, segundosDe };
 export const COLUMNAS = ["Nombre", "Zona", "Se registra con", "Vídeo", "Indicaciones", "Alternativas", "Series", "Reps", "Descanso", "id"];
-export const REG_HOJA = { srp: "Peso y reps", t: "Tiempo", chk: "Casilla" };
 export const MAX_FILAS = 1000;
-export const MAX_REPS = 40, MAX_VIDEO = 300;   // caracteres de Reps (o duración) y de Vídeo, en el Excel y en los campos
 
 const orden = new Intl.Collator("es");
 const celda = x => (x == null ? "" : String(x).trim());
-const mss = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 // En la columna Reps: la duración si se registra con tiempo; si no, las repeticiones.
 const claveReps = reg => (reg === "t" ? "desc" : "reps");
 const vivas = bib => Object.entries(bib).filter(([, f]) => !f.archivada && f.n.trim());
-
-// Descanso escrito en la hoja → segundos: «1:30», «90», «90 s» o un número. Vacío → undefined; otra cosa → NaN.
-export function segundosDe(x) {
-  if (typeof x === "number") return Number.isInteger(x) && x >= 0 ? x : NaN;
-  const s = celda(x);
-  if (!s) return undefined;
-  const m = /^(\d+):([0-5]\d)$/.exec(s) ?? /^(\d+)\s*s?$/.exec(s);
-  return !m ? NaN : m[2] !== undefined ? Number(m[1]) * 60 + Number(m[2]) : Number(m[1]);
-}
 
 // Una fila por ejercicio visible, por orden alfabético: lo que lleva el Excel que se descarga.
 export function filasParaHoja(bib) {
   return vivas(bib).sort((a, b) => orden.compare(a[1].n, b[1].n)).map(([id, f]) => {
     const def = f.def ?? {}, alt = alternativas(bib, f);
     return [f.n, ZONAS[f.zona] ?? "", REG_HOJA[f.reg], f.vid ?? "", f.nota ?? "", alt.map(a => bib[a].n).join(", "),
-      def.series ?? "", def[claveReps(f.reg)] ?? "", def.des != null ? mss(def.des) : "", id];
+      def.series ?? "", def[claveReps(f.reg)] ?? "", def.des != null ? minSeg(def.des) : "", id];
   });
 }
 

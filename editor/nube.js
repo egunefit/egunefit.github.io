@@ -1,8 +1,9 @@
 // Editor ↔ filas de la tabla `datos` de Supabase (una fila por ficha, pauta, cliente, plan y borrador). Sin red:
 // la parte que habla con Supabase (red.js) y el editor usan esto para saber qué subir, qué aplicar de lo que baja y
 // qué choca con un cambio propio sin subir.
-import { editorVacio, migrarEditor, esObjeto } from "../app/nucleo.js?v=0.3.0";
-import { esBase } from "../app/biblioteca.js?v=0.3.0";
+import { esObjeto } from "../libre/nucleo/formato.js?v=0.4.0";
+import { editorVacio, migrarEditor } from "./clientes.js?v=0.4.0";
+import { esBase } from "../libre/nucleo/biblioteca.js?v=0.4.0";
 
 // Dónde vive cada tipo en el editor: en un objeto por id (mapa) o en una lista (con cómo se saca su id).
 // Un plan generado es una fila por revisión.
@@ -36,7 +37,7 @@ export function filasCambiadas(antes, despues) {
   return filas;
 }
 
-// Forma mínima de `datos` por tipo (lo que editor.js y validarEditor necesitan, sin exigir el formato actual: lo de
+// Forma mínima de `datos` por tipo (lo que el editor y validarEditor necesitan, sin exigir el formato actual: lo de
 // antes lo migra migrarEditor). Una fila de otra versión que no la cumpla se salta.
 const FORMA = {
   ficha: (d, id) => esObjeto(d) && (esBase(id) || typeof d.n === "string" && typeof d.reg === "string"),
