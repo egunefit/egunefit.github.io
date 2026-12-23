@@ -1,15 +1,21 @@
 // App del cliente. Pantallas de la maqueta de Iris: C1-C8 y E1-E5. La lógica sin pantallas está en web/libre/nucleo/.
-import { ErrorPlan, ErrorVersion, migrarEstado, DESCANSO, TOPES, validarEstado } from "../nucleo/formato.js?v=0.4.0";
-import { deEnlace } from "../nucleo/enlace.js?v=0.4.0";
-import { leerArchivo, exportarCopia, exportarTabla } from "../nucleo/archivo.js?v=0.4.0";
-import { comparar, diferencias, aplicarPlan, estadoVacio, registrar, tiempoDe, idPropio, cuenta } from "../nucleo/estado.js?v=0.4.0";
-import { idYouTube, urlVideo } from "../nucleo/edicion.js?v=0.4.0";
-import { ZONAS, BIBLIOTECA, buscarEjercicio, sinonimoDe, zonaDe, entradaDe, palabras } from "../nucleo/biblioteca.js?v=0.4.0";
-import { normal, unir, esc, plural, coma } from "../comun/texto.js?v=0.4.0";
-import { isoDe, deIso, formatear, minSeg } from "../comun/fechas.js?v=0.4.0";
+import { ErrorPlan, ErrorVersion, migrarEstado, DESCANSO, TOPES, validarEstado } from "../nucleo/formato.js?v=0.5.0";
+import { deEnlace } from "../nucleo/enlace.js?v=0.5.0";
+import { leerArchivo, exportarCopia, exportarTabla } from "../nucleo/archivo.js?v=0.5.0";
+import { comparar, diferencias, aplicarPlan, estadoVacio, registrar, idPropio, cuenta, recientes, registroDe, fichaDe,
+  actualDe, seriesDe, cambiaSeries, segDe, repsDe, rellenoDe, estaHecho, diaQueToca, textoSesion } from "../nucleo/estado.js?v=0.5.0";
+import { idYouTube, urlVideo } from "../nucleo/edicion.js?v=0.5.0";
+import { ZONAS, BIBLIOTECA, buscarEjercicio, sinonimoDe, zonaDe, entradaDe, palabras } from "../nucleo/biblioteca.js?v=0.5.0";
+import { normal, unir, plural, coma } from "../comun/texto.js?v=0.5.0";
+import { isoDe, deIso, esFecha, formatear, minSeg, duracion } from "../comun/fechas.js?v=0.5.0";
+import { esc, html, pon } from "../comun/html.js?v=0.5.0";
 
-// Lo propio de cada app (Go: app/go.js), que llega por arrancar. corto(texto) da el enlace largo de uno corto (null si
-// no es corto) o lanza SinCorto; privacidad(sec) da las secciones de la pantalla de privacidad.
+// Lo propio de cada app (Go: app/go.js; Libre: libre.js), que llega por arrancar (ADR 0074). Su HTML llega marcado
+// (html`…` de comun/html.js). nombre: el del icono;
+// logo: HTML de las pantallas de llegada; contacto: HTML de la tarjeta de Ajustes; privacidad(sec): las secciones de
+// su pantalla; llegada: HTML de E1 que dice cómo llega el plan; reenviar: HTML de la línea de E2 para pedirlo otra
+// vez (líneas de «Qué puedes hacer»). Opcionales: aviso, HTML de una línea fija en E1 y C1; corto(texto) da el enlace largo de uno corto (null si no es corto) y noAbre(error, otra)
+// pinta su pantalla si el error es suyo (true) o no (false).
 let rama = {};
 
 const CLAVE = document.documentElement.dataset.claves;   // el prefijo lo pone cada index.html (Go: plan-entreno)
@@ -26,7 +32,7 @@ const vista = new URLSearchParams(location.search).has("vista");
 
 // Manifiesto solo fuera de iOS: Android lo necesita (con start_url) para instalar la app; en iPhone, sin él, el icono
 // abre la dirección con la que se instaló, con el plan en el # (pruebas/egunefit, prueba 2).
-if (!ios) document.head.insertAdjacentHTML("beforeend", '<link rel="manifest" href="manifest.webmanifest">');
+if (!ios) pon(document.head, html`<link rel="manifest" href="manifest.webmanifest">`, "beforeend");
 // abrir sin cobertura (sw.js); sin él, la app va igual. updateViaCache "none": sw.js solo importa archivos.js y
 // sw-base.js, y un cambio en ellos debe verse aunque Pages los tenga en su caché de 10 min
 navigator.serviceWorker?.register("sw.js", { updateViaCache: "none" }).catch(() => {});
@@ -47,11 +53,6 @@ addEventListener("beforeinstallprompt", ev => {
 });
 addEventListener("appinstalled", () => { ponerInstalar({ instalada: true }); pedirInstalar = null; });
 
-// Logo de las pantallas de llegada: el glifo de la marca (Iris, 008-pwa-entreno/logo/v01-iconos/app/glifo.svg).
-const LOGO = `<div class="logo" aria-hidden="true"><svg viewBox="18 18 64 64">
-  <path d="M38 26 H26 V74 H38 M62 26 H74 V74 H62" fill="none" stroke="#e8efe9" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
-  <circle cx="50" cy="50" r="10" fill="#f2b705"/></svg></div>`;
-
 // Ajustes de este móvil, fuera del estado (no viajan en la copia). tema: "" (sistema), "claro" u "oscuro"; se
 // aplica antes de pintar en tema.js.
 const AJUSTES = CLAVE + "-ajustes";
@@ -64,9 +65,9 @@ const leerAjustes = () => {
 let ajustes = leerAjustes();
 const ponerAjuste = (k, v) => { ajustes = { ...ajustes, [k]: v }; try { if (!vista) localStorage.setItem(AJUSTES, JSON.stringify(ajustes)); } catch { /* vale hasta cerrar */ } };
 const ponerTema = t => globalThis.aplicarTema?.(t);
-const VERSION = "0.4.0";   // SemVer: cambiarla al publicar (README, «Estado»)
+const VERSION = "0.5.0";   // SemVer: cambiarla al publicar (README, «Estado»)
 // Rueda de Ajustes (Iris): forma de Lucide «settings» (ISC), 24 px en un toque de 44.
-const RUEDA = `<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+const RUEDA = html`<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
   <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/>
   <circle cx="12" cy="12" r="3"/></svg>`;
 
@@ -152,9 +153,9 @@ function alCambiarFuera() {
 }
 
 // arriba = false: repintar sin mover el scroll (al marcar una serie).
-function pintar(html, acciones = {}, arriba = true) {
+export function pintar(h, acciones = {}, arriba = true) {
   cerrarHoja();
-  app.innerHTML = html;
+  pon(app, h);
   conectar(app, acciones);
   if (arriba) scrollTo(0, 0);
 }
@@ -164,8 +165,8 @@ function conectar(raiz, acciones) {
   for (const b of raiz.querySelectorAll("[data-a]")) b.onclick = () => { releer(); acciones[b.dataset.a](b); };
 }
 
-function abrirHoja(html, acciones) {
-  hoja.innerHTML = html;
+function abrirHoja(h, acciones) {
+  pon(hoja, h);
   conectar(hoja, acciones);
   // Nombre de la hoja para el lector: su título.
   const titulo = hoja.querySelector("h2");
@@ -210,7 +211,7 @@ async function inicio() {
       ({ plan, largo } = await abrirEnlace(location.hash));
     } catch (e) {
       if (e instanceof ErrorPlan) return pantallaIncompleto(e);
-      if (e instanceof SinCorto) return pantallaSinCorto(e.message, inicio);
+      if (rama.noAbre?.(e, inicio)) return;
       throw e;
     }
     // El corto, cambiado por el largo: el icono del iPhone y las recargas ya no dependen de Supabase.
@@ -248,38 +249,21 @@ async function pegado(texto) {
     ({ plan } = await abrirEnlace(texto));
   } catch (e) {
     if (e instanceof ErrorPlan) return pantallaIncompleto(e);
-    if (e instanceof SinCorto) return pantallaSinCorto(e.message, () => pegado(texto));
+    if (rama.noAbre?.(e, () => pegado(texto))) return;
     throw e;
   }
   llega(plan, true);
 }
 
-// ---------- Enlace corto: el plan cifrado está en Supabase (abrir_enlace, sin sesión) ----------
-
-// Mensaje "red" (sin conexión o Supabase sin responder, p. ej. pausado) o "caducado" (más de 30 días, o no existe).
-export class SinCorto extends Error {}
-
-// Plan de un enlace largo o corto; del corto, también el texto del largo (largo).
+// Plan de un enlace largo o, si la rama los tiene, corto; del corto, también el texto del largo (largo).
 async function abrirEnlace(texto) {
   const largo = await rama.corto?.(texto) ?? null;
   return { plan: await deEnlace(largo ?? texto), largo };
 }
 
-// E6 · Enlace corto que no abre. otra: volver a intentarlo.
-function pantallaSinCorto(motivo, otra) {
-  const red = motivo === "red";
-  pintar(`<div class="center">
-    <h1 class="big">${red ? "No se ha podido abrir el plan" : "Este enlace ha caducado"}</h1>
-    <p>${red ? "Comprueba que tienes conexión e inténtalo otra vez. Si sigue sin abrir, pide que te lo reenvíen."
-      : "Los enlaces del plan duran 30 días. Pide que te lo reenvíen."}</p>
-    ${red ? '<button class="mbtn" data-a="otra">Intentar otra vez</button>' : ""}
-    ${estado.plan ? `<button class="mbtn${red ? " alt" : ""}" data-a="volver">Volver a mi plan</button>` : ""}
-    ${estado.plan ? '<p class="note c">Tu plan actual y tu historial no se han tocado.</p>' : ""}
-  </div>`, {
-    otra,
-    volver: () => { history.replaceState(null, "", location.pathname + location.search); pantallaPlan(); },
-  });
-}
+// Para las pantallas de las ramas (E6 de Go): si hay plan guardado y volver a él quitando el enlace del #.
+export const hayPlan = () => !!estado.plan;
+export function volverAlPlan() { history.replaceState(null, "", location.pathname + location.search); pantallaPlan(); }
 
 // .plan o copia elegidos por el cliente. Si no sirve, E4 (no se toca nada).
 $("archivo").onchange = async ev => {
@@ -312,44 +296,48 @@ function resumenDia(d) {
   return `${d.n}: ${unir(partes)}.`;
 }
 
+// Un plan de Libre puede no tener nombre (ADR 0077): entonces es «Mi plan».
+const planDe = p => (p.cli.trim() ? html`Plan de ${esc(p.cli)}` : "Mi plan");
+
 // C1 · Abrir el enlace (Android, o la app instalada en iPhone)
 function pantallaGuardar(plan) {
-  pintar(`<div class="center">
-    ${LOGO}
+  pintar(html`<div class="center">
+    ${rama.logo}
     <div><h1 class="big">Tu plan de entreno</h1></div>
     <div class="card">
-      <div class="row"><span>Para</span><b>${esc(plan.cli)}</b></div>
+      ${plan.cli.trim() ? html`<div class="row"><span>Para</span><b>${esc(plan.cli)}</b></div>` : ""}
       <div class="row"><span>Revisado</span><b>${fecha(plan.fecha)}</b></div>
       <div class="row"><span>Contenido</span><b>${resumenPlan(plan)}</b></div>
     </div>
     <button class="mbtn" data-a="guardar">${vista ? "Ver el plan" : "Guardar mi plan"}</button>
-    ${vista ? "" : '<p class="note c">Se guarda solo en este móvil. Nadie más lo ve.</p>'}
-    ${plan.dias[0] ? `<p class="note c">${esc(resumenDia(plan.dias[0]))}</p>` : ""}
+    ${vista ? "" : html`<p class="note c">Se guarda solo en este móvil. Nadie más lo ve.</p>`}
+    ${plan.dias[0] ? html`<p class="note c">${esc(resumenDia(plan.dias[0]))}</p>` : ""}
+    ${rama.aviso ?? ""}
   </div>`, { guardar: () => usar(plan) });
 }
 
 // Pasos a mano (C1c), cuando Chrome no ofrece su diálogo. La línea de WhatsApp sale siempre: no se detecta bien.
-const PASOS_ANDROID = `<div class="note whatsapp">¿Lo abriste desde WhatsApp? Toca <b>⋮</b> arriba y elige <b>Abrir en Chrome</b>.</div>
+const pasosAndroid = () => html`<div class="note whatsapp">¿Lo abriste desde WhatsApp? Toca <b>⋮</b> arriba y elige <b>Abrir en Chrome</b>.</div>
   <div class="steps">
     <div><span>Toca el menú <span class="ico" aria-hidden="true">⋮</span>, arriba a la derecha.</span></div>
     <div><span>Elige <b>Instalar app</b> o <b>Añadir a pantalla de inicio</b>.</span></div>
-    <div><span>Abre <b>EguneFit</b> desde el icono.</span></div>
+    <div><span>Abre <b>${rama.nombre}</b> desde el icono.</span></div>
   </div>`;
 
 // C1b / C1c · Plan guardado, con el aviso de instalar (Android sin instalar). El plan ya está guardado.
 function pantallaGuardado() {
   const plan = estado.plan;
-  pintar(`<div class="center">
+  pintar(html`<div class="center">
       <div class="logo ok" aria-hidden="true">✓</div>
-      <div><div class="note">Plan de ${esc(plan.cli)} · ${fecha(plan.fecha)} · ${plural(plan.dias.length, "día", "días")}</div>
+      <div><div class="note">${planDe(plan)} · ${fecha(plan.fecha)} · ${plural(plan.dias.length, "día", "días")}</div>
         <h1 class="big">Plan guardado</h1></div>
       <p>Ya puedes entrenar desde aquí, también sin conexión.</p>
       <button class="mbtn" data-a="empezar">Empezar</button>
     </div>
-    ${avisarInstalar() ? `<div class="card instalar"><b>Instálala para abrirla como una app</b>
+    ${avisarInstalar() ? html`<div class="card instalar"><b>Instálala para abrirla como una app</b>
       ${pedirInstalar
-        ? '<div class="note">Un icono en tu pantalla de inicio, sin buscar el enlace. Tu plan ya está dentro.</div><button class="mbtn alt" data-a="instalar">Instalar</button>'
-        : `<div class="note">Un icono en tu pantalla de inicio. Tu plan ya está dentro.</div>${PASOS_ANDROID}`}
+        ? html`<div class="note">Un icono en tu pantalla de inicio, sin buscar el enlace. Tu plan ya está dentro.</div><button class="mbtn alt" data-a="instalar">Instalar</button>`
+        : html`<div class="note">Un icono en tu pantalla de inicio. Tu plan ya está dentro.</div>${pasosAndroid()}`}
       <button class="lnk ahora" data-a="ahora">Ahora no</button>
     </div>` : ""}`, {
     empezar: () => pantallaPlan(),
@@ -361,7 +349,7 @@ function pantallaGuardado() {
 // Diálogo de Chrome si lo ofrece; si no, los pasos en una hoja. Cada beforeinstallprompt sirve una sola vez.
 async function instalar(repintar) {
   if (!pedirInstalar) {
-    return abrirHoja(`<h2 class="big">Instala EguneFit</h2>${PASOS_ANDROID}
+    return abrirHoja(html`<h2 class="big">Instala ${rama.nombre}</h2>${pasosAndroid()}
       <button class="mbtn" data-a="ok">Entendido</button>`, { ok: cerrarHoja });
   }
   const ev = pedirInstalar;
@@ -375,7 +363,7 @@ async function instalar(repintar) {
 // siguiente. Se calcula al abrir, para que no salga a mitad del entreno.
 let hitoInstalar = 0;
 const franjaInstalar = () => avisarInstalar() && hitoInstalar > (leerInstalar().cerrado ?? 0)
-  ? `<div class="card franja"><b>Instala EguneFit en tu pantalla de inicio</b>
+  ? html`<div class="card franja"><b>Instala ${rama.nombre} en tu pantalla de inicio</b>
       <button class="mbtn alt" data-a="instalar">Instalar</button>
       <button class="x" data-a="cerrarFranja" aria-label="Cerrar">✕</button></div>`
   : "";
@@ -392,21 +380,21 @@ const calcularCopia = () => {
   avisarCopia = !vista && sin >= SIN_COPIA && (total < cerrada || total >= cerrada + SIN_COPIA);
 };
 const franjaCopia = () => avisarCopia
-  ? `<div class="card franja"><b>Haz una copia de tu historial</b>
+  ? html`<div class="card franja"><b>Haz una copia de tu historial</b>
       <button class="mbtn alt" data-a="copiaFranja">Exportar copia</button>
       <button class="x" data-a="cerrarCopia" aria-label="Cerrar">✕</button></div>`
   : "";
 
 // C2 · Instalar en iPhone (Safari sin instalar: no se guarda nada aquí)
 function pantallaInstalar(plan) {
-  pintar(`<div class="center">
-    <div class="note">Plan de ${esc(plan.cli)} · ${fecha(plan.fecha)} · ${plural(plan.dias.length, "día", "días")}</div>
+  pintar(html`<div class="center">
+    <div class="note">${planDe(plan)} · ${fecha(plan.fecha)} · ${plural(plan.dias.length, "día", "días")}</div>
     <h1 class="big">Tu plan está listo. Primero, instálala</h1>
     <p>En iPhone, si no la añades a la pantalla de inicio, Safari puede borrar tu plan y tu historial tras unos días sin abrirla.</p>
     <div class="steps">
       <div><span>Toca <span class="ico" aria-hidden="true">⬆</span> Compartir, abajo en Safari.</span></div>
       <div><span>Elige <b>Añadir a pantalla de inicio</b>.</span></div>
-      <div><span>Abre <b>EguneFit</b> desde el icono. Tu plan ya estará dentro.</span></div>
+      <div><span>Abre <b>${rama.nombre}</b> desde el icono. Tu plan ya estará dentro.</span></div>
     </div>
     <button class="mbtn alt" data-a="seguir">Seguir en Safari</button>
     <p class="note c">Funciona, pero tu historial puede borrarse.</p>
@@ -422,20 +410,16 @@ function pantallaInstalar(plan) {
 // E1 · Sin plan, o «Abrir un plan nuevo» con plan (desde E2 y, más adelante, C8)
 function pantallaPegar() {
   const conPlan = !!estado.plan;
-  pintar(`<div class="center">
-    ${conPlan ? "" : LOGO}
+  pintar(html`<div class="center">
+    ${conPlan ? "" : rama.logo}
     <h1 class="big">${conPlan ? "Abrir un plan nuevo" : "Aún no tienes plan"}</h1>
-    <p>Te lo envían como un enlace por WhatsApp o correo.</p>
-    <div class="steps">
-      <div><span>En el chat, mantén pulsado el enlace y elige <b>Copiar</b>.</span></div>
-      <div><span>Pégalo abajo y toca <b>Abrir mi plan</b>.</span></div>
-    </div>
+    ${rama.llegada}
     <div><label class="lbl" for="enlace">Enlace de tu plan</label>
       <input class="inp" id="enlace" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://…/#p1…"></div>
     <button class="mbtn" data-a="abrir">Abrir mi plan</button>
     <button class="mbtn alt" data-a="archivo">Abrir archivo .plan</button>
-    ${conPlan ? '<button class="mbtn alt" data-a="volver">Volver a mi plan</button>'
-      : '<p class="note c">¿Cambias de móvil? <button class="lnk" data-a="archivo">Importar copia</button></p>'}
+    ${conPlan ? html`<button class="mbtn alt" data-a="volver">Volver a mi plan</button>`
+      : html`<p class="note c">¿Cambias de móvil? <button class="lnk" data-a="archivo">Importar copia</button></p>${rama.aviso ?? ""}`}
   </div>`, {
     abrir: () => {
       const texto = $("enlace").value.trim();
@@ -450,15 +434,14 @@ function pantallaPegar() {
 // E2 · Enlace incompleto: nunca se guarda un plan a medias
 function pantallaIncompleto(error) {
   const nueva = error instanceof ErrorVersion;   // plan de una versión más nueva: no está cortado
-  pintar(`<div class="center">
-    <h1 class="big">${nueva ? "Este plan es más nuevo que la app" : "Este enlace está incompleto"}</h1>
+  pintar(html`<div class="center">
+    <h1 class="big">${nueva ?"Este plan es más nuevo que la app" : "Este enlace está incompleto"}</h1>
     <p>${nueva ? esc(error.message) : "Se ha cortado al copiarlo o al reenviarlo, y no se puede leer el plan."}</p>
     <div class="card" style="display:grid;gap:4px"><b>Qué puedes hacer</b>
-      ${nueva ? "<div>Cierra la app y vuelve a abrirla para actualizarla.</div>" : `<div>Vuelve a tocar el enlace en el mensaje original.</div>
-      <div>O pide que te lo reenvíen o que te manden el archivo <code>.plan</code>.</div>`}</div>
+      ${nueva ? html`<div>Cierra la app y vuelve a abrirla para actualizarla.</div>` : rama.reenviar}</div>
     <button class="mbtn" data-a="pegar">Pegar el enlace otra vez</button>
     <button class="mbtn alt" data-a="archivo">Abrir archivo .plan</button>
-    ${estado.plan ? '<p class="note c">Tu plan actual y tu historial no se han tocado.</p>' : ""}
+    ${estado.plan ? html`<p class="note c">Tu plan actual y tu historial no se han tocado.</p>` : ""}
   </div>`, { pegar: pantallaPegar, archivo: elegirArchivo });
 }
 
@@ -466,13 +449,13 @@ function pantallaIncompleto(error) {
 function hojaNuevo(plan) {
   const d = diferencias(estado.plan, plan);
   const lineas = [
-    d.entran.length && `<div><b class="okc">+</b><span>${esc(d.entran.join(", "))}</span></div>`,
-    d.salen.length && `<div><b class="warn">−</b><span>${esc(d.salen.join(", "))}</span></div>`,
-    d.pesos.length && `<div><b>~</b><span>${esc(d.pesos.map(p => `${p.n}: empieza en ${p.peso} kg`).join(" · "))}</span></div>`,
+    d.entran.length && html`<div><b class="okc">+</b><span>${esc(d.entran.join(", "))}</span></div>`,
+    d.salen.length && html`<div><b class="warn">−</b><span>${esc(d.salen.join(", "))}</span></div>`,
+    d.pesos.length && html`<div><b>~</b><span>${esc(d.pesos.map(p => `${p.n}: empieza en ${p.peso} kg`).join(" · "))}</span></div>`,
   ].filter(Boolean);
-  abrirHoja(`<h2 class="big">Plan nuevo</h2>
+  abrirHoja(html`<h2 class="big">Plan nuevo</h2>
     <div class="note">Revisión ${plan.rev} · ${fecha(plan.fecha)} (tienes la del ${fecha(estado.plan.fecha)})</div>
-    <div class="diff">${lineas.join("") || "<div>Mismos ejercicios: cambian indicaciones o pautas.</div>"}</div>
+    <div class="diff">${lineas.length ? lineas : html`<div>Mismos ejercicios: cambian indicaciones o pautas.</div>`}</div>
     <div class="presc">Tu historial y tus pesos se conservan.</div>
     <button class="mbtn" data-a="usar">Usar el plan nuevo</button>
     <button class="mbtn alt" data-a="no">Ahora no</button>`, { usar: () => usar(plan), no: cerrarHoja });
@@ -480,7 +463,7 @@ function hojaNuevo(plan) {
 
 // E3 · Llega un plan anterior (solo pegado o abierto a propósito)
 function hojaAnterior(plan) {
-  abrirHoja(`<h2 class="big">Este plan es anterior al tuyo</h2>
+  abrirHoja(html`<h2 class="big">Este plan es anterior al tuyo</h2>
     <div class="note">Este enlace es la revisión ${plan.rev} (${fecha(plan.fecha)}). Tú ya tienes la revisión ${estado.plan.rev} (${fecha(estado.plan.fecha)}).</div>
     <div class="presc">Seguramente has abierto un mensaje viejo. Tu plan actual sigue igual.</div>
     <button class="mbtn" data-a="no">Quedarme con el mío</button>
@@ -489,8 +472,9 @@ function hojaAnterior(plan) {
 
 // Plan de otro cliente: se pide confirmación; si se usa, el historial se conserva (no se borra nada).
 function hojaOtro(plan) {
-  abrirHoja(`<h2 class="big">Este plan es para ${esc(plan.cli)}</h2>
-    <div class="note">El plan que tienes ahora es de ${esc(estado.plan.cli)}.</div>
+  const de = p => (p.cli.trim() ? html`de ${esc(p.cli)}` : "otro");
+  abrirHoja(html`<h2 class="big">${plan.cli.trim() ? html`Este plan es para ${esc(plan.cli)}` : "Este es otro plan"}</h2>
+    <div class="note">El plan que tienes ahora es ${de(estado.plan)}.</div>
     <div class="presc">Si no es tuyo, no lo uses. Si lo usas, sustituye al plan actual; el historial se conserva.</div>
     <button class="mbtn" data-a="no">Quedarme con el mío</button>
     <button class="mbtn alt" data-a="usar">Usar este plan</button>`, { no: cerrarHoja, usar: () => usar(plan) });
@@ -501,31 +485,30 @@ function hojaOtro(plan) {
 const COPIA_ANTIGUA = 30;   // días: a partir de aquí, recordatorio en C8
 const sesiones = (e, desde = "") => new Set(e.registros.filter(r => cuenta(r) && r.fecha > desde).map(r => r.fecha)).size;
 const diasDesde = iso => Math.round((deIso(hoy()) - deIso(iso)) / 864e5);
-const esFecha = x => typeof x === "string" && /^\d{4}-\d\d-\d\d$/.test(x);
 
 // error: { archivo, ajeno } si el último archivo elegido no sirve (E4).
 function pantallaAjustes(error) {
   const n = sesiones(estado), dias = esFecha(estado.ultimaCopia) ? diasDesde(estado.ultimaCopia) : null;
   const ultima = dias == null
-    ? (n ? '<div class="note warn">Aún no has hecho ninguna copia</div>' : "")
-    : `<div class="note${dias >= COPIA_ANTIGUA ? " warn" : ""}">Última copia: ${dias < 1 ? "hoy" : dias === 1 ? "ayer" : `hace ${dias} días`}</div>`;
-  const e4 = error && `<div class="card grid aviso-e4"><b>No se ha podido abrir el archivo</b>
+    ? (n ? html`<div class="note warn">Aún no has hecho ninguna copia</div>` : "")
+    : html`<div class="note${dias >= COPIA_ANTIGUA ? " warn" : ""}">Última copia: ${dias < 1 ? "hoy" : dias === 1 ? "ayer" : `hace ${dias} días`}</div>`;
+  const e4 = error && html`<div class="card grid aviso-e4"><b>No se ha podido abrir el archivo</b>
     <div class="note">«${esc(error.archivo)}» ${error.ajeno ? "no es un plan ni una copia de EguneFit" : error.nueva ? "es de una versión más nueva: cierra y vuelve a abrir la app para actualizarla" : "está dañado o es de una versión que esta app no sabe leer"}.
       Busca la copia que exportaste desde «Exportar copia» o el archivo <code>.plan</code> que te enviaron.</div>
     <div class="note">Tu plan y tu historial actuales no se han tocado.</div>
     <button class="mbtn alt" data-a="archivo">Elegir otro archivo</button></div>`;
   // Orden (Iris): lo que protege los datos, lo del día a día y lo informativo.
-  const opcion = (v, t) => `<button aria-pressed="${ajustes.tema === v}" data-a="tema" data-v="${v}">${t}</button>`;
-  const inter = (k, t) => `<button class="sw" role="switch" aria-checked="${ajustes[k]}" data-a="inter" data-k="${k}"><span>${t}</span><i aria-hidden="true"></i></button>`;
-  pintar(`<button class="atras" data-a="volver">← ${estado.plan ? "Mi plan" : "Volver"}</button>
+  const opcion = (v, t) => html`<button aria-pressed="${ajustes.tema === v}" data-a="tema" data-v="${v}">${t}</button>`;
+  const inter = (k, t) => html`<button class="sw" role="switch" aria-checked="${ajustes[k]}" data-a="inter" data-k="${k}"><span>${t}</span><i aria-hidden="true"></i></button>`;
+  pintar(html`<button class="atras" data-a="volver">← ${estado.plan ? "Mi plan" : "Volver"}</button>
     <div class="ah"><h1>Ajustes</h1></div>
     ${e4 || ""}
-    ${avisarInstalar() ? `<div class="card franja"><b>Instala EguneFit en tu pantalla de inicio</b>
+    ${avisarInstalar() ? html`<div class="card franja"><b>Instala ${rama.nombre} en tu pantalla de inicio</b>
       <button class="mbtn alt" data-a="instalar">Instalar</button></div>` : ""}
     <div class="card grid"><b>Copia de seguridad</b>
       <div class="note">Plan + historial en un archivo. Guárdala en tu nube o envíatela por WhatsApp.</div>
       <button class="mbtn" data-a="exportar">Exportar copia</button>${ultima}</div>
-    ${n ? `<div class="card grid"><b>Tabla de tus entrenos</b>
+    ${n ? html`<div class="card grid"><b>Tabla de tus entrenos</b>
       <div class="note">Para verla en Excel o Google Sheets. No sirve para recuperar tus datos: para eso, la copia.</div>
       <button class="mbtn alt" data-a="tabla">Exportar tabla</button></div>` : ""}
     <div class="card grid"><b>Cambiar de móvil</b>
@@ -544,9 +527,7 @@ function pantallaAjustes(error) {
     <div class="card grid"><b>Privacidad</b>
       <button class="lnk" data-a="privacidad">Más información</button>
       <button class="mbtn peligro" data-a="borrar">Borrar mis datos de este móvil</button></div>
-    <div class="card grid"><b>Contacto</b>
-      <div class="note">Dudas sobre tus ejercicios: pregunta a quien te prepara el plan.</div>
-      <div class="note">Problemas con la app: escribe a <b class="sel">egunefit@gmail.com</b></div></div>
+    <div class="card grid"><b>Contacto</b>${rama.contacto}</div>
     <div class="card grid estado-app">
       <div class="row"><span>Sin conexión</span><span class="r"><span class="okc">Plan, registro y notas</span><br><span class="note">Los vídeos necesitan conexión</span></span></div>
       <div class="row" id="persistente" hidden><span>Datos protegidos del borrado</span><span></span></div>
@@ -576,8 +557,8 @@ function pantallaAjustes(error) {
 
 // Texto de privacidad por capas: resumen y «En detalle» (Mentor, 2026-12-01; genérico, sin datos de la clínica).
 function pantallaPrivacidad() {
-  const sec = (t, html) => `<section class="card priv"><h2 class="h5">${t}</h2>${html}</section>`;
-  pintar(`<button class="atras" data-a="volver">← Ajustes</button>
+  const sec = (t, cuerpo) => html`<section class="card priv"><h2 class="h5">${t}</h2>${cuerpo}</section>`;
+  pintar(html`<button class="atras" data-a="volver">← Ajustes</button>
     <div class="ah"><h1>Privacidad</h1></div>${rama.privacidad?.(sec) ?? ""}`, {
     volver: () => {
       pantallaAjustes();
@@ -622,9 +603,10 @@ const exportarCsv = () => compartir(new File([exportarTabla(estado, nombreDe)], 
 
 // Copia elegida con datos en el móvil: de quién es y de qué fecha, y confirmación (E4: nada se borra antes).
 function hojaCopia({ estado: copia, fecha: f }) {
-  const de = e => [e.plan ? `plan de ${esc(e.plan.cli)}` : "sin plan", plural(sesiones(e), "sesión", "sesiones")].join(" · ");
-  const ajena = copia.plan && estado.plan && copia.plan.cli !== estado.plan.cli;
-  abrirHoja(`${ajena ? `<div class="warn">Esta copia es de ${esc(copia.plan.cli)}, no de ${esc(estado.plan.cli)}.</div>` : ""}
+  const de = e => [!e.plan ? "sin plan" : e.plan.cli.trim() ? `plan de ${e.plan.cli}` : "mi plan", plural(sesiones(e), "sesión", "sesiones")].join(" · ");
+  const ajena = copia.plan && estado.plan && copia.plan.cli.trim() !== estado.plan.cli.trim();
+  const quien = p => esc(p.cli.trim() || "un plan sin nombre");
+  abrirHoja(html`${ajena ? html`<div class="warn">Esta copia es de ${quien(copia.plan)}, no de ${quien(estado.plan)}.</div>` : ""}
     <h2 class="big">¿Sustituir tus datos por esta copia?</h2>
     <div class="note">Copia${esFecha(f) ? ` del ${fecha(f)}` : ""}: ${de(copia)}.</div>
     <div class="note">En este móvil: ${de(estado)}.</div>
@@ -638,10 +620,10 @@ function hojaBorrar() {
   const n = sesiones(estado), copiaHoy = estado.ultimaCopia === hoy();
   const que = [estado.plan && "tu plan", n && plural(n, "sesión", "sesiones"), conNota().length && "tus notas"].filter(Boolean);
   const uno = que.length < 2 && (!que.length || estado.plan || n === 1);   // «Se borra» (tu plan, 1 sesión) o «Se borran»
-  abrirHoja(`<h2 class="big">¿Borrar tus datos de este móvil?</h2>
+  abrirHoja(html`<h2 class="big">¿Borrar tus datos de este móvil?</h2>
     <div class="note">Se borra${uno ? "" : "n"} ${unir(que) || "todo lo guardado"}. No se puede deshacer.</div>
-    ${copiaHoy ? '<div class="presc">Tienes una copia de hoy: con ella puedes recuperarlo todo.</div>'
-      : '<div class="presc">Antes, exporta una copia: es la única forma de recuperarlo.</div><button class="mbtn" data-a="copia">Exportar copia</button>'}
+    ${copiaHoy ? html`<div class="presc">Tienes una copia de hoy: con ella puedes recuperarlo todo.</div>`
+      : html`<div class="presc">Antes, exporta una copia: es la única forma de recuperarlo.</div><button class="mbtn" data-a="copia">Exportar copia</button>`}
     <button class="mbtn ${copiaHoy ? "" : "alt"}" data-a="no">No borrar</button>
     <button class="mbtn peligro" data-a="si">Borrar</button>`, {
     // exportar() repinta Ajustes: el foco, al «Borrar» nuevo, para que la hoja vuelva a él al cerrarse.
@@ -686,61 +668,25 @@ const hoy = () => {
   return s?.fecha < d && Date.now() - s.t < SIGUE ? s.fecha : d;
 };
 
-const regHoy = id => estado.registros.find(r => r.fecha === hoy() && r.id === id);
-// Ejercicio que se hace en lugar de `id`: el cambio de hoy, el fijo o el del plan.
-const actual = id => { const x = regHoy(id)?.por ?? estado.cambios[id] ?? id; return ficha(x) ? x : id; };   // sin ficha (plan o copia que ya no la trae): el del plan
+// Lo de rellenar y contar está en libre/nucleo/estado.js; aquí, con el estado y el día de hoy.
+const regHoy = id => registroDe(estado, hoy(), id);
+const actual = id => actualDe(estado, hoy(), id);
+const ficha = id => fichaDe(estado, id);
+const nSeries = e => seriesDe(estado, hoy(), e);
+const tiempo = e => segDe(estado, hoy(), e);
+const deLaPauta = (e, id) => rellenoDe(estado, hoy(), e, id);
+const hecho = e => estaHecho(estado, hoy(), e);
+const diaSugerido = () => diaQueToca(estado, hoy());
 const kg = n => `${coma(n)} kg`;   // espacio que no corta: «20 / kg» no se parte (Iris, 2026-11-29)
 // Vacío: undefined (Number("") daría 0: vaciar el peso lo dejaba en 0 kg).
 // Tope de 999 (kg, reps, series): «9e99» pasaba como número.
 const numero = v => { const n = String(v).trim() && Number(String(v).replace(",", ".")); return Number.isFinite(n) && n >= 0 ? Math.min(n, 999) : undefined; };
-// Series que tiene hoy el ejercicio (Basti, 2026-11-30: las fija el cliente en C4; los círculos de C3 marcan las
-// hechas): las de hoy, o las de su último día entrenado, o las de la pauta. Como reps, tiempo y peso: si la pauta
-// cambia sus series (ps: las de la pauta cuando el cliente puso las suyas), vuelven a las de la pauta.
-function nSeries(e) {
-  const r = regHoy(e.id);
-  if (r?.tot) return r.tot;
-  const id = actual(e.id);
-  const ult = estado.registros.filter(x => x.tot && (x.por ?? x.id) === id && x.ps === e.series && cuenta(x)).sort(recientes)[0];
-  return ult?.tot ?? e.series ?? 1;
-}
 // Nombre corto de un día del plan («Día A · Cuerpo completo» → «Día A»): pestañas, «atrás» y el `dia` del registro.
 const nombreDia = d => d?.n.split(" ·")[0];
 
-// Ficha de un ejercicio: la del plan o la de uno propio del cliente.
-const ficha = id => estado.plan.fichas[id] ?? estado.propios?.[id];
-
-// Tiempo (s) de un ejercicio de tiempo: el último que hizo el cliente con ese ejercicio (hoy incluido) o lo menos
-// de la pauta. Con series, es el de cada serie. Basti, 2026-11-24: que pueda subirlo para cumplir la progresión.
-// De otros días solo cuenta si se entrenó: tocar − y + sin hacerlo no sube el tiempo de mañana.
-// Si la fisio cambia la pauta, el historial anterior a esa revisión ya no rellena (desde, en libre/nucleo/estado.js).
-const conPautaActual = x => x.rev >= (estado.desde?.[x.id] ?? 0);
-
-function tiempo(e) {
-  const id = actual(e.id), h = hoy();
-  const ult = estado.registros.filter(x => x.seg && (x.por ?? x.id) === id && (x.fecha === h || cuenta(x)) && conPautaActual(x)).sort(recientes)[0];
-  return ult?.seg ?? tiempoDe(e.desc);
-}
 // Lo que suben − y + (y el botón de sumar del temporizador): minutos en cardio, segundos en lo corto.
 const salto = s => (s >= 120 ? 60 : 5);
 const extra = s => (s >= 120 ? 60 : 10);
-const duracion = s => (s >= 60 && s % 60 === 0 ? `${s / 60} min` : s < 60 ? `${s} s` : `${minSeg(s)} min`);
-
-// Reps con que viene relleno: las últimas que hizo el cliente en un día entrenado (Basti, 2026-11-29; antes, con reps
-// fijas, las de la fisio); con rango («8-12», doble progresión), dentro del rango (Basti, 2026-11-26). Sin historial,
-// las de la fisio (con rango, lo menos); también si la fisio cambió la pauta después (Basti, 2026-11-29).
-function repsDe(e, id) {
-  const rango = /(\d+)\s*(?:-|–|a)\s*(\d+)/.exec(e.reps ?? "");   // «8-12», «8–12» (autocorrector) o «8 a 12»
-  const ult = estado.registros.filter(x => x.reps != null && (x.por ?? x.id) === id && cuenta(x) && conPautaActual(x)).sort(recientes)[0];
-  if (!rango) return ult?.reps ?? (parseInt(e.reps, 10) || undefined);
-  const [min, max] = [+rango[1], +rango[2]].sort((a, b) => a - b);
-  return ult ? Math.min(Math.max(ult.reps, min), max) : min;
-}
-
-// Lo que viene relleno con la pauta (C4): peso actual del ejercicio que se hace (o de `id`), reps y tiempo.
-function deLaPauta(e, id = actual(e.id)) {
-  return { por: id !== e.id ? id : undefined, peso: estado.pesos[id], reps: repsDe(e, id),
-    seg: ficha(id)?.reg === "t" ? tiempo(e) || undefined : undefined };
-}
 
 // Mezcla cambios en el registro de hoy del ejercicio `e.id` (lo crea con la pauta si no existe) y guarda.
 function anotar(e, cambios, base) {
@@ -756,22 +702,6 @@ function anotar(e, cambios, base) {
   return true;
 }
 
-function hecho(e) {
-  const r = regHoy(e.id), f = ficha(actual(e.id));
-  if (r?.dolor) return true;   // «Me duele, paro» cierra el ejercicio de hoy
-  return f.reg === "chk" || f.reg === "t" && !e.series ? !!r?.hecho : (r?.series ?? 0) >= nSeries(e);
-}
-
-// Día que toca: el de hoy si ya se entrenó; si no, el siguiente al de la última sesión.
-function diaSugerido() {
-  const plan = estado.plan, conAlgo = estado.registros.filter(cuenta);
-  if (!conAlgo.length) return 0;
-  const ultima = conAlgo.reduce((a, r) => (r.fecha > a ? r.fecha : a), "");
-  const ids = new Set(conAlgo.filter(r => r.fecha === ultima).map(r => r.id));
-  const coinciden = plan.dias.map(d => d.bloques.flatMap(b => b.ej).filter(e => ids.has(e.id)).length);
-  const i = coinciden.indexOf(Math.max(...coinciden));
-  return ultima === hoy() ? i : (i + 1) % plan.dias.length;
-}
 
 // ---------- Sonido, vibración, pantalla encendida (como Entreno Sebas) ----------
 
@@ -845,9 +775,9 @@ function empezarCrono(e) {
   pantallaEncendida();
   const total = tiempo(e), mas = extra(total);
   tm = { e, total, fin: Date.now() + total * 1000, pausa: 0, iv: setInterval(tickCrono, 200), volver: document.activeElement };
-  crono.innerHTML = `<div class="sub">${esc(ficha(actual(e.id)).n)}</div><div class="grande" role="timer"></div><div class="sub total"></div>
+  pon(crono, html`<div class="sub">${esc(ficha(actual(e.id)).n)}</div><div class="grande" role="timer"></div><div class="sub total"></div>
     <div class="fila"><button class="mbtn" data-a="mas">+${duracion(mas)}</button></div>
-    <div class="fila"><button class="mbtn" data-a="pausa">Pausa</button><button class="mbtn" data-a="parar">Parar</button></div>`;
+    <div class="fila"><button class="mbtn" data-a="pausa">Pausa</button><button class="mbtn" data-a="parar">Parar</button></div>`);
   conectar(crono, {
     // Sumar tiempo en marcha (Basti, 2026-11-24): cuenta en lo que se guarda como hecho.
     mas: () => {
@@ -917,11 +847,11 @@ function alternarHecho(e, valor = !regHoy(e.id)?.hecho) {
 // con rango, su número): las de hoy o las que trae C4, en lugar del número o rango del principio («10 por lado» →
 // «12 por lado»).
 function repsCliente(e) {
-  const n = regHoy(e.id)?.reps ?? repsDe(e, actual(e.id));
+  const n = regHoy(e.id)?.reps ?? repsDe(estado, e, actual(e.id));
   return n == null || !e.reps ? e.reps : String(e.reps).replace(/^\d+(?:\s*(?:-|–|a)\s*\d+)?/, n);
 }
 
-// delCliente: series y reps del cliente (C3 y cabecera de C4); sin él, las de la fisio (su pauta de solo lectura).
+// delCliente: series y reps del cliente (C3); sin él, las de la fisio (cabecera y pauta de C4: ADR 0039).
 function pauta(e, ficha, conDescanso = true, delCliente = false) {
   const cli = delCliente && ficha.reg === "srp";
   const series = cli && e.series ? nSeries(e) : e.series, reps = cli ? repsCliente(e) : e.reps;
@@ -937,18 +867,18 @@ function pauta(e, ficha, conDescanso = true, delCliente = false) {
 // Vídeo en la lista del día, como en Entreno Sebas (Basti, 2026-11-24): se abre fuera (en el móvil, la app de YouTube).
 function enlaceVideo(f) {
   const url = urlVideo(f.vid);
-  return url ? `<div class="links"><a href="${esc(url)}" target="_blank" rel="noopener">▶ Vídeo</a></div>` : "";
+  return url ? html`<div class="links"><a href="${esc(url)}" target="_blank" rel="noopener">▶ Vídeo</a></div>` : "";
 }
 
 function tarjeta(e, d, j) {
   const plan = estado.plan, id = actual(e.id), f = ficha(id), r = regHoy(e.id);
-  const ref = `data-d="${d}" data-j="${j}"`;
-  const via = (id !== e.id ? `<div class="via">En lugar de ${esc(plan.fichas[e.id].n)}${estado.cambios[e.id] ? "" : " · solo hoy"}</div>` : "")
-    + (r?.dolor ? '<div class="via">Parado por dolor</div>' : "");
+  const ref = html`data-d="${d}" data-j="${j}"`;
+  const via = [id !== e.id ? html`<div class="via">En lugar de ${esc(plan.fichas[e.id].n)}${estado.cambios[e.id] ? "" : " · solo hoy"}</div>` : "",
+    r?.dolor ? html`<div class="via">Parado por dolor</div>` : ""];
   if (f.reg === "chk") {
     const kgChk = estado.pesos[id], nota = [pauta(e, f), kgChk != null && kg(kgChk)].filter(Boolean).join(" · ");
-    return `<div class="card"><button class="cm exb" data-a="hecho" ${ref} aria-pressed="${!!r?.hecho}"><span class="cb" aria-hidden="true">✓</span>
-      <span class="tx">${esc(f.n)}${nota ? ` <span class="note">${esc(nota)}</span>` : ""}</span></button>${via}${enlaceVideo(f)}</div>`;
+    return html`<div class="card"><button class="cm exb" data-a="hecho" ${ref} aria-pressed="${!!r?.hecho}"><span class="cb" aria-hidden="true">✓</span>
+      <span class="tx">${esc(f.n)}${nota ? html` <span class="note">${esc(nota)}</span>` : ""}</span></button>${via}${enlaceVideo(f)}</div>`;
   }
   const peso = estado.pesos[id], seg = f.reg === "t" ? tiempo(e) : 0, n = nSeries(e);
   // Sin peso (Basti, 2026-11-18), la píldora lleva la pauta; en los de tiempo, el tiempo de hoy. Va dentro del botón
@@ -960,16 +890,16 @@ function tarjeta(e, d, j) {
       : ["tot", esc(e.reps ? `${n} × ${repsCliente(e)}` : plural(n, "serie", "series"))];
   const hechas = r?.series ?? 0;
   const series = f.reg === "t" && !e.series
-    ? `<div class="acts"><button data-a="hecho" ${ref} aria-pressed="${!!r?.hecho}">${r?.hecho ? "✓ Hecho" : "Marcar hecho"}</button></div>`
-    : `<div class="sets">${Array.from({ length: n }, (_, k) =>
-      `<button class="set" data-a="serie" data-i="${k + 1}" ${ref} aria-pressed="${k < hechas}" aria-label="Serie ${k + 1}">${k + 1}</button>`).join("")}</div>`;
+    ? html`<div class="acts"><button data-a="hecho" ${ref} aria-pressed="${!!r?.hecho}">${r?.hecho ? "✓ Hecho" : "Marcar hecho"}</button></div>`
+    : html`<div class="sets">${Array.from({ length: n }, (_, k) =>
+      html`<button class="set" data-a="serie" data-i="${k + 1}" ${ref} aria-pressed="${k < hechas}" aria-label="Serie ${k + 1}">${k + 1}</button>`)}</div>`;
   const botones = [
-    seg ? `<button data-a="crono" ${ref}>Temporizador ${duracion(seg)}</button>` : "",
-    `<button data-a="ver" ${ref}>Editar</button>`,   // peso, series, cambiar… todo en C4 (Basti, 2026-11-30)
+    seg ? html`<button data-a="crono" ${ref}>Temporizador ${duracion(seg)}</button>` : "",
+    html`<button data-a="ver" ${ref}>Editar</button>`,   // peso, series, cambiar… todo en C4 (Basti, 2026-11-30)
   ].filter(Boolean);
-  return `<div class="card"><button class="exh" data-a="ver" ${foco ? `data-foco="${foco}"` : ""} ${ref}><div><div class="exn">${esc(f.n)}</div>${via}
-    <div class="rx">${esc(pauta(e, f, true, true))}</div></div>${pill ? `<span class="pill"${foco === "peso" ? "" : ' aria-hidden="true"'}>${pill}</span>` : ""}</button>${enlaceVideo(f)}${series}
-    <div class="acts">${botones.join("")}</div></div>`;
+  return html`<div class="card"><button class="exh" data-a="ver" ${foco ? html`data-foco="${foco}"` : ""} ${ref}><div><div class="exn">${esc(f.n)}</div>${via}
+    <div class="rx">${esc(pauta(e, f, true, true))}</div></div>${pill ? html`<span class="pill"${foco === "peso" ? "" : html` aria-hidden="true"`}>${pill}</span>` : ""}</button>${enlaceVideo(f)}${series}
+    <div class="acts">${botones}</div></div>`;
 }
 
 function pantallaPlan(arriba = true) {
@@ -981,26 +911,25 @@ function pantallaPlan(arriba = true) {
     ({ cuerpo, sub } = historial());
   } else if (dia === "pautas") {
     // Próxima revisión (la pone la fisio en el editor); vencida no se enseña: ya no dice nada al cliente.
-    cuerpo = (esFecha(plan.revisar) && plan.revisar >= hoy() ? `<div class="card row"><b>Próxima revisión</b><span>${diaRevision(plan.revisar)}</span></div>` : "")
-      + (plan.nota ? `<div class="card presc">${esc(plan.nota)}</div>` : "")
-      + plan.pautas.map(p => `<div class="card pauta"><b>${esc(p.t)}</b><span>${esc(p.x)}</span></div>`).join("");
+    cuerpo = [esFecha(plan.revisar) && plan.revisar >= hoy() ? html`<div class="card row"><b>Próxima revisión</b><span>${diaRevision(plan.revisar)}</span></div>` : "",
+      plan.nota ? html`<div class="card presc">${esc(plan.nota)}</div>` : "",
+      plan.pautas.map(p => html`<div class="card pauta"><b>${esc(p.t)}</b><span>${esc(p.x)}</span></div>`)];
   } else {
     const bloques = plan.dias[dia].bloques;
     // Un bloque «a elegir» cuenta como uno, hecho si se ha hecho cualquiera de sus ejercicios.
     const partes = bloques.flatMap(b => (b.elegir ? [b.ej.some(hecho)] : b.ej.map(hecho)));
     const total = partes.length, hechos = partes.filter(Boolean).length;
     let j = 0;
-    cuerpo = `<div class="prog"><div class="bar"><i style="width:${total ? Math.round((100 * hechos) / total) : 0}%"></i></div><span>${hechos} de ${total} hechos</span></div>`
-      + bloques.map(b => `<h2 class="h5">${esc(b.n)}${b.elegir ? ' <span class="note">· elige uno</span>' : ""}</h2>`
-        + b.ej.map(e => tarjeta(e, dia, j++)).join("")).join("");
+    cuerpo = [html`<div class="prog"><div class="bar"><i style="width:${total ? Math.round((100 * hechos) / total) : 0}%"></i></div><span>${hechos} de ${total} hechos</span></div>`,
+      bloques.map(b => html`<h2 class="h5">${esc(b.n)}${b.elegir ? html` <span class="note">· elige uno</span>` : ""}</h2>${b.ej.map(e => tarjeta(e, dia, j++))}`)];
   }
   const entrada = b => plan.dias[b.dataset.d].bloques.flatMap(x => x.ej)[b.dataset.j];
-  pintar(`<div class="ah"><h1>${esc(titulo)}</h1>
-      <small>${sub ?? (navigator.onLine ? `Plan del ${fecha(plan.fecha)}` : '<span class="off">Sin conexión · todo guardado</span>')}</small>
+  pintar(html`<div class="ah"><h1>${esc(titulo)}</h1>
+      <small>${sub ?? (navigator.onLine ? `Plan del ${fecha(plan.fecha)}` : html`<span class="off">Sin conexión · todo guardado</span>`)}</small>
       <button class="aj" data-a="datos" aria-label="Ajustes">${RUEDA}</button></div>
     ${franjaInstalar() || franjaCopia()}
     <div class="tabs" role="tablist">${pestanas.map(([i, n]) =>
-      `<button class="tab" role="tab" id="tab-${i}" aria-controls="panel" aria-selected="${i === dia}" tabindex="${i === dia ? 0 : -1}" data-a="tab" data-i="${i}">${esc(n)}</button>`).join("")}</div>
+      html`<button class="tab" role="tab" id="tab-${i}" aria-controls="panel" aria-selected="${i === dia}" tabindex="${i === dia ? 0 : -1}" data-a="tab" data-i="${i}">${esc(n)}</button>`)}</div>
     <div id="panel" role="tabpanel" aria-labelledby="tab-${dia}">${cuerpo}</div>`, {
     tab: b => { dia = isNaN(b.dataset.i) ? b.dataset.i : Number(b.dataset.i); pantallaPlan(); },
     datos: () => pantallaAjustes(),
@@ -1036,14 +965,13 @@ const SEMANAS = 26;   // la cuadrícula enseña al menos 6 meses; más si hay se
 const MESES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sept", "oct", "nov", "dic"];   // como Intl es-ES (ADR 0020)
 const nombreDe = id => ficha(id)?.n ?? estado.nombres?.[id] ?? "Ejercicio anterior";
 const lunesDe = d => new Date(d.getFullYear(), d.getMonth(), d.getDate() - (d.getDay() + 6) % 7);
-const recientes = (a, b) => b.fecha.localeCompare(a.fecha);
 // Tiempo hecho en Evolución y su gráfica: [número, unidad] («45 s», «8 min», «1:30 min»).
 const tiempoHecho = s => s < 60 ? [s, "s"] : [s % 60 ? minSeg(s) : s / 60, "min"];
 
 // Devuelve el cuerpo de la pestaña y el subtítulo («1 de 3 esta semana»; null en E5).
 function historial() {
   const regs = estado.registros.filter(cuenta), notas = conNota();
-  if (!regs.length && !notas.length) return { sub: null, cuerpo: `<div class="center c">
+  if (!regs.length && !notas.length) return { sub: null, cuerpo: html`<div class="center c">
     <h2 class="big">Aún no has entrenado</h2>
     <p>Cuando marques tu primera serie, aquí verás tus días, tus pesos y tus notas.</p>
     <button class="mbtn" data-a="hoy">Ir al entreno de hoy</button></div>` };
@@ -1051,20 +979,20 @@ function historial() {
   const semana = isoDe(lunesDe(new Date()));
   const sub = `${fechas.filter(f => f >= semana).length} de ${estado.plan.dias.length} esta semana`;
   // Las 5 últimas; todas, en su pantalla (las de movilidad o sin series no salen en la de ningún ejercicio).
-  return { sub, cuerpo: cuadricula(fechas) + evolucion(regs)
-    + (notas.length ? `<h2 class="h5">Notas recientes</h2><ul class="anot">${notas.slice(0, 5).map(r => nota(r)).join("")}</ul>` : "")
-    + (notas.length > 5 ? `<button class="mas" data-a="notas">Ver las ${notas.length}</button>` : "") };
+  return { sub, cuerpo: [cuadricula(fechas), evolucion(regs),
+    notas.length ? html`<h2 class="h5">Notas recientes</h2><ul class="anot">${notas.slice(0, 5).map(r => nota(r))}</ul>` : "",
+    notas.length > 5 ? html`<button class="mas" data-a="notas">Ver las ${notas.length}</button>` : ""] };
 }
 const nota = (r, fecha = diaMes) =>
-  `<li${r.dolor ? ' class="pain"' : ""}><span class="note"><b>${fecha(r.fecha)}</b> · ${esc(nombreDe(r.por ?? r.id))}${r.dolor ? ' · <b class="warn">Paró por dolor</b>' : ""}</span>${r.nota ? `«${esc(r.nota)}»` : ""}</li>`;
+  html`<li${r.dolor ? html` class="pain"` : ""}><span class="note"><b>${fecha(r.fecha)}</b> · ${esc(nombreDe(r.por ?? r.id))}${r.dolor ? html` · <b class="warn">Paró por dolor</b>` : ""}</span>${r.nota ? html`«${esc(r.nota)}»` : ""}</li>`;
 // Filas con d/m y, encima de la primera de cada año anterior, una con su año (Iris, 2026-11-30: «31/12/25» no cabía).
 const dm = iso => `${Number(iso.slice(8))}/${Number(iso.slice(5, 7))}`;
 function conAnio(filas, fila) {
   const anio = String(new Date().getFullYear());
   return filas.map((r, i) => {
     const a = r.fecha.slice(0, 4);
-    return (a !== anio && a !== filas[i - 1]?.fecha.slice(0, 4) ? `<li class="evy">${a}</li>` : "") + fila(r);
-  }).join("");
+    return [a !== anio && a !== filas[i - 1]?.fecha.slice(0, 4) ? html`<li class="evy">${a}</li>` : "", fila(r)];
+  });
 }
 
 const conNota = () => estado.registros.filter(r => r.nota || r.dolor).sort(recientes);
@@ -1077,7 +1005,7 @@ function alHistorial(y, sel) {
 }
 
 function pantallaNotas(y) {
-  pintar(`<button class="atras" data-a="volver">← Historial</button>
+  pintar(html`<button class="atras" data-a="volver">← Historial</button>
     <div class="card"><h1 class="exn">Notas</h1><ul class="anot">${conAnio(conNota(), r => nota(r, dm))}</ul></div>`, {
     volver: () => alHistorial(y, '[data-a="notas"]'),
   });
@@ -1092,11 +1020,11 @@ function cuadricula(fechas) {
   const celdas = Array.from({ length: semanas * 7 }, (_, i) => {
     const d = new Date(fin.getFullYear(), fin.getMonth(), fin.getDate() - (semanas - 1) * 7 + i), f = isoDe(d);
     if (d.getDate() === 1) meses[Math.floor(i / 7)] = MESES[d.getMonth()];
-    return f > h ? '<i class="fut"></i>' : dias.has(f) ? '<i class="tr"></i>' : "<i></i>";
+    return f > h ? html`<i class="fut"></i>` : dias.has(f) ? html`<i class="tr"></i>` : html`<i></i>`;
   });
-  return `<div class="hcal"><div class="hcal-d" aria-hidden="true">${["L", "Ma", "Mi", "J", "V", "S", "D"].map(x => `<span>${x}</span>`).join("")}</div>`
-    + `<div class="heat" data-end role="region" tabindex="0" aria-label="${plural(dias.size, "día entrenado", "días entrenados")}, por semanas (se desplaza a la izquierda)">`
-    + `<div class="hcal-m" aria-hidden="true">${meses.map(m => `<span>${m}</span>`).join("")}</div><div>${celdas.join("")}</div></div></div>`;
+  return [html`<div class="hcal"><div class="hcal-d" aria-hidden="true">${["L", "Ma", "Mi", "J", "V", "S", "D"].map(x => html`<span>${x}</span>`)}</div>`,
+    html`<div class="heat" data-end role="region" tabindex="0" aria-label="${plural(dias.size, "día entrenado", "días entrenados")}, por semanas (se desplaza a la izquierda)">`,
+    html`<div class="hcal-m" aria-hidden="true">${meses.map(m => html`<span>${m}</span>`)}</div><div>${celdas}</div></div></div>`];
 }
 
 // Evolución por ejercicio (Basti, 2026-11-26; antes la «Tabla» de Entreno Sebas, que mezclaba los días): cada
@@ -1118,25 +1046,25 @@ function evolucion(regs) {
     grupos.get(clave).filas.push(r);
   }
   const fila = r => {
-    const punto = r.nota ? "<i></i>" : "<span></span>", total = r.tot ?? series.get(r.id);
-    const inicio = `<span>${dm(r.fecha)}</span><span>${esc(r.dia ?? "")}</span>`;   // el año va aparte
-    if (r.dolor) return `<li class="pain">${inicio}<span><b>${esc(r.series ?? 0)}${total ? `/${total}` : ""}</b> series · paró por dolor</span>${punto}</li>`;
+    const punto = r.nota ? html`<i></i>` : html`<span></span>`, total = r.tot ?? series.get(r.id);
+    const inicio = html`<span>${dm(r.fecha)}</span><span>${esc(r.dia ?? "")}</span>`;   // el año va aparte
+    if (r.dolor) return html`<li class="pain">${inicio}<span><b>${esc(r.series ?? 0)}${total ? `/${total}` : ""}</b> series · paró por dolor</span>${punto}</li>`;
     const valor = r.seg   // tiempo hecho (con series, el de cada una)
-      ? `<b>${esc(tiempoHecho(r.seg)[0])}</b> ${tiempoHecho(r.seg)[1]}` + (r.series > 1 ? ` × ${esc(r.series)}` : "")
-      : r.peso != null ? `<b>${esc(coma(r.peso))}</b> kg${r.reps != null ? ` × ${esc(r.reps)}` : ""}`
-      : r.reps != null ? `<b>${esc(r.reps)}</b> reps`
-      : r.series ? `<b>${esc(r.series)}</b> series` : "<b>✓</b>";
-    return `<li>${inicio}<span>${valor}</span><em>${r.esf ? `esfuerzo ${esc(r.esf)}` : ""}</em>${punto}</li>`;
+      ? html`<b>${esc(tiempoHecho(r.seg)[0])}</b> ${tiempoHecho(r.seg)[1]}${r.series > 1 ? html` × ${esc(r.series)}` : ""}`
+      : r.peso != null ? html`<b>${esc(coma(r.peso))}</b> kg${r.reps != null ? html` × ${esc(r.reps)}` : ""}`
+      : r.reps != null ? html`<b>${esc(r.reps)}</b> reps`
+      : r.series ? html`<b>${esc(r.series)}</b> series` : html`<b>✓</b>`;
+    return html`<li>${inicio}<span>${valor}</span><em>${r.esf ? html`esfuerzo ${esc(r.esf)}` : ""}</em>${punto}</li>`;
   };
   const lista = [...grupos.values()].sort((a, b) => a.orden - b.orden);
   ultimaEvolucion = { grupos, fila };
   if (!lista.length) return "";
-  return `<h2 class="h5">Evolución</h2><div class="evl">${lista.map(g => {
+  return html`<h2 class="h5">Evolución</h2><div class="evl">${lista.map(g => {
     const n = g.filas.length;
-    return `<div class="evx"><button class="evh" data-a="ejhist" data-k="${esc(g.clave)}"><b>${esc(nombreDe(g.k))}${g.en ? `<small>en lugar de ${esc(nombreDe(g.en))}</small>` : ""}</b><span aria-hidden="true">›</span></button>
+    return html`<div class="evx"><button class="evh" data-a="ejhist" data-k="${esc(g.clave)}"><b>${esc(nombreDe(g.k))}${g.en ? html`<small>en lugar de ${esc(nombreDe(g.en))}</small>` : ""}</b><span aria-hidden="true">›</span></button>
       <ol>${conAnio(g.filas.slice(0, 3), fila)}</ol>${n > 3
-        ? `<button class="mas" data-a="ejhist" data-k="${esc(g.clave)}">Ver las ${n}</button>` : ""}</div>`;
-  }).join("")}</div>
+        ? html`<button class="mas" data-a="ejhist" data-k="${esc(g.clave)}">Ver las ${n}</button>` : ""}</div>`;
+  })}</div>
     <div class="note"><span class="dotm"></span> con anotación (toca el ejercicio para leerla)</div>`;
 }
 
@@ -1148,15 +1076,16 @@ function pantallaEjHist(clave, y) {
   const { grupos, fila } = ultimaEvolucion, g = grupos.get(clave), n = g.filas.length;
   // El «de X a Y kg» ya lo rotula la gráfica.
   const resumen = `${plural(n, "sesión", "sesiones")} desde ${diaMes(g.filas.at(-1).fecha)}`;
-  let mes = "", html = "";
+  let mes = "";
+  const trozos = [];
   for (const r of g.filas) {
     const m = r.fecha.slice(0, 7);
-    if (m !== mes) { html += `${mes ? "</ol>" : ""}<h2 class="evm">${MESES_L[Number(m.slice(5)) - 1]} ${m.slice(0, 4)}</h2><ol>`; mes = m; }
-    html += fila(r) + (r.nota ? `<li class="nt${r.dolor ? " pain" : ""}">«${esc(r.nota)}»</li>` : "");
+    if (m !== mes) { trozos.push(html`${mes ? html`</ol>` : ""}<h2 class="evm">${MESES_L[Number(m.slice(5)) - 1]} ${m.slice(0, 4)}</h2><ol>`); mes = m; }
+    trozos.push(fila(r), r.nota ? html`<li class="nt${r.dolor ? " pain" : ""}">«${esc(r.nota)}»</li>` : "");
   }
-  pintar(`<button class="atras" data-a="volver">← Historial</button>
-    <div class="card evx evp"><h1 class="exn">${esc(nombreDe(g.k))}</h1>${g.en ? `<div class="via">En lugar de ${esc(nombreDe(g.en))}</div>` : ""}
-      <div class="note">${resumen}</div>${grafica(g.filas)}${html}</ol></div>`, {
+  pintar(html`<button class="atras" data-a="volver">← Historial</button>
+    <div class="card evx evp"><h1 class="exn">${esc(nombreDe(g.k))}</h1>${g.en ? html`<div class="via">En lugar de ${esc(nombreDe(g.en))}</div>` : ""}
+      <div class="note">${resumen}</div>${grafica(g.filas)}${trozos}</ol></div>`, {
     volver: () => alHistorial(y, `.evh[data-k="${CSS.escape(clave)}"]`),
   });
   activarGrafica();
@@ -1187,15 +1116,15 @@ function grafica(filas) {
   const mesCorto = r => `${MESES[deIso(r.fecha).getMonth()]} ${r.fecha.slice(2, 4)}`;
   const dolores = asc.filter(r => r.dolor).length;
   const resumen = `de ${coma(ini[campo])} a ${coma(fin[campo])}${{ peso: " kg", reps: " reps", seg: " segundos" }[campo]}`;
-  return `<div class="evg" role="img" aria-label="Evolución: ${resumen}${dolores ? `; ${plural(dolores, "vez", "veces")} paró por dolor` : ""}">
+  return html`<div class="evg" role="img" aria-label="Evolución: ${resumen}${dolores ? `; ${plural(dolores, "vez", "veces")} paró por dolor` : ""}">
     <svg viewBox="0 0 ${SVG_W} ${h}" aria-hidden="true">
       <line x1="${M.l}" x2="${SVG_W - M.r}" y1="${h - 2}" y2="${h - 2}" class="gb"/>
-      <path d="${d}" class="gl"/>${asc.filter(r => r.dolor).map(r => `<circle cx="${x(r)}" cy="${y(antes(r)[campo])}" r="5" class="gd"/>`).join("")}
+      <path d="${d}" class="gl"/>${asc.filter(r => r.dolor).map(r => html`<circle cx="${x(r)}" cy="${y(antes(r)[campo])}" r="5" class="gd"/>`)}
       <circle cx="${x(ini)}" cy="${y(ini[campo])}" r="4" class="gp"/><circle cx="${x(fin)}" cy="${y(fin[campo])}" r="4" class="gp"/>
       <text x="${x(ini)}" y="${y(ini[campo]) - 9}" class="gv">${f(ini)}</text>
       <text x="${x(fin)}" y="${y(fin[campo]) - 9}" text-anchor="end" class="gv">${f(fin)}</text>
       <g class="gh" hidden><line class="ghl" y1="${M.t - 6}" y2="${h - 2}"/><circle r="5" class="ghp"/></g></svg>
-    <div class="gxs"><span>${mesCorto(asc[0])}</span>${dolores ? '<span class="gdl"><i></i>paró por dolor</span>' : ""}<span>${mesCorto(asc.at(-1))}</span></div><div class="gt" hidden></div></div>`;
+    <div class="gxs"><span>${mesCorto(asc[0])}</span>${dolores ? html`<span class="gdl"><i></i>paró por dolor</span>` : ""}<span>${mesCorto(asc.at(-1))}</span></div><div class="gt" hidden></div></div>`;
 }
 function activarGrafica() {
   const caja = app.querySelector(".evg");
@@ -1224,23 +1153,14 @@ function activarGrafica() {
 function video(url) {
   const enlace = urlVideo(url);
   if (!enlace) return "";
-  if (!navigator.onLine) return '<div class="vid sin">▶ El vídeo necesita conexión</div>';
+  if (!navigator.onLine) return html`<div class="vid sin">▶ El vídeo necesita conexión</div>`;
   // El reproductor de YouTube solo se carga si el cliente lo pide.
-  if (idYouTube(url)) return `<button class="vid" data-a="video">▶ Ver vídeo</button>`;
-  return `<a class="vid" href="${esc(enlace)}" target="_blank" rel="noopener">▶ Ver vídeo</a>`;
+  if (idYouTube(url)) return html`<button class="vid" data-a="video">▶ Ver vídeo</button>`;
+  return html`<a class="vid" href="${esc(enlace)}" target="_blank" rel="noopener">▶ Ver vídeo</a>`;
 }
 
 function lineaHistorial(r, e) {
-  const partes = [];
-  if (r.por) partes.push(`con ${nombreDe(r.por)}`);
-  if (r.peso != null) partes.push(kg(r.peso));
-  if (r.reps != null) partes.push(`${r.reps} reps`);
-  if (r.seg) partes.push(duracion(r.seg));
-  if (r.series) partes.push(`${r.series}/${r.tot ?? e.series ?? 1}`);
-  if (r.hecho) partes.push("hecho");
-  if (r.esf) partes.push(`esfuerzo ${r.esf}`);
-  if (r.dolor) partes.push("paró por dolor");
-  return `<li><b>${diaMes(r.fecha)}</b><span>${esc(partes.join(" · "))}${r.nota ? `<br><span class="note">«${esc(r.nota)}»</span>` : ""}</span></li>`;
+  return html`<li><b>${diaMes(r.fecha)}</b><span>${esc(textoSesion(r, e.series, nombreDe))}${r.nota ? html`<br><span class="note">«${esc(r.nota)}»</span>` : ""}</span></li>`;
 }
 
 function pantallaEjercicio(e, foco) {
@@ -1249,7 +1169,7 @@ function pantallaEjercicio(e, foco) {
   // Pauta de la fisio, solo lectura (Basti, 2026-11-29): su peso es el de empezar (plan.pesos), no el último del cliente.
   const pesoFisio = f.reg === "srp" ? plan.pesos?.[id]?.kg : undefined;
   const presc = [pauta(e, f, false), e.esf && `esfuerzo ${e.esf}`, pesoFisio != null && `empieza con ${kg(pesoFisio)}`].filter(Boolean).join(", ");
-  const paso = (campo, etiqueta, valor) => `<div><label class="lbl" for="c-${campo}">${etiqueta}</label><div class="step">
+  const paso = (campo, etiqueta, valor) => html`<div><label class="lbl" for="c-${campo}">${etiqueta}</label><div class="step">
     <button data-a="menos" data-c="${campo}" aria-label="Menos">−</button>
     <input id="c-${campo}" inputmode="decimal" autocomplete="off" placeholder="—" value="${valor == null ? "" : coma(valor)}">
     <button data-a="mas" data-c="${campo}" aria-label="Más">+</button></div></div>`;
@@ -1260,49 +1180,49 @@ function pantallaEjercicio(e, foco) {
   const opciones = [...deFisio, ...propios];
   if (!opciones.includes(id)) opciones.push(id);   // otra ficha del plan elegida en la biblioteca («en tu plan»)
   const seg = f.reg === "t" ? tiempo(e) : 0;
-  const t = f.reg === "t" ? `<div><span class="lbl">${e.series ? "Tiempo de cada serie" : "Tiempo"}</span><div class="step">
+  const t = f.reg === "t" ? html`<div><span class="lbl">${e.series ? "Tiempo de cada serie" : "Tiempo"}</span><div class="step">
     <button data-a="tiempo" data-d="-1" aria-label="Menos tiempo">−</button>
     <input id="c-tiempo" readonly value="${seg ? duracion(seg) : "—"}" aria-label="Tiempo">
     <button data-a="tiempo" data-d="1" aria-label="Más tiempo">+</button></div></div>` : "";
   const h = hoy(), historial = estado.registros.filter(x => x.id === e.id && x.fecha !== h && cuenta(x)).sort(recientes).slice(0, 3);
 
-  pintar(`<button class="atras" data-a="volver">← ${esc(nombreDia(plan.dias[dia]) ?? "Volver")}</button>
+  pintar(html`<button class="atras" data-a="volver">← ${esc(nombreDia(plan.dias[dia]) ?? "Volver")}</button>
     <div class="card" style="display:grid;gap:10px">
-      <div class="exh"><div><h1 class="exn">${esc(f.n)}</h1>${id !== e.id ? `<div class="via">En lugar de ${esc(orig.n)}</div>` : ""}<div class="rx">${esc(pauta(e, f))}</div></div>
+      <div class="exh"><div><h1 class="exn">${esc(f.n)}</h1>${id !== e.id ? html`<div class="via">En lugar de ${esc(orig.n)}</div>` : ""}<div class="rx">${esc(pauta(e, f))}</div></div>
         </div>
       <div id="video">${video(f.vid)}</div>
-      ${f.nota ? `<p class="note">${esc(f.nota)}</p>` : ""}
-      ${presc || e.nota ? `<div class="presc">${presc ? `<b>Pauta:</b> ${esc(presc)}${e.nota ? ". " : ""}` : ""}${e.nota ? esc(e.nota) : ""}</div>` : ""}
-      ${f.reg === "srp" ? `<div class="adj">${paso("tot", "Series", nSeries(e))}${paso("reps", "Reps", r.reps)}${paso("peso", "Peso (kg)", r.peso)}</div>` : ""}
-      ${t ? `<div class="adj">${e.series ? paso("tot", "Series", nSeries(e)) : ""}${t}</div>` : ""}
-      ${f.reg !== "chk" ? `<div><span class="lbl">Esfuerzo</span><div class="borg">${[5, 6, 7, 8, 9].map(n =>
-        `<button data-a="esf" data-n="${n}" aria-pressed="${r.esf === n}" class="${n > ESFUERZO.tope ? "alto" : n >= ESFUERZO.zona[0] && n <= ESFUERZO.zona[1] ? "zona" : ""}">${n}</button>`).join("")}</div></div>` : ""}
+      ${f.nota ? html`<p class="note">${esc(f.nota)}</p>` : ""}
+      ${presc || e.nota ? html`<div class="presc">${presc ? html`<b>Pauta:</b> ${esc(presc)}${e.nota ? ". " : ""}` : ""}${e.nota ? esc(e.nota) : ""}</div>` : ""}
+      ${f.reg === "srp" ? html`<div class="adj">${paso("tot", "Series", nSeries(e))}${paso("reps", "Reps", r.reps)}${paso("peso", "Peso (kg)", r.peso)}</div>` : ""}
+      ${t ? html`<div class="adj">${e.series ? paso("tot", "Series", nSeries(e)) : ""}${t}</div>` : ""}
+      ${f.reg !== "chk" ? html`<div><span class="lbl">Esfuerzo</span><div class="borg">${[5, 6, 7, 8, 9].map(n =>
+        html`<button data-a="esf" data-n="${n}" aria-pressed="${r.esf === n}" class="${n > ESFUERZO.tope ? "alto" : n >= ESFUERZO.zona[0] && n <= ESFUERZO.zona[1] ? "zona" : ""}">${n}</button>`)}</div></div>` : ""}
       <div><label class="lbl" for="c-nota">Anotación de hoy (opcional)</label>
         <textarea class="inp" id="c-nota" maxlength="280" placeholder="${r.dolor ? "¿Dónde y cómo te duele?" : "Cómo te ha ido, si algo molesta…"}">${esc(r.nota)}</textarea>
         <p class="note">Se guarda solo en este móvil, con la fecha de hoy. La verás en tu historial.</p></div>
       ${r.dolor
-        ? `<div class="dolor-aviso"><b>Has parado por dolor.</b> El resto del entreno puedes seguirlo.${plan.nota ? ` Nota: «${esc(plan.nota)}»` : ""}</div>
+        ? html`<div class="dolor-aviso"><b>Has parado por dolor.</b> El resto del entreno puedes seguirlo.${plan.nota ? html` Nota: «${esc(plan.nota)}»` : ""}</div>
           <button class="mbtn alt" data-a="sinDolor">Quitar el aviso de dolor</button>`
-        : '<button class="mbtn dolor" data-a="dolor">Me duele, paro</button>'}
-      <div id="cambiar" class="grid">${opciones.length > 1 ? `<div><span class="lbl">Cambiar por</span><div class="chips">${opciones.map(x =>
-        `<button class="chip" data-a="cambiar" data-x="${esc(x)}" aria-pressed="${x === id}">${esc(ficha(x).n)}</button>`).join("")}</div></div>` : ""}
-        ${orig.reg !== "chk" ? `<div><label class="lbl" for="c-propio">${opciones.length > 1 ? "U otro ejercicio" : "Cambiar por otro ejercicio"}</label>
+        : html`<button class="mbtn dolor" data-a="dolor">Me duele, paro</button>`}
+      <div id="cambiar" class="grid">${opciones.length > 1 ? html`<div><span class="lbl">Cambiar por</span><div class="chips">${opciones.map(x =>
+        html`<button class="chip" data-a="cambiar" data-x="${esc(x)}" aria-pressed="${x === id}">${esc(ficha(x).n)}</button>`)}</div></div>` : ""}
+        ${orig.reg !== "chk" ? html`<div><label class="lbl" for="c-propio">${opciones.length > 1 ? "U otro ejercicio" : "Cambiar por otro ejercicio"}</label>
           <input class="inp" id="c-propio" maxlength="${TOPES.nombre}" placeholder="Escribe o busca en la biblioteca" enterkeyhint="done" autocomplete="off"
             role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="sugs">
           <div class="sugs" id="sugs" role="listbox" aria-label="Ejercicios de la biblioteca" hidden></div></div>` : ""}
         <button class="lnk verbib" data-a="verbib" aria-expanded="false" aria-controls="bib"><span>Ver la biblioteca</span></button>
         <div class="bib" id="bib" hidden></div>
-        ${id !== e.id ? `<div class="seg"><button data-a="soloHoy" aria-pressed="${!estado.cambios[e.id]}">Solo hoy</button>
+        ${id !== e.id ? html`<div class="seg"><button data-a="soloHoy" aria-pressed="${!estado.cambios[e.id]}">Solo hoy</button>
           <button data-a="fijo" aria-pressed="${!!estado.cambios[e.id]}">Fijo</button></div>`
-          : '<p class="note">El cambio vale solo para hoy; luego puedes dejarlo fijo. Lleva su propio peso y su historial.</p>'}</div>
+          : html`<p class="note">El cambio vale solo para hoy; luego puedes dejarlo fijo. Lleva su propio peso y su historial.</p>`}</div>
       <div><span class="lbl">Últimas sesiones</span>${historial.length
-        ? `<ul class="hist">${historial.map(x => lineaHistorial(x, e)).join("")}</ul>`
-        : `<p class="note">${presc ? "Primera vez: empieza con la pauta." : "Primera vez."}</p>`}</div>
+        ? html`<ul class="hist">${historial.map(x => lineaHistorial(x, e))}</ul>`
+        : html`<p class="note">${presc ? "Primera vez: empieza con la pauta." : "Primera vez."}</p>`}</div>
     </div>`, {
     volver: () => alHistorial(...alDia),
     video: () => {
-      $("video").innerHTML = `<iframe class="vidf" src="https://www.youtube-nocookie.com/embed/${idYouTube(f.vid)}?playsinline=1&rel=0"
-        title="${esc(f.n)}" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>`;
+      pon($("video"), html`<iframe class="vidf" src="https://www.youtube-nocookie.com/embed/${idYouTube(f.vid)}?playsinline=1&rel=0"
+        title="${esc(f.n)}" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>`);
     },
     menos: b => paso1(b.dataset.c, -1),
     mas: b => paso1(b.dataset.c, 1),
@@ -1334,7 +1254,7 @@ function pantallaEjercicio(e, foco) {
   const cambios = (campo, v) => {
     const hechas = regHoy(e.id)?.series;
     if (campo !== "tot") return { [campo]: v };
-    return { tot: v, ps: v == null ? undefined : e.series, ...(hechas > v ? { series: v } : {}) };
+    return { ...cambiaSeries(e, v), ...(hechas > v ? { series: v } : {}) };
   };
   function paso1(campo, signo) {
     const inp = $(`c-${campo}`), salto = campo === "peso" ? 0.5 : 1;
@@ -1360,21 +1280,21 @@ function pantallaEjercicio(e, foco) {
   // Ficha del plan que es esta entrada: por su nombre o un sinónimo («Sentadilla a caja» del plan = «Sentadilla a cajón»),
   // si sirve aquí (si no, elegir crea un propio y no debe salir «en tu plan»).
   const fichaDe = b => [b.n, ...(b.sin ?? [])].map(s => enPlan.get(normal(s))).find(x => x && sirve(plan.fichas[x]));
-  const enTuPlan = x => `<span class="reg ya">${x === e.id ? "el de hoy" : "en tu plan"}</span>`;
+  const enTuPlan = x => html`<span class="reg ya">${x === e.id ? "el de hoy" : "en tu plan"}</span>`;
   const etiqueta = b => {
     const ya = fichaDe(b);
     if (ya) return enTuPlan(ya);
-    return b.reg !== orig.reg ? `<span class="reg">${{ srp: "peso", t: "tiempo", chk: "casilla" }[b.reg]}</span>` : "";
+    return b.reg !== orig.reg ? html`<span class="reg">${{ srp: "peso", t: "tiempo", chk: "casilla" }[b.reg]}</span>` : "";
   };
   // En negrita, el principio de cada palabra que coincide con lo escrito.
   const resaltar = (n, ps) => n.split(/([\s-]+)/).map(w => {
     const p = ps.find(x => normal(w).startsWith(x));
-    return p ? `<b>${esc(w.slice(0, p.length))}</b>${esc(w.slice(p.length))}` : esc(w);
-  }).join("");
+    return p ? html`<b>${esc(w.slice(0, p.length))}</b>${esc(w.slice(p.length))}` : esc(w);
+  });
   const fila = (b, q, k) => {
     const ps = q ? palabras(q) : [], s = q && sinonimoDe(b, q);
-    return `<button class="opc" data-a="bib" data-n="${esc(b.n)}"${k == null ? "" : ` role="option" id="opc-${k}" tabindex="-1"`}>
-      <span class="nm">${resaltar(b.n, ps)}${s ? `<small>también: ${esc(s)}</small>` : ""}</span>${etiqueta(b)}</button>`;
+    return html`<button class="opc" data-a="bib" data-n="${esc(b.n)}"${k == null ? "" : html` role="option" id="opc-${k}" tabindex="-1"`}>
+      <span class="nm">${resaltar(b.n, ps)}${s ? html`<small>también: ${esc(s)}</small>` : ""}</span>${etiqueta(b)}</button>`;
   };
   const inp = $("c-propio"), sugs = $("sugs");   // sin campo (casillas), ni uno ni otro
   const deLaLista = { bib: b => elegir(b.dataset.n), tal: () => elegir(inp.value) };
@@ -1388,10 +1308,10 @@ function pantallaEjercicio(e, foco) {
     // nombre de una ficha del plan que no está en la biblioteca, esa fila lleva a la ficha y lo dice.
     const xs = buscarEjercicio(q, BIBLIOTECA.length).filter(sirve).slice(0, 6), dada = entradaDe(q), exacto = dada && sirve(dada);
     const x = enPlan.get(normal(q)), delPlan = x && sirve(plan.fichas[x]);
-    const tal = delPlan ? `<span class="nm">${esc(plan.fichas[x].n)}</span>${enTuPlan(x)}` : `Usar «${esc(q)}» tal cual`;
-    sugs.innerHTML = xs.map((b, k) => fila(b, q, k)).join("")
-      + (xs.length ? "" : '<p class="vacio">No está en la biblioteca.</p>')
-      + (exacto ? "" : `<button class="opc tal" data-a="tal" role="option" id="opc-tal" tabindex="-1">${tal}</button>`);
+    const tal = delPlan ? html`<span class="nm">${esc(plan.fichas[x].n)}</span>${enTuPlan(x)}` : html`Usar «${esc(q)}» tal cual`;
+    pon(sugs, html`${[xs.map((b, k) => fila(b, q, k)),
+      xs.length ? "" : html`<p class="vacio">No está en la biblioteca.</p>`,
+      exacto ? "" : html`<button class="opc tal" data-a="tal" role="option" id="opc-tal" tabindex="-1">${tal}</button>`]}`);
     conectar(sugs, deLaLista);
     sugs.hidden = false;
     inp.setAttribute("aria-expanded", "true");
@@ -1399,7 +1319,7 @@ function pantallaEjercicio(e, foco) {
   }
   function cerrarSugs() {
     sugs.hidden = true;
-    sugs.innerHTML = "";
+    pon(sugs, "");
     inp.setAttribute("aria-expanded", "false");
     marcar();
   }
@@ -1414,11 +1334,11 @@ function pantallaEjercicio(e, foco) {
     let mio = zonaDe(orig.n);
     if (mio < 0 && orig.reg === "chk") mio = ZONAS.indexOf("Movilidad");
     const orden = [...ZONAS.keys()].sort((a, b) => (b === mio) - (a === mio));
-    $("bib").innerHTML = orden.map(z => {
+    pon($("bib"), html`${orden.map(z => {
       const bs = BIBLIOTECA.filter(b => b.zona === z && sirve(b));
-      return !bs.length ? "" : `<details${z === mio ? " open" : ""}><summary>${esc(ZONAS[z])}${z === mio ? '<span class="tuyo">como el tuyo</span>' : ""}<span class="n">${bs.length}</span></summary>
-        <div class="opcs">${bs.map(b => fila(b)).join("")}</div></details>`;
-    }).join("");
+      return !bs.length ? "" : html`<details${z === mio ? " open" : ""}><summary>${esc(ZONAS[z])}${z === mio ? html`<span class="tuyo">como el tuyo</span>` : ""}<span class="n">${bs.length}</span></summary>
+        <div class="opcs">${bs.map(b => fila(b))}</div></details>`;
+    })}`);
     conectar($("bib"), deLaLista);
   }
 
@@ -1505,7 +1425,7 @@ addEventListener("storage", ev => { if (ev.key === CLAVE) alCambiarFuera(); });
 document.addEventListener("visibilitychange", () => { if (!document.hidden) { alCambiarFuera(); pantallaEncendida(); if (descanso.fin) tickDescanso(); } });
 addEventListener("hashchange", inicio);   // un enlace abierto en la misma pestaña solo cambia el #: no recarga
 // ?vista=enviado: un plan ya enviado, desde Mis planes del editor (Iris, 2026-12-09).
-if (vista) app.insertAdjacentHTML("beforebegin", `<div class="vista" role="note">${new URLSearchParams(location.search).get("vista") === "enviado"
-  ? "Plan enviado · solo lectura" : "Vista previa: no se guarda nada"}</div>`);
+if (vista) pon(app, html`<div class="vista" role="note">${new URLSearchParams(location.search).get("vista") === "enviado"
+  ? "Plan enviado · solo lectura" : "Vista previa: no se guarda nada"}</div>`, "beforebegin");
 // Arranca la app con la rama de cada marca.
 export function arrancar(r) { rama = r; inicio(); }

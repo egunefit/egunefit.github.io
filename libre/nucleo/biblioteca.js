@@ -4,7 +4,7 @@
 // nueva toma el siguiente número (hoy, b115). zona: índice en ZONAS (Basti, 2026-12-08: por zona, no por patrón de
 // movimiento, que es jerga para el cliente); reg: "srp" (series × reps + peso), "t" (tiempo) o "chk" (casilla);
 // sin: sinónimos para buscar. Dentro de cada zona, C4 las enseña en el orden de esta lista.
-import { normal } from "../comun/texto.js?v=0.4.0";
+import { normal } from "../comun/texto.js?v=0.5.0";
 
 export const ZONAS = ["Pecho", "Espalda", "Hombros", "Brazos", "Piernas", "Glúteos e isquios", "Core", "Cardio", "Movilidad"];
 // Grupo de los propios sin zona (Basti, 2026-12-09): en las listas, en el desplegable y en el Excel.
@@ -166,6 +166,13 @@ const POR_NOMBRE = new Map();
 for (const e of BIBLIOTECA) for (const s of [e.n, ...(e.sin ?? [])]) if (!POR_NOMBRE.has(normal(s))) POR_NOMBRE.set(normal(s), e);
 export const entradaDe = texto => POR_NOMBRE.get(normal(texto)) || undefined;
 
+// Un sinónimo del ejercicio de base id contiene el texto (sin acentos ni mayúsculas). Solo sinónimos: el nombre lo
+// mira quien llama.
+export function porSinonimo(id, texto) {
+  const t = normal(texto);
+  return !!t && !!deBase(id)?.sin?.some(s => normal(s).includes(t));
+}
+
 // Zona de un ejercicio por su nombre (o un sinónimo) exacto; -1 si no está.
 export const zonaDe = nombre => entradaDe(nombre)?.zona ?? -1;
 
@@ -179,9 +186,10 @@ export const esBase = id => POR_ID.has(id);
 
 // Biblioteca completa del editor: las propias tal cual y cada ejercicio de base con sus cambios (base: true). Uno
 // oculto, o que se llama como una propia viva (nombre o sinónimo), va como archivada: no sale en la lista ni al
-// añadir, pero los planes que ya lo llevan siguen funcionando. No muta.
+// añadir, pero los planes que ya lo llevan siguen funcionando. Sin prototipo: bib[id] con un id que no está («toString»)
+// da undefined. No muta.
 export function conBase(bib) {
-  const r = {}, tapadas = new Set();
+  const r = Object.create(null), tapadas = new Set();
   for (const [id, f] of Object.entries(bib)) {
     if (esBase(id)) continue;
     r[id] = f;

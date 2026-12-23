@@ -3,6 +3,8 @@
 
 export const isoDe = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 export const deIso = iso => { const [a, m, d] = iso.split("-").map(Number); return new Date(a, m - 1, d); };
+// Si x tiene esa forma (en un archivo o un estado leído: una fecha rara hace lanzar a deIso y formatear).
+export const esFecha = x => typeof x === "string" && /^\d{4}-\d\d-\d\d$/.test(x);
 // Hoy más n semanas, como «aaaa-mm-dd» (próxima revisión).
 export const enSemanas = n => { const d = new Date(); d.setDate(d.getDate() + 7 * n); return isoDe(d); };
 
@@ -13,3 +15,5 @@ export const fechaTs = ts => formatear(new Date(ts));
 
 // Segundos → «m:ss» (descansos y temporizador).
 export const minSeg = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+// Segundos → «45 s», «2 min», «1:30 min» (tiempo de los ejercicios de tiempo).
+export const duracion = s => (s >= 60 && s % 60 === 0 ? `${s / 60} min` : s < 60 ? `${s} s` : `${minSeg(s)} min`);

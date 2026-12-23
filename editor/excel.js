@@ -1,8 +1,8 @@
 // La biblioteca en un .xlsx de verdad (Basti, 2026-12-09: la mayoría no sabe qué es un CSV), con ExcelJS 4.4.0
 // (vendor/exceljs.js, `npm run vendor`): se carga solo al descargar o subir, son 860 KB. Lo que va en cada fila y qué
 // pasa con ella al subir, en hoja.js.
-import { COLUMNAS, REG_HOJA, MAX_FILAS } from "./hoja.js?v=0.4.0";
-import { ZONAS, SIN_ZONA } from "../libre/nucleo/biblioteca.js?v=0.4.0";
+import { COLUMNAS, REG_HOJA, MAX_FILAS } from "./hoja.js?v=0.5.0";
+import { ZONAS, SIN_ZONA } from "../libre/nucleo/biblioteca.js?v=0.5.0";
 
 export const MAX_BYTES = 2 * 1024 * 1024;
 

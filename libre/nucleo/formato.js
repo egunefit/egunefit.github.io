@@ -1,6 +1,7 @@
 // Formato del plan y del estado del cliente: versiones, migración y validación de lo que entra (enlace, archivo,
 // copia, almacenamiento). Sin pantallas: funciona igual en el navegador y en Node.
-import { deBase } from "./biblioteca.js?v=0.4.0";
+import { deBase } from "./biblioteca.js?v=0.5.0";
+import { esFecha } from "../comun/fechas.js?v=0.5.0";
 
 // Topes del editor (decisión de Basti, 2026-11-18): que el enlace no crezca sin control.
 // ejercicios: por día; pautas: por plan; pauta: caracteres de su texto. Con todo lleno, el enlace cifrado cabe con un 13 %
@@ -89,7 +90,7 @@ export function validarPlan(p) {
 
 // Registro: fecha AAAA-MM-DD (la usan el historial y el día sugerido) y los números, números (se pintan en las vistas).
 const NUMEROS = ["peso", "reps", "series", "tot", "ps", "esf", "min", "seg"];
-const registroValido = r => esObjeto(r) && /^\d{4}-\d\d-\d\d$/.test(r.fecha) && typeof r.id === "string"
+const registroValido = r => esObjeto(r) && esFecha(r.fecha) && typeof r.id === "string"
   && NUMEROS.every(k => r[k] === undefined || Number.isFinite(r[k]));
 const propioValido = p => esObjeto(p) && typeof p.n === "string" && REGISTROS.includes(p.reg) && typeof p.o === "string";
 
@@ -102,4 +103,71 @@ export function validarEstado(e) {
     && (e.desde === undefined || esObjeto(e.desde) && Object.values(e.desde).every(Number.isInteger));
   if (!ok) throw new ErrorPlan("Copia dañada");
   if (e.plan !== null) validarPlan(e.plan);
+}
+
+// ---------- Ids de lo que llega de fuera ----------
+// Los ids acaban en atributos, selectores y claves de objetos. Se miran solo al leer un enlace o un archivo, después de
+// validar: en validar* no, que sirven también para lo ya guardado y dejarían a un cliente sin su historial.
+
+const RESERVADOS = ["prototype", ...Object.getOwnPropertyNames(Object.prototype)];   // toString, __proto__…
+const idBueno = id => typeof id === "string" && /^[A-Za-z0-9_-]+$/.test(id) && !RESERVADOS.includes(id);
+// Un id opcional que falta (undefined o null) no cuenta.
+export function exigirIds(ids, msg) {
+  if (!ids.every(id => id == null || idBueno(id))) throw new ErrorPlan(msg);
+}
+
+// Los campos opcionales pueden faltar o no ser lo que toca: entonces no tienen ids.
+const claves = o => (esObjeto(o) ? Object.keys(o) : []);
+const valores = o => (esObjeto(o) ? Object.values(o) : []);
+export const idsDeFichas = fichas => [...claves(fichas), ...valores(fichas).flatMap(f => (Array.isArray(f?.alt) ? f.alt : []))];
+// De un plan o de un borrador (sin fichas).
+export const idsDePlan = p => [p.id, ...idsDeFichas(p.fichas), ...claves(p.pesos), ...claves(p.notas),
+  ...p.dias.flatMap(d => d.bloques.flatMap(b => b.ej.map(e => e?.id)))];
+export const idsDeRegistros = (registros, nombres) => [...registros.flatMap(r => [r.id, r.por]), ...claves(nombres)];
+export const idsDeEstado = e => [...(e.plan ? idsDePlan(e.plan) : []), ...claves(e.pesos), ...claves(e.cambios),
+  ...valores(e.cambios), ...claves(e.propios), ...valores(e.propios).map(p => p.o), ...claves(e.desde),
+  ...idsDeRegistros(e.registros, e.nombres)];
+
+// ---------- Tipos de lo que llega de fuera ----------
+// Lo que validar* no mira y rompería una pantalla. Como los ids: solo al leer un enlace o un archivo, después de validar.
+// Un campo opcional que falta (undefined o null) vale.
+
+const MAX_SERIES = 100;   // la app pinta un botón por serie; de sobra: al generar, TOPES.series
+const texto = x => x == null || typeof x === "string";
+const numero = x => x == null || Number.isFinite(x);   // en un archivo, 1e999 se lee como Infinity
+const textos = (o, campos) => campos.every(k => texto(o[k]));
+// Reps o duración con un número que la app no puede contar ni pintar («Infinity:NaN min»). Al generar, fueraDeTopes.
+export const numeroLargo = x => /\d{10}/.test(x ?? "");
+// Ejercicio de un día o valores por defecto de una ficha (def).
+const ejBueno = e => esObjeto(e) && textos(e, ["reps", "desc", "nota"]) && [e.series, e.esf, e.des].every(numero);
+const cabecera = p => textos(p, ["nom", "ape", "nota"]) && valores(p.notas).every(texto);
+
+export const conNumeroLargo = p => p.dias.some(d => d.bloques.some(b => b.ej.some(e => numeroLargo(e.reps) || numeroLargo(e.desc))));
+
+// Plan ya generado dentro de una copia del editor: puede llevar un número largo (antes no se avisaba al generar) y no
+// puede invalidar la copia entera. Los que abre la app (tiposDePlan), no.
+export const tiposDePlanGuardado = p => cabecera(p)
+  && valores(p.fichas).every(f => textos(f, ["nota", "vid"]) && REGISTROS.includes(f.reg))
+  && p.dias.every(d => d.bloques.every(b => typeof b.n === "string"
+    && b.ej.every(e => ejBueno(e) && (e.series == null || Number.isInteger(e.series) && e.series <= MAX_SERIES))));
+export const tiposDePlan = p => tiposDePlanGuardado(p) && !conNumeroLargo(p);
+// Sin topes de series, reps ni duración: el editor deja escribir cualquiera (avisa al generar), y una errata no puede
+// invalidar la copia.
+export const tiposDeBorrador = b => cabecera(b)
+  && b.pautas.every(p => typeof p?.t === "string" && typeof p.x === "string")
+  && valores(b.pesos).every(p => Number.isFinite(p?.kg))
+  && b.dias.every(d => texto(d.n) && d.bloques.every(x => texto(x.n) && x.ej.every(ejBueno)));
+export const tiposDeFichas = fichas => valores(fichas).every(f => textos(f, ["n", "nota", "vid"])
+  && (f.alt == null || Array.isArray(f.alt)) && (f.def == null || ejBueno(f.def)));
+
+// Historial del cliente (copia del móvil e historial importado en el editor de Libre). tot: series de un ejercicio en
+// un día, un círculo por cada una (la app deja TOPES.series). Fechas: el historial pinta una celda por día desde la primera.
+const DESDE = "2000-01-01";
+export const tiposDeRegistros = (registros, nombres) => valores(nombres).every(texto)
+  && registros.every(r => registroValido(r) && r.fecha >= DESDE && textos(r, ["nota", "dia"]) && !(r.tot > MAX_SERIES));
+export const tiposDeEstado = e => (!e.plan || tiposDePlan(e.plan)) && valores(e.pesos).every(numero)
+  && tiposDeRegistros(e.registros, e.nombres);
+
+export function exigirTipos(buenos, msg) {
+  if (!buenos) throw new ErrorPlan(msg);
 }

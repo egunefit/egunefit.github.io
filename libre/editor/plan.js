@@ -1,16 +1,17 @@
 // Plan del cliente en el PC (F2): días, bloques, ejercicios, panel de añadir y pautas del plan. Lee y guarda el
 // borrador por el almacén (estado.js). «Descartar los cambios» (data-a="descartar") lo define quien monta el editor.
-import { TOPES, DESCANSO } from "../nucleo/formato.js?v=0.4.0";
-import { REG_DE_ZONA, zonaDe } from "../nucleo/biblioteca.js?v=0.4.0";
+import { TOPES, DESCANSO } from "../nucleo/formato.js?v=0.5.0";
+import { REG_DE_ZONA, zonaDe, porSinonimo, entradaDe as entradaBase } from "../nucleo/biblioteca.js?v=0.5.0";
 import { nuevoId, fijarPeso, moverEjercicio, pasoEjercicio, alternativas, urlVideo, conTexto,
-  cambiarNombre } from "../nucleo/edicion.js?v=0.4.0";
-import { normal, esc } from "../comun/texto.js?v=0.4.0";
-import { enSemanas } from "../comun/fechas.js?v=0.4.0";
+  cambiarNombre } from "../nucleo/edicion.js?v=0.5.0";
+import { normal } from "../comun/texto.js?v=0.5.0";
+import { html, pon } from "../comun/html.js?v=0.5.0";
+import { enSemanas } from "../comun/fechas.js?v=0.5.0";
 import { $, tactil, hoy, fecha, entero, nombreFicha, pintar, aviso, abrirDialogo, cerrarDialogo, contador,
-  actualizarContador, A, C, capa, dlg } from "./armazon.js?v=0.4.0";
-import { v, almacen, bib, borrador, pautasGuardadas } from "./estado.js?v=0.4.0";
+  actualizarContador, A, C, capa, dlg } from "./armazon.js?v=0.5.0";
+import { v, almacen, bib, borrador, pautasGuardadas, textos } from "./estado.js?v=0.5.0";
 import { seVe, formFicha, coincide, nombreZona, claveZona, ocultar, fichasVivas, fichasOcultas, miniatura,
-  chipsZona } from "./biblioteca.js?v=0.4.0";
+  chipsZona } from "./biblioteca.js?v=0.5.0";
 
 // Bloques con los que empieza un día nuevo (Basti, 2026-11-19: los de la maqueta).
 const BLOQUES = [{ n: "Movilidad" }, { n: "Cardio", elegir: true }, { n: "Fuerza" }, { n: "Core" }];
@@ -25,10 +26,10 @@ export function marcaCambio(b, e, d) {
   if (!antes) return "";
   const de = dia => dia?.bloques.flatMap(x => x.ej).find(x => x.id === e.id);
   const viejo = de(antes.dias[d]) ?? antes.dias.map(de).find(Boolean);
-  if (!viejo) return '<span class="est nue">nuevo</span>';
+  if (!viejo) return html`<span class="est nue">nuevo</span>`;
   const cambia = PAUTA.some(k => (e[k] ?? "") !== (viejo[k] ?? "")) || (b.notas?.[e.id] ?? "").trim() !== (antes.notas?.[e.id] ?? "").trim()
     || b.pesos[e.id]?.kg !== antes.pesos[e.id]?.kg;
-  return cambia ? '<span class="est cam">cambia</span>' : "";
+  return cambia ? html`<span class="est cam">cambia</span>` : "";
 }
 // Ejercicios del enviado que ya no están en el borrador (nombres).
 export function quitadosDelEnviado(b) {
@@ -40,32 +41,34 @@ export function quitadosDelEnviado(b) {
 
 export const notaPlan = b => {
   const anterior = almacen.enviado(v.cli), fuera = quitadosDelEnviado(b);
-  return `Plan ${b.rev}${anterior ? ` · parte del enviado el ${fecha(anterior.fecha)}` : ""}${fuera.length ? ` · quitados: ${esc(fuera.join(", "))}` : ""}${anterior && almacen.descartable?.(v.cli) ? ` · <button class="lnk" data-a="descartar" data-id="${v.cli}">Descartar los cambios</button>` : ""}`;
+  return html`Plan ${b.rev}${anterior ? ` · parte del ${textos.enviado} el ${fecha(anterior.fecha)}` : ""}${fuera.length ? ` · quitados: ${fuera.join(", ")}` : ""}${anterior && almacen.descartable?.(v.cli) ? html` · <button class="lnk" data-a="descartar" data-id="${v.cli}">Descartar los cambios</button>` : ""}`;
 };
 // Con un borrador abierto (sin él, quien monta el editor pinta otra cosa: Pro, elegir cliente).
 export function pantPlan() {
   const b = borrador();
   if (v.dia >= b.dias.length) v.dia = Math.max(0, b.dias.length - 1);
   const d = b.dias[v.dia];
-  return `<div class="ph"><div><h2>Plan de ${esc(b.cli.trim() || "cliente nuevo")}</h2>
+  return html`<div class="ph"><div><h2>${textos.titulo(b.cli.trim())}</h2>
       <p class="note" id="p-plan">${notaPlan(b)}</p></div></div>
     <div class="cab">
-      <div class="f"><label for="p-nom">Nombre</label><input class="inp" id="p-nom" data-c="pnom" maxlength="${TOPES.nombre}" value="${esc(b.nom ?? b.cli)}"></div>
-      <div class="f"><label for="p-ape">Apellidos (opcional)</label><input class="inp" id="p-ape" data-c="pnom" maxlength="${TOPES.nombre}" value="${esc(b.ape)}">
-        ${contador("c-pcli", b.cli, TOPES.nombre)}</div>
+      ${textos.libre ? html`<div class="f"><label for="p-nom">Nombre del plan (opcional)</label><input class="inp" id="p-nom" data-c="pnom" maxlength="${TOPES.nombre}" value="${b.cli}" placeholder="Mi plan">
+        ${contador("c-pcli", b.cli, TOPES.nombre)}</div>`
+      : html`<div class="f"><label for="p-nom">Nombre</label><input class="inp" id="p-nom" data-c="pnom" maxlength="${TOPES.nombre}" value="${b.nom ?? b.cli}"></div>
+      <div class="f"><label for="p-ape">Apellidos (opcional)</label><input class="inp" id="p-ape" data-c="pnom" maxlength="${TOPES.nombre}" value="${b.ape}">
+        ${contador("c-pcli", b.cli, TOPES.nombre)}</div>`}
       <div class="f"><label for="p-rev">Revisar en</label>${selectRevisar(b.revisar)}</div>
     </div>
     <div class="daytabs"><button data-a="dia" data-i="-1" aria-current="${v.dia === -1}">${etiquetaPautas(b)}</button>
       ${b.dias.map((x, i) =>
-      `<button data-a="dia" data-i="${i}" aria-current="${i === v.dia}">${esc(x.n || `Día ${i + 1}`)}</button>`).join("")}
-      ${b.dias.length < TOPES.dias ? '<button class="add" data-a="diaNuevo">+ Día</button>' : ""}</div>
-    ${v.dia === -1 ? `<div class="ppaut"><h3 class="blk">Pautas del plan</h3>
+      html`<button data-a="dia" data-i="${i}" aria-current="${i === v.dia}">${x.n || `Día ${i + 1}`}</button>`)}
+      ${b.dias.length < TOPES.dias ? html`<button class="add" data-a="diaNuevo">+ Día</button>` : ""}</div>
+    ${v.dia === -1 ? html`<div class="ppaut"><h3 class="blk">Pautas del plan</h3>
     ${pintarPautasPlan(b)}
-    <h3 class="blk">Nota para el cliente</h3>
-    <div class="f"><textarea class="inp" id="p-nota" data-c="pnota" aria-label="Nota para el cliente" placeholder="Si algo duele, para y escríbeme.">${esc(b.nota)}</textarea>
+    <h3 class="blk">${textos.nota}</h3>
+    <div class="f"><textarea class="inp" id="p-nota" data-c="pnota" aria-label="${textos.nota}" placeholder="${textos.notaEjemplo}">${b.nota}</textarea>
       <p class="note">${contador("c-pnota", b.nota, TOPES.nota)} · Dato de salud: va dentro del enlace.</p></div></div>`
-    : `<div class="pgrid"><div>${d ? pintarDia(b, d) : '<p class="note">Añade el primer día con «+ Día».</p>'}</div>
-    ${v.fichaDia && seVe(bib()[v.sel]) ? `<aside class="plado fdia"><button class="lnk" data-a="fichaDiaCerrar">‹ Cerrar la ficha</button>${formFicha(v.sel)}</aside>` : ""}</div>`}
+    : html`<div class="pgrid"><div>${d ? pintarDia(b, d) : html`<p class="note">Añade el primer día con «+ Día».</p>`}</div>
+    ${v.fichaDia && seVe(bib()[v.sel]) ? html`<aside class="plado fdia"><button class="lnk" data-a="fichaDiaCerrar">‹ Cerrar la ficha</button>${formFicha(v.sel)}</aside>` : ""}</div>`}
     <div class="bar-b"><span class="note" id="guardado">${almacen.estadoGuardado?.() ?? ""}</span>
       <div class="btns"><button class="btn alt" data-a="vistaPrevia">Vista previa en móvil</button>
       <button class="btn" data-a="generar">Generar enlace</button></div></div>`;
@@ -77,20 +80,21 @@ export const SEMANAS = [2, 4, 6, 8];
 export function selectRevisar(revisar, id = "p-rev", accion = "previsar") {
   const propias = SEMANAS.map(n => [enSemanas(n), `${n} semanas (${fecha(enSemanas(n))})`]);
   const otra = revisar && !propias.some(([f]) => f === revisar) ? [[revisar, `el ${fecha(revisar)}${revisar < hoy() ? " (vencida)" : ""}`]] : [];
-  return `<select class="inp" id="${id}" data-c="${accion}"${id === "p-rev" ? "" : ' aria-label="Fecha de revisión"'}><option value="">Sin fecha</option>
-    ${[...otra, ...propias].map(([f, t]) => `<option value="${f}" ${f === revisar ? "selected" : ""}>${t}</option>`).join("")}</select>`;
+  return html`<select class="inp" id="${id}" data-c="${accion}"${id === "p-rev" ? "" : html` aria-label="Fecha de revisión"`}><option value="">Sin fecha</option>
+    ${[...otra, ...propias].map(([f, t]) => html`<option value="${f}" ${f === revisar ? html`selected` : ""}>${t}</option>`)}</select>`;
 }
 
 // Nombre o apellidos: se guardan los dos como están escritos (cambiarNombre rehace el nombre completo). Sin nombre no
-// se guarda (como Nuevo plan); el contador, del nombre completo, que es lo que tiene tope.
+// se guarda (como Nuevo plan), salvo en Libre, donde es opcional; el contador, del nombre completo, que es lo que
+// tiene tope.
 C.pnom = () => {
   const vacio = !$("p-nom").value.trim();
-  if (vacio) return $("p-nom").setAttribute("aria-invalid", "true");
+  if (vacio && !textos.libre) return $("p-nom").setAttribute("aria-invalid", "true");
   $("p-nom").removeAttribute("aria-invalid");
-  const b = cambiarNombre(borrador(), $("p-nom").value, $("p-ape").value);
+  const b = cambiarNombre(borrador(), $("p-nom").value, $("p-ape")?.value ?? "");
   almacen.guardarBorrador(b);
   actualizarContador("c-pcli", b.cli, TOPES.nombre);
-  document.querySelector(".ph h2").textContent = `Plan de ${b.cli || "cliente nuevo"}`;
+  document.querySelector(".ph h2").textContent = textos.titulo(b.cli.trim());
 };
 C.previsar = c => {
   const b = { ...borrador(), revisar: c.value };
@@ -121,7 +125,7 @@ C.diaNombre = c => {
 };
 A.diaBorrar = () => {
   const d = borrador().dias[v.dia], n = d.bloques.reduce((s, x) => s + x.ej.length, 0);
-  abrirDialogo(`<h3>¿Borrar «${esc(d.n || `Día ${v.dia + 1}`)}»?</h3>
+  abrirDialogo(html`<h3>¿Borrar «${d.n || `Día ${v.dia + 1}`}»?</h3>
     <p>${n ? `Se quitan sus ${n} ejercicios de este plan (siguen en la biblioteca).` : "Está vacío."}</p>
     <div class="btns"><button class="btn alt" data-a="cerrar">Cancelar</button><button class="btn peligro" data-a="diaBorrarSi">Borrar día</button></div>`);
 };
@@ -132,11 +136,11 @@ A.diaBorrarSi = () => {
 
 function pintarDia(b, d) {
   const total = d.bloques.reduce((s, x) => s + x.ej.length, 0);
-  return `<div class="diah"><label class="lbl" for="p-dia">Nombre del día</label>
-      <input class="inp" id="p-dia" data-c="diaNombre" value="${esc(d.n)}">
+  return html`<div class="diah"><label class="lbl" for="p-dia">Nombre del día</label>
+      <input class="inp" id="p-dia" data-c="diaNombre" value="${d.n}">
       <span class="note ${total > TOPES.ejercicios ? "warn" : ""}">${total} de ${TOPES.ejercicios} este día</span>
       <button class="btn alt sm" data-a="diaBorrar">Borrar día</button></div>
-    ${d.bloques.map((x, bi) => pintarBloque(b, x, bi, d.bloques.length, total, columnasDe(d.bloques.flatMap(y => y.ej)))).join("")}
+    ${d.bloques.map((x, bi) => pintarBloque(b, x, bi, d.bloques.length, total, columnasDe(d.bloques.flatMap(y => y.ej))))}
     <div class="add"><button class="chip add" data-a="bloqueNuevo">+ Bloque</button></div>`;
 }
 
@@ -159,49 +163,50 @@ function pintarBloque(b, x, bi, nBloques, total, colsDia) {
   const lleno = total >= TOPES.ejercicios, max = `Máximo ${TOPES.ejercicios} ejercicios por día`;
   // El asa solo se desactiva si no hay adónde mover: un ejercicio solo en el día y un solo bloque.
   const fija = total === 1 && nBloques === 1;
-  const filas = x.ej.map((e, j) => filaEjercicio(b, e, bi, j, fija, cols)).join("");
-  return `<section class="bloque" data-b="${bi}" aria-label="Bloque ${esc(x.n)}">
-    <div class="bh"><input class="inp" data-c="bloqueNombre" data-b="${bi}" value="${esc(x.n)}" aria-label="Nombre del bloque">
-      <label><input type="checkbox" data-c="bloqueElegir" data-b="${bi}" ${x.elegir ? "checked" : ""}> el cliente elige uno</label>
-      <button class="ico" data-a="bloqueMover" data-b="${bi}" data-d="-1" ${bi === 0 ? "disabled" : ""} aria-label="Subir bloque">↑</button>
-      <button class="ico" data-a="bloqueMover" data-b="${bi}" data-d="1" ${bi === nBloques - 1 ? "disabled" : ""} aria-label="Bajar bloque">↓</button>
+  const filas = x.ej.map((e, j) => filaEjercicio(b, e, bi, j, fija, cols));
+  return html`<section class="bloque" data-b="${bi}" aria-label="Bloque ${x.n}">
+    <div class="bh"><input class="inp" data-c="bloqueNombre" data-b="${bi}" value="${x.n}" aria-label="Nombre del bloque">
+      <label><input type="checkbox" data-c="bloqueElegir" data-b="${bi}" ${x.elegir ? html`checked` : ""}> ${textos.elige}</label>
+      <button class="ico" data-a="bloqueMover" data-b="${bi}" data-d="-1" ${bi === 0 ? html`disabled` : ""} aria-label="Subir bloque">↑</button>
+      <button class="ico" data-a="bloqueMover" data-b="${bi}" data-d="1" ${bi === nBloques - 1 ? html`disabled` : ""} aria-label="Bajar bloque">↓</button>
       <button class="ico" data-a="bloqueBorrar" data-b="${bi}" aria-label="Borrar bloque">✕</button></div>
-    ${x.ej.length ? `<div class="tw"><table class="pt"><colgroup><col style="width:64px"><col>${cols.map(([, , w]) => `<col style="width:${w}px">`).join("")}<col style="width:56px"></colgroup>
-      <thead><tr><th><span class="vh">Orden</span></th><th>Ejercicio</th>${cols.map(([, t]) => `<th>${t}</th>`).join("")}<th><span class="vh">Quitar</span></th></tr></thead>
+    ${x.ej.length ? html`<div class="tw"><table class="pt"><colgroup><col style="width:64px"><col>${cols.map(([, , w]) => html`<col style="width:${w}px">`)}<col style="width:56px"></colgroup>
+      <thead><tr><th><span class="vh">Orden</span></th><th>Ejercicio</th>${cols.map(([, t]) => html`<th>${t}</th>`)}<th><span class="vh">Quitar</span></th></tr></thead>
       <tbody>${filas}</tbody></table></div>` : ""}
     ${tactil()
-      ? `<button class="anadir" data-a="pickAbrir" data-b="${bi}" aria-label="Añadir ejercicio al bloque ${esc(x.n)}" ${lleno ? "disabled" : ""}>${lleno ? max : "+ Añadir ejercicio"}</button>`
-      : `<div class="add"><input class="inp" id="buscar-${bi}" data-c="buscarEj" data-b="${bi}" autocomplete="off"
+      ? html`<button class="anadir" data-a="pickAbrir" data-b="${bi}" aria-label="Añadir ejercicio al bloque ${x.n}" ${lleno ? html`disabled` : ""}>${lleno ? max : "+ Añadir ejercicio"}</button>`
+      : html`<div class="add"><input class="inp" id="buscar-${bi}" data-c="buscarEj" data-b="${bi}" autocomplete="off"
         role="combobox" aria-expanded="false" aria-controls="sug-${bi}" aria-autocomplete="list"
-        placeholder="${lleno ? max : "+ Añadir ejercicio de la biblioteca"}" aria-label="Añadir ejercicio al bloque ${esc(x.n)}" ${lleno ? "disabled" : ""}>
+        placeholder="${lleno ? max : "+ Añadir ejercicio de la biblioteca"}" aria-label="Añadir ejercicio al bloque ${x.n}" ${lleno ? html`disabled` : ""}>
       <div class="sug" id="sug-${bi}" role="listbox" aria-label="Ejercicios de la biblioteca" hidden></div></div>`}
   </section>`;
 }
 
 // Campo de una fila; data-k = campo del ejercicio del día. clase: «inp c» las celdas cortas, «inp» la nota.
 const celda = (e, k, bi, j, attrs, etiqueta, clase = "inp c") =>
-  `<input class="${clase}" data-c="ej" data-k="${k}" data-b="${bi}" data-j="${j}" value="${esc(e[k])}" aria-label="${etiqueta}" ${attrs}>`;
+  html`<input class="${clase}" data-c="ej" data-k="${k}" data-b="${bi}" data-j="${j}" value="${e[k]}" aria-label="${etiqueta}" ${attrs}>`;
 
 function filaEjercicio(b, e, bi, j, fija, cols) {
   const f = bib()[e.id] ?? { n: "Ejercicio que ya no está", reg: "srp" };
-  const nm = esc(nombreFicha(f)), alt = alternativas(bib(), f), url = urlVideo(f.vid);
-  const no = '<span class="nd" aria-hidden="true">·</span>';   // columna que no va con este ejercicio
-  const vacio = 'placeholder="—"';
+  const nm = nombreFicha(f), alt = alternativas(bib(), f), url = urlVideo(f.vid);
+  const no = html`<span class="nd" aria-hidden="true">·</span>`;   // columna que no va con este ejercicio
+  const vacio = html`placeholder="—"`;
   const campo = {
-    series: () => celda(e, "series", bi, j, `type="number" min="1" max="${TOPES.series}" ${vacio}`, `Series de ${nm}`),
+    series: () => celda(e, "series", bi, j, html`type="number" min="1" max="${TOPES.series}" ${vacio}`, `Series de ${nm}`),
     desc: () => celda(e, "desc", bi, j, vacio, `Duración de ${nm}`),
     reps: () => celda(e, "reps", bi, j, vacio, `Reps de ${nm}`),
-    peso: () => `<input class="inp c" type="number" min="0" step="0.5" data-c="peso" data-id="${esc(e.id)}" value="${b.pesos[e.id]?.kg ?? ""}" ${vacio} aria-label="Peso inicial de ${nm} (kg)">`,
-    des: () => celda(e, "des", bi, j, `type="number" min="0" step="5" ${vacio} title="Vacío: ${DESCANSO} s"`, `Descanso de ${nm} (s)`),
-    esf: () => celda(e, "esf", bi, j, `type="number" min="1" max="10" ${vacio}`, `Esfuerzo de ${nm}`),
+    peso: () => html`<input class="inp c" type="number" min="0" step="0.5" data-c="peso" data-id="${e.id}" value="${b.pesos[e.id]?.kg ?? ""}" ${vacio} aria-label="Peso inicial de ${nm} (kg)">`,
+    des: () => celda(e, "des", bi, j, html`type="number" min="0" step="5" ${vacio} title="Vacío: ${DESCANSO} s"`, `Descanso de ${nm} (s)`),
+    esf: () => celda(e, "esf", bi, j, html`type="number" min="1" max="10" ${vacio}`, `Esfuerzo de ${nm}`),
   };
-  return `<tr${v.fichaDia && v.sel === e.id ? ' class="sel"' : ""}>
-    <td class="mv"><button class="ico asa" data-b="${bi}" data-j="${j}" ${fija ? "disabled" : ""} aria-label="Mover ${nm}: arrastra, o flechas arriba y abajo" title="Arrastra para mover">⠿</button></td>
-    <td class="nm">${seVe(bib()[e.id]) ? `<button class="lnk ej" data-a="fichaDia" data-id="${esc(e.id)}" title="Ver la ficha">${nm}</button>` : `<b>${nm}</b>`} ${marcaCambio(b, e, v.dia)}${url ? ` <a class="vid" href="${esc(url)}" target="_blank" rel="noopener" title="Ver el vídeo" aria-label="Vídeo de ${nm}">▶</a>` : ""}${f.oculta ? ' <small class="warn">oculto en la biblioteca</small>' : f.archivada && !f.base ? ' <small class="warn">borrado de la biblioteca</small>' : ""}
-      ${alt.length ? `<small>alternativa: ${alt.map(a => esc(nombreFicha(bib()[a]))).join(", ")}</small>` : ""}
-      <input class="inp" data-c="notaGen" data-id="${esc(e.id)}" value="${esc(b.notas?.[e.id])}" placeholder="Nota para todos los días (opcional)" aria-label="Nota de ${nm} para todos los días">
-      ${celda(e, "nota", bi, j, 'placeholder="Nota solo de este día (opcional)"', `Nota de ${nm} solo de este día`, "inp")}</td>
-    ${cols.map(([k, , , r]) => `<td>${r.includes(f.reg) ? campo[k]() : no}</td>`).join("")}
+  return html`<tr${v.fichaDia && v.sel === e.id ? html` class="sel"` : ""}>
+    <td class="mv"><button class="ico asa" data-b="${bi}" data-j="${j}" ${fija ? html`disabled` : ""} aria-label="Mover ${nm}: arrastra, o flechas arriba y abajo" title="Arrastra para mover">⠿</button></td>
+    <td class="nm">${seVe(bib()[e.id]) ? html`<button class="lnk ej" data-a="fichaDia" data-id="${e.id}" title="Ver la ficha">${nm}</button>` : html`<b>${nm}</b>`} ${marcaCambio(b, e, v.dia)}${url ? html` <a class="vid" href="${url}" target="_blank" rel="noopener" title="Ver el vídeo" aria-label="Vídeo de ${nm}">▶</a>` : ""}${f.oculta ? html` <small class="warn">oculto en la biblioteca</small>` : f.archivada && !f.base ? html` <small class="warn">borrado de la biblioteca</small>` : ""}
+      ${alt.length ? html`<small>alternativa: ${alt.map(a => nombreFicha(bib()[a])).join(", ")}</small>` : ""}
+      ${(almacen.historial?.(e) ?? []).map(s => html`<small class="hist">${s}</small>`)}
+      <input class="inp" data-c="notaGen" data-id="${e.id}" value="${b.notas?.[e.id]}" placeholder="Nota para todos los días (opcional)" aria-label="Nota de ${nm} para todos los días">
+      ${celda(e, "nota", bi, j, html`placeholder="Nota solo de este día (opcional)"`, `Nota de ${nm} solo de este día`, "inp")}</td>
+    ${cols.map(([k, , , r]) => html`<td>${r.includes(f.reg) ? campo[k]() : no}</td>`)}
     <td><button class="ico" data-a="ejQuitar" data-b="${bi}" data-j="${j}" aria-label="Quitar ${nm}">✕</button></td>
   </tr>`;
 }
@@ -259,7 +264,8 @@ document.addEventListener("pointerdown", ev => {
   const tbodyDe = s => {
     let t = s.querySelector("tbody");
     if (!t) {
-      const tw = Object.assign(document.createElement("div"), { className: "tw tmp", innerHTML: '<table class="pt"><tbody></tbody></table>' });
+      const tw = Object.assign(document.createElement("div"), { className: "tw tmp" });
+      pon(tw, html`<table class="pt"><tbody></tbody></table>`);
       s.querySelector(".bh").after(tw);
       t = tw.querySelector("tbody");
     }
@@ -358,7 +364,7 @@ A.bloqueNuevo = () => editar(b => bloquesDelDia(b).push({ n: "Bloque", ej: [] })
 A.bloqueBorrar = x => {
   const bloque = bloquesDelDia(borrador())[x.dataset.b];
   if (!bloque.ej.length) return A.bloqueBorrarSi(x);
-  abrirDialogo(`<h3>¿Borrar el bloque «${esc(bloque.n)}»?</h3><p>Se quitan sus ${bloque.ej.length} ejercicios de este día.</p>
+  abrirDialogo(html`<h3>¿Borrar el bloque «${bloque.n}»?</h3><p>Se quitan sus ${bloque.ej.length} ejercicios de este día.</p>
     <div class="btns"><button class="btn alt" data-a="cerrar">Cancelar</button><button class="btn peligro" data-a="bloqueBorrarSi" data-b="${x.dataset.b}">Borrar bloque</button></div>`);
 };
 A.bloqueBorrarSi = x => { cerrarDialogo(); editar(b => bloquesDelDia(b).splice(Number(x.dataset.b), 1), true); };
@@ -369,8 +375,14 @@ A.bloqueBorrarSi = x => { cerrarDialogo(); editar(b => bloquesDelDia(b).splice(N
 // ejercicio libre, nunca «Crear»: Enter no crea fichas sin querer (solo con clic, Tab + Enter o marcándolo con ↑ ↓).
 const buscadorDe = sug => $(`buscar-${sug.id.slice(4)}`);
 const idsDelDia = d => new Set(d.bloques.flatMap(x => x.ej.map(e => e.id)));
-// Hay una ficha que se llama igual que el texto (en fichas: las vivas y las ocultas): entonces no se ofrece «Crear».
-export const hayIgual = (fichas, texto) => { const t = normal(texto); return fichas.some(([, f]) => normal(f.n) === t); };
+// Hay una ficha que se llama igual que el texto, o de base con ese sinónimo (en fichas: las vivas y las ocultas):
+// entonces no se ofrece «Crear» (nuevaFicha daría la que ya está).
+export const hayIgual = (fichas, texto) => {
+  const t = normal(texto), base = entradaBase(texto)?.id;
+  return fichas.some(([id, f]) => normal(f.n) === t || id === base);
+};
+// Al añadir al plan, un ejercicio de base también sale por un sinónimo («sentadilla copa» → Sentadilla goblet).
+export const coincideAlAnadir = ([id, f], texto) => coincide(f, texto) || porSinonimo(id, texto);
 const zonaDeBloque = bloque => ZONA_DE_BLOQUE[normal(bloque.n)];
 function marcar(sug, op) {
   for (const o of sug.querySelectorAll("[role=option]")) o.setAttribute("aria-selected", o === op);
@@ -380,7 +392,7 @@ function marcar(sug, op) {
 }
 function ocultarSug(sug) {
   sug.hidden = true;
-  sug.innerHTML = "";
+  pon(sug, "");
   buscadorDe(sug)?.setAttribute("aria-expanded", "false");
   buscadorDe(sug)?.removeAttribute("aria-activedescendant");
 }
@@ -389,11 +401,11 @@ C.buscarEj = c => {
   if (!texto) return ocultarSug(sug);
   const enElDia = idsDelDia(borrador().dias[v.dia]), todas = [...fichasVivas(), ...fichasOcultas()];
   // Los ocultos también salen (Iris), con «oculto»: al añadirlo vuelve a la biblioteca.
-  const hay = todas.filter(([, f]) => coincide(f, texto)).slice(0, 8);
+  const hay = todas.filter(x => coincideAlAnadir(x, texto)).slice(0, 8);
   const igual = hayIgual(todas, texto);
-  sug.innerHTML = hay.map(([id, f], k) => `<button role="option" id="sug-${bi}-${k}" tabindex="-1" data-a="ejAnadir" data-b="${bi}" data-id="${id}" ${enElDia.has(id) ? 'disabled aria-disabled="true"' : ""}>
-      <span>${esc(nombreFicha(f))}${urlVideo(f.vid) ? ' <span class="vid" aria-label="tiene vídeo">▶</span>' : ""}</span><span class="tag">${enElDia.has(id) ? "ya está en este día" : f.oculta ? "oculto · vuelve a la biblioteca" : nombreZona(claveZona(f))}</span></button>`).join("")
-    + (igual ? "" : `<button role="option" id="sug-${bi}-crear" class="crear" data-a="ejCrear" data-b="${bi}">+ Crear «${esc(texto)}» en la biblioteca</button>`);
+  pon(sug, html`${hay.map(([id, f], k) => html`<button role="option" id="sug-${bi}-${k}" tabindex="-1" data-a="ejAnadir" data-b="${bi}" data-id="${id}" ${enElDia.has(id) ? html`disabled aria-disabled="true"` : ""}>
+      <span>${nombreFicha(f)}${urlVideo(f.vid) ? html` <span class="vid" aria-label="tiene vídeo">▶</span>` : ""}</span><span class="tag">${enElDia.has(id) ? "ya está en este día" : f.oculta ? "oculto · vuelve a la biblioteca" : nombreZona(claveZona(f))}</span></button>`)}${
+    igual ? "" : html`<button role="option" id="sug-${bi}-crear" class="crear" data-a="ejCrear" data-b="${bi}">+ Crear «${texto}» en la biblioteca</button>`}`);
   sug.hidden = !sug.innerHTML;
   c.setAttribute("aria-expanded", !sug.hidden);
   marcar(sug, sug.querySelector("[data-a=ejAnadir]:not(:disabled)"));
@@ -466,8 +478,8 @@ A.pickAbrir = x => {
   // Empieza filtrado por la zona del bloque, si tiene ejercicios (Fuerza no es una zona: todos).
   const z = String(zonaDeBloque(bloque));
   pick = { bi, zona: fichasVivas().some(([, f]) => claveZona(f) === z) ? z : "", antes: idsDelDia(d) };
-  abrirDialogo(`<div class="ph"><div><h3>Añadir a ${esc(bloque.n.trim() || "este bloque")}</h3>
-      <p class="note">${esc(d.n || `Día ${v.dia + 1}`)} · toca los que quieras; se añaden al final del bloque</p></div>
+  abrirDialogo(html`<div class="ph"><div><h3>Añadir a ${bloque.n.trim() || "este bloque"}</h3>
+      <p class="note">${d.n || `Día ${v.dia + 1}`} · toca los que quieras; se añaden al final del bloque</p></div>
       <button class="btn" data-a="cerrar">Listo</button></div>
     <input class="inp" id="pick-q" type="search" data-c="pickBuscar" placeholder="Buscar ejercicio…" aria-label="Buscar ejercicio" autocomplete="off">
     <div class="chips fil" id="pick-cats" style="padding:0"></div>
@@ -486,15 +498,15 @@ function pintarPick() {
   const total = d.bloques.reduce((s, y) => s + y.ej.length, 0), lleno = total >= TOPES.ejercicios;
   const fila = ([id, f]) => {
     const hecho = hechoEn(x, id), ya = !hecho && enElDia.has(id);
-    return `<button class="op${hecho ? " hecho" : ""}" data-a="pickTocar" data-id="${id}" aria-pressed="${hecho}" ${ya || (!hecho && lleno) ? "disabled" : ""}>
-      ${miniatura(f)}<span class="nm">${esc(nombreFicha(f))}</span>
-      ${hecho ? '<span class="tag">Añadido · tócalo para quitarlo</span>' : ya ? '<span class="tag">Ya está en este día</span>' : ""}
+    return html`<button class="op${hecho ? " hecho" : ""}" data-a="pickTocar" data-id="${id}" aria-pressed="${hecho}" ${ya || (!hecho && lleno) ? html`disabled` : ""}>
+      ${miniatura(f)}<span class="nm">${nombreFicha(f)}</span>
+      ${hecho ? html`<span class="tag">Añadido · tócalo para quitarlo</span>` : ya ? html`<span class="tag">Ya está en este día</span>` : ""}
       <span class="mas" aria-hidden="true">${hecho || ya ? "✓" : "+"}</span></button>`;
   };
   if (!vivas.some(([, f]) => claveZona(f) === pick.zona)) pick.zona = "";
-  $("pick-cats").innerHTML = chipsZona("pickZona", pick.zona);
-  opc.innerHTML = vivas.filter(([, f]) => (!pick.zona || claveZona(f) === pick.zona) && coincide(f, q)).map(fila).join("")
-    + (q && !hayIgual([...vivas, ...fichasOcultas()], q) ?`<button class="op crear" data-a="pickCrear" ${lleno ? "disabled" : ""}><span class="nm">+ Crear «${esc(q)}» en la biblioteca</span></button>` : "");
+  pon($("pick-cats"), chipsZona("pickZona", pick.zona));
+  pon(opc, html`${vivas.filter(x => (!pick.zona || claveZona(x[1]) === pick.zona) && coincideAlAnadir(x, q)).map(fila)}${
+    q && !hayIgual([...vivas, ...fichasOcultas()], q) ? html`<button class="op crear" data-a="pickCrear" ${lleno ? html`disabled` : ""}><span class="nm">+ Crear «${q}» en la biblioteca</span></button>` : ""}`);
   opc.scrollTop = scroll;
   $("pick-n").textContent = `${total} de ${TOPES.ejercicios} este día`;
 }
@@ -523,10 +535,10 @@ A.pickCrear = async x => {
 
 // Fila de una pauta (título, texto y ✕): campo y quitar = handlers del plan (pauta) o de las guardadas (pautaG).
 // guardable: en el plan, botón para pasarla a las guardadas.
-export const filaPauta = (p, i, campo, quitar, guardable) => `<div class="pauta">
-    <input class="inp" data-c="${campo}" data-i="${i}" data-k="t" maxlength="60" value="${esc(p.t)}" placeholder="Título" aria-label="Título de la pauta">
-    <textarea class="inp" data-c="${campo}" data-i="${i}" data-k="x" maxlength="${TOPES.pauta}" placeholder="Texto" aria-label="Texto de la pauta">${esc(p.x)}</textarea>
-    <div class="pacc">${guardable ? `<button class="ico" data-a="pautaGuardar" data-i="${i}" title="Guardar en mis pautas" aria-label="Guardar en mis pautas">☆</button>` : ""}
+export const filaPauta = (p, i, campo, quitar, guardable) => html`<div class="pauta">
+    <input class="inp" data-c="${campo}" data-i="${i}" data-k="t" maxlength="60" value="${p.t}" placeholder="Título" aria-label="Título de la pauta">
+    <textarea class="inp" data-c="${campo}" data-i="${i}" data-k="x" maxlength="${TOPES.pauta}" placeholder="Texto" aria-label="Texto de la pauta">${p.x}</textarea>
+    <div class="pacc">${guardable ? html`<button class="ico" data-a="pautaGuardar" data-i="${i}" title="Guardar en mis pautas" aria-label="Guardar en mis pautas">☆</button>` : ""}
     <button class="ico" data-a="${quitar}" data-i="${i}" aria-label="Quitar pauta">✕</button></div></div>`;
 
 // Pautas del plan: se copian de las guardadas (y se retocan aquí) o se escriben a mano, y una escrita aquí se puede
@@ -535,13 +547,13 @@ export const filaPauta = (p, i, campo, quitar, guardable) => `<div class="pauta"
 function pintarPautasPlan(b) {
   const puestas = new Set(b.pautas.map(p => normal(p.t)));
   const guardadas = new Set(pautasGuardadas().map(p => normal(p.t)));
-  return `<div class="pautas">${b.pautas.map((p, i) =>
-      filaPauta(p, i, "pauta", "pautaQuitar", !!almacen.guardarPautas && (!normal(p.t) || !guardadas.has(normal(p.t))))).join("")}
+  return html`<div class="pautas">${b.pautas.map((p, i) =>
+      filaPauta(p, i, "pauta", "pautaQuitar", !!almacen.guardarPautas && (!normal(p.t) || !guardadas.has(normal(p.t)))))}
     <div class="chips">${pautasGuardadas().map(p => puestas.has(normal(p.t))
-      ? `<button class="chip" disabled>✓ ${esc(p.t)}</button>`
-      : `<button class="chip" data-a="pautaCopiar" data-id="${p.id}">+ ${esc(p.t)}</button>`).join("")}
+      ? html`<button class="chip" disabled>✓ ${p.t}</button>`
+      : html`<button class="chip" data-a="pautaCopiar" data-id="${p.id}">+ ${p.t}</button>`)}
       <button class="chip add" data-a="pautaPropia">+ Texto propio</button></div>
-    ${pautasGuardadas().length ? '<p class="note">Bloques de texto guardados; cada uno se puede retocar para este cliente.</p>' : ""}</div>`;
+    ${pautasGuardadas().length ? html`<p class="note">Bloques de texto guardados; cada uno se puede retocar para este cliente.</p>` : ""}</div>`;
 }
 // Sin número con 0 (Iris 3b).
 const etiquetaPautas = b => { const n = b.pautas.filter(conTexto).length; return n ? `Pautas (${n})` : "Pautas"; };

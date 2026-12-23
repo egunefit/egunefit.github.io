@@ -1,20 +1,21 @@
 // Editor en el móvil, lo de Pro: Mis planes, Nuevo plan, ⋯ del cliente, Reenviar, Pautas guardadas, Ajustes y
 // Equipo. Se suma al de libre/editor/movil.js (sus m, PANT, PADRE, SECCIONES, acc y cam); lo carga inicio.js.
-import { TOPES } from "../libre/nucleo/formato.js?v=0.4.0";
-import { nuevoId, nombreCompleto, nombreDe } from "../libre/nucleo/edicion.js?v=0.4.0";
-import { normal, largo, esc } from "../libre/comun/texto.js?v=0.4.0";
-import { enSemanas, fechaTs } from "../libre/comun/fechas.js?v=0.4.0";
-import { ed, nube } from "./sesion.js?v=0.4.0";
-import { textoCopia } from "./copia.js?v=0.4.0";
+import { TOPES } from "../libre/nucleo/formato.js?v=0.5.0";
+import { nuevoId, nombreCompleto, nombreDe } from "../libre/nucleo/edicion.js?v=0.5.0";
+import { normal, largo } from "../libre/comun/texto.js?v=0.5.0";
+import { html, pon } from "../libre/comun/html.js?v=0.5.0";
+import { enSemanas, fechaTs } from "../libre/comun/fechas.js?v=0.5.0";
+import { borradorGuardado, ed, nube } from "./sesion.js?v=0.5.0";
+import { textoCopia } from "./copia.js?v=0.5.0";
 import { segVerPro, clientesConocidos, abrirCliente, empezar, conPautas, mando, otrasPro, nombreDePro, susCosas,
-  borradorDe, clientes, porApellido, porFecha, fichaDe, renombrar, ponerRevisar, pendientesMios } from "./planes.js?v=0.4.0";
-import { cargarClinica, tuCuenta, botonesMiembro } from "./equipo.js?v=0.4.0";
-import { $, diasDesde, aviso, abrirDialogo, cerrarDialogo, pintar, A, C, apilar } from "../libre/editor/armazon.js?v=0.4.0";
-import { v } from "../libre/editor/estado.js?v=0.4.0";
-import { SEMANAS } from "../libre/editor/plan.js?v=0.4.0";
-import { abrirVista } from "../libre/editor/generar.js?v=0.4.0";
+  borradorDe, clientes, porApellido, porFecha, fichaDe, renombrar, ponerRevisar, pendientesMios, noSeReenvia } from "./planes.js?v=0.5.0";
+import { cargarClinica, tuCuenta, botonesMiembro } from "./equipo.js?v=0.5.0";
+import { $, diasDesde, aviso, abrirDialogo, cerrarDialogo, pintar, A, C, apilar } from "../libre/editor/armazon.js?v=0.5.0";
+import { v } from "../libre/editor/estado.js?v=0.5.0";
+import { SEMANAS } from "../libre/editor/plan.js?v=0.5.0";
+import { abrirVista } from "../libre/editor/generar.js?v=0.5.0";
 import { PANT, PADRE, SECCIONES, acc, cam, m, barra, cabecera, corta, buscable, alDia, obligatorio, hojaEnlace,
-  formPauta } from "../libre/editor/movil.js?v=0.4.0";
+  formPauta } from "../libre/editor/movil.js?v=0.5.0";
 
 // Las pantallas, la barra y los «atrás» de Pro, sobre los del móvil de libre/editor/movil.js.
 Object.assign(PANT, { planes: pantPlanes, nuevo: pantNuevo, pautas: pantPautas, ajustes: pantAjustes, equipo: pantEquipo });
@@ -28,47 +29,47 @@ const ORDENES = { apellido: ["Apellido", "De la A a la Z (sin apellidos, por el 
 const MAX_HIST = 3;   // planes enviados en la tarjeta abierta; el resto, en «Historial completo»
 
 // De quién es el cliente: «sin asignar» si no tiene profesional y, con «Todos», el nombre de la suya.
-const quien = c => (!c.pro ? '<p class="m-rx"><span class="m-est s">sin asignar</span></p>'
-  : v.verPro === "todos" ? `<p class="m-rx m-pro">${esc(nombreDePro(c.pro))}</p>` : "");
+const quien = c => (!c.pro ? html`<p class="m-rx"><span class="m-est s">sin asignar</span></p>`
+  : v.verPro === "todos" ? html`<p class="m-rx m-pro">${nombreDePro(c.pro)}</p>` : "");
 
 function tarjetaCliente(c) {
-  const nombre = esc(nombreDe(c)), ultimo = c.planes[0];
-  const est = c.borr ? '<span class="m-est b">borrador</span>'
-    : c.toca ? `<span class="m-est">${m.orden === "estado" ? `hace ${diasDesde(c.revisar)} ${diasDesde(c.revisar) === 1 ? "día" : "días"}` : "toca revisar"}</span>` : "";
+  const nombre = nombreDe(c), ultimo = c.planes[0];
+  const est = c.borr ? html`<span class="m-est b">borrador</span>`
+    : c.toca ? html`<span class="m-est">${m.orden === "estado" ? `hace ${diasDesde(c.revisar)} ${diasDesde(c.revisar) === 1 ? "día" : "días"}` : "toca revisar"}</span>` : "";
   // «Plan N» es la versión enviada; «revisar» es solo la cita con el cliente.
   const rx = c.borr ? `Plan ${c.borr.rev} · sin enviar`
     : !ultimo ? "Sin planes"
     : c.revisar ? `Plan ${ultimo.rev} · ${c.toca ? "tocaba revisar el" : "revisar el"} ${corta(c.revisar)}`
     : `Plan ${ultimo.rev} · enviado el ${corta(ultimo.fecha)}`;
   if (m.abierto !== c.id)
-    return `<button class="m-card" data-a="mCli" data-id="${c.id}"><div class="m-exh"><div><p class="m-exn">${nombre}</p><p class="m-rx">${rx}</p>${quien(c)}</div>${est}</div></button>`;
-  const cab = c.borr ? `Tiene un borrador sin enviar · <button class="lnk m-lnk" data-a="descartar" data-id="${c.id}">Descartar</button>` : c.toca ? `Tocaba revisar el ${corta(c.revisar)}`
+    return html`<button class="m-card" data-a="mCli" data-id="${c.id}"><div class="m-exh"><div><p class="m-exn">${nombre}</p><p class="m-rx">${rx}</p>${quien(c)}</div>${est}</div></button>`;
+  const cab = c.borr ? html`Tiene un borrador sin enviar · <button class="lnk m-lnk" data-a="descartar" data-id="${c.id}">Descartar</button>` : c.toca ? `Tocaba revisar el ${corta(c.revisar)}`
     : c.revisar ? `Revisar el ${corta(c.revisar)}` : "Sin fecha de revisión";
-  const hist = c.planes.length ? `<div class="m-hist">${c.planes.slice(0, MAX_HIST).map(p =>
-      `<div class="m-hi"><span class="g"><b>Plan ${p.rev}</b> · ${corta(p.fecha)}</span></div>`).join("")}
-      ${c.planes.length > MAX_HIST ? `<p class="note">y ${c.planes.length - MAX_HIST} más en ⋯</p>` : ""}</div>` : "";
-  return `<div class="m-card m-cli abierta">
+  const hist = c.planes.length ? html`<div class="m-hist">${c.planes.slice(0, MAX_HIST).map(p =>
+      html`<div class="m-hi"><span class="g"><b>Plan ${p.rev}</b> · ${corta(p.fecha)}</span></div>`)}
+      ${c.planes.length > MAX_HIST ? html`<p class="note">y ${c.planes.length - MAX_HIST} más en ⋯</p>` : ""}</div>` : "";
+  return html`<div class="m-card m-cli abierta">
     <div class="m-exh"><div><button class="m-exn m-tit" data-a="mCli" data-id="${c.id}" aria-expanded="true">${nombre}</button><p class="m-rx">${cab}</p>${quien(c)}</div>
       <button class="m-mas" data-a="mMas" data-id="${c.id}" aria-label="Más opciones de ${nombre}">⋯</button></div>
     ${hist}
     <div class="m-fila"><button class="btn g" data-a="mRevisar" data-id="${c.id}">${c.borr ? "Seguir el borrador" : "Revisar plan"}</button>
-      ${c.planes.length ? `<button class="btn alt g" data-a="mReenviar" data-id="${c.id}">Reenviar enlace</button>` : ""}</div>
+      ${c.planes.length ? html`<button class="btn alt g" data-a="mReenviar" data-id="${c.id}">Reenviar enlace</button>` : ""}</div>
   </div>`;
 }
 
 function listaPlanes() {
   const todos = clientes(), q = buscable(m.busca), xs = todos.filter(c => buscable(c.cli).includes(q));
-  if (!xs.length) return `<p class="m-vacio">${todos.length ? "Ningún cliente se llama así." : "Aún no tienes clientes. Empieza con «+ Nuevo plan»."}</p>`;
-  if (m.orden !== "estado") return xs.sort(m.orden === "fecha" ? porFecha : porApellido).map(tarjetaCliente).join("");
-  const grupo = (t, g) => (g.length ? `<p class="m-grp">${t} · ${g.length}</p>${g.sort(porFecha).map(tarjetaCliente).join("")}` : "");
-  return grupo("Toca revisar o terminar", xs.filter(c => c.pendiente)) + grupo("Al día", xs.filter(c => !c.pendiente));
+  if (!xs.length) return html`<p class="m-vacio">${todos.length ? "Ningún cliente se llama así." : "Aún no tienes clientes. Empieza con «+ Nuevo plan»."}</p>`;
+  if (m.orden !== "estado") return html`${xs.sort(m.orden === "fecha" ? porFecha : porApellido).map(tarjetaCliente)}`;
+  const grupo = (t, g) => (g.length ? html`<p class="m-grp">${t} · ${g.length}</p>${g.sort(porFecha).map(tarjetaCliente)}` : "");
+  return html`${grupo("Toca revisar o terminar", xs.filter(c => c.pendiente))}${grupo("Al día", xs.filter(c => !c.pendiente))}`;
 }
 
 function pantPlanes() {
-  return `${cabecera("Mis planes")}
+  return html`${cabecera("Mis planes")}
     <div class="m-sc" id="m-sc" role="main">
       <button class="btn" data-a="mIr" data-p="nuevo">+ Nuevo plan</button>
-      <div class="m-fila"><input class="inp g" id="m-busca" type="search" placeholder="Buscar cliente" aria-label="Buscar cliente" data-c="mBuscar" value="${esc(m.busca)}">
+      <div class="m-fila"><input class="inp g" id="m-busca" type="search" placeholder="Buscar cliente" aria-label="Buscar cliente" data-c="mBuscar" value="${m.busca}">
         <button class="m-orden" id="m-orden" data-a="mOrden" aria-haspopup="true" aria-label="Ordenar por ${ORDENES[m.orden][0]}">${m.orden === "fecha" ? "Fecha" : ORDENES[m.orden][0]}</button></div>
       ${segVerPro()}
       <div id="m-res" class="m-res">${listaPlanes()}</div>
@@ -76,21 +77,21 @@ function pantPlanes() {
 }
 
 // Al escribir solo se rehacen los resultados: repintar el campo rompería el predictivo de Gboard.
-cam.mBuscar = c => { m.busca = c.value; $("m-res").innerHTML = listaPlanes(); };
+cam.mBuscar = c => { m.busca = c.value; pon($("m-res"), listaPlanes()); };
 
 acc.mCli = b => {
   m.abierto = m.abierto === b.dataset.id ? null : b.dataset.id;
   pintar();
   // La tarjeta que se abre entra entera en pantalla (si cabe), con el foco en su nombre.
-  const t = document.querySelector(`[data-a="mCli"][data-id="${b.dataset.id}"]`);
+  const t = document.querySelector(`[data-a="mCli"][data-id="${CSS.escape(b.dataset.id)}"]`);
   t?.focus();
   t?.closest(".m-card")?.scrollIntoView({ block: "nearest", behavior: "smooth" });
 };
 
 // «Ordenar por»: menú corto desplegado bajo su botón.
 acc.mOrden = b => {
-  abrirDialogo(`<h3>Ordenar por</h3><div role="radiogroup" aria-labelledby="dlg-t">${Object.entries(ORDENES).map(([k, [t, d]]) =>
-    `<button class="m-op" role="radio" aria-checked="${m.orden === k}" data-a="mOrdenar" data-o="${k}"><span>${t}<small>${d}</small></span></button>`).join("")}</div>`, "m-menu");
+  abrirDialogo(html`<h3>Ordenar por</h3><div role="radiogroup" aria-labelledby="dlg-t">${Object.entries(ORDENES).map(([k, [t, d]]) =>
+    html`<button class="m-op" role="radio" aria-checked="${m.orden === k}" data-a="mOrdenar" data-o="${k}"><span>${t}<small>${d}</small></span></button>`)}</div>`, "m-menu");
   const r = b.getBoundingClientRect(), dlg = document.querySelector("#capa .dlg");
   dlg.style.cssText = `top:${Math.round(r.bottom + 4)}px;right:${Math.max(14, Math.round(innerWidth - r.right))}px`;
   dlg.querySelector('[aria-checked="true"]')?.focus();
@@ -111,22 +112,22 @@ acc.mRevisar = b => {
 
 acc.mMas = b => {
   const c = fichaDe(b.dataset.id), id = c.id, ultimo = c.planes[0];
-  abrirDialogo(`<h3>${esc(nombreDe(c))}</h3>
-    ${ultimo ? `<button class="m-op" data-a="mVer" data-id="${id}" data-rev="${ultimo.rev}"><span>Ver el plan actual<small>Plan ${ultimo.rev}, como lo ve el cliente</small></span><span class="ch">›</span></button>
+  abrirDialogo(html`<h3>${nombreDe(c)}</h3>
+    ${ultimo ? html`<button class="m-op" data-a="mVer" data-id="${id}" data-rev="${ultimo.rev}"><span>Ver el plan actual<small>Plan ${ultimo.rev}, como lo ve el cliente</small></span><span class="ch">›</span></button>
     <button class="m-op" data-a="mHistorial" data-id="${id}"><span>Historial completo<small>${c.planes.length} ${c.planes.length === 1 ? "plan enviado" : "planes enviados"}</small></span><span class="ch">›</span></button>` : ""}
     <button class="m-op" data-a="mNombre" data-id="${id}"><span>Cambiar nombre y apellidos</span><span class="ch">›</span></button>
     <button class="m-op" data-a="mFecha" data-id="${id}"><span>Fecha de revisión<small>${c.revisar ? corta(c.revisar) : "Sin fecha"}</small></span><span class="ch">›</span></button>
-    ${c.pro ? "" : `<button class="m-op" data-a="mEsMio" data-id="${id}"><span>Es mío<small>Sin profesional asignada</small></span></button>`}
-    ${c.pro && mando(c) && otrasPro(c).length ? `<button class="m-op" data-a="mPasar" data-id="${id}"><span>Pasar a otra profesional<small>Ahora: ${esc(nombreDePro(c.pro))}${c.pro === nube.yo ? " (tú)" : ""}</small></span><span class="ch" aria-hidden="true">›</span></button>` : ""}
-    ${c.borr ? `<button class="m-op peligro" data-a="descartar" data-id="${id}">Descartar el borrador</button>` : ""}
-    ${mando(c) ? `<button class="m-op peligro" data-a="borrarCli" data-id="${id}">Borrar cliente</button>` : ""}`);
+    ${c.pro ? "" : html`<button class="m-op" data-a="mEsMio" data-id="${id}"><span>Es mío<small>Sin profesional asignada</small></span></button>`}
+    ${c.pro && mando(c) && otrasPro(c).length ? html`<button class="m-op" data-a="mPasar" data-id="${id}"><span>Pasar a otra profesional<small>Ahora: ${nombreDePro(c.pro)}${c.pro === nube.yo ? " (tú)" : ""}</small></span><span class="ch" aria-hidden="true">›</span></button>` : ""}
+    ${c.borr ? html`<button class="m-op peligro" data-a="descartar" data-id="${id}">Descartar el borrador</button>` : ""}
+    ${mando(c) ? html`<button class="m-op peligro" data-a="borrarCli" data-id="${id}">Borrar cliente</button>` : ""}`);
 };
 // Pasar a otra profesional (D5): ninguna marcada al abrir y «Pasar» desactivado hasta elegir.
 acc.mPasar = b => {
   const c = fichaDe(b.dataset.id);
-  abrirDialogo(`<h3>Pasar a otra profesional</h3><p class="note">${esc(nombreDe(c))} se lleva ${susCosas(c)}.</p>
+  abrirDialogo(html`<h3>Pasar a otra profesional</h3><p class="note">${nombreDe(c)} se lleva ${susCosas(c)}.</p>
     <div role="radiogroup" aria-label="Pasar a">${otrasPro(c).map(([u, n]) =>
-      `<button class="m-op" role="radio" aria-checked="false" data-a="mPasarA" data-u="${u}"><span>${esc(n)}</span></button>`).join("")}</div>
+      html`<button class="m-op" role="radio" aria-checked="false" data-a="mPasarA" data-u="${u}"><span>${n}</span></button>`)}</div>
     <div class="btns"><button class="btn" data-a="pasarSi" data-id="${c.id}" disabled>Pasar</button><button class="btn alt" data-a="cerrar">Cancelar</button></div>`);
 };
 acc.mPasarA = b => {
@@ -142,16 +143,16 @@ acc.mVer = b => abrirVista(ed.planes.find(p => p.id === b.dataset.id && p.rev ==
 
 acc.mHistorial = b => {
   const c = fichaDe(b.dataset.id);
-  abrirDialogo(`<h3>${esc(nombreDe(c))}</h3><p class="note">Toca un plan para verlo como lo vio el cliente.</p>
-    ${c.planes.map(p => `<div class="m-hrow"><button class="m-op" data-a="mVer" data-id="${c.id}" data-rev="${p.rev}"><span>Plan ${p.rev}<small>Enviado el ${corta(p.fecha)}</small></span><span class="ch">›</span></button>
-      ${p === c.planes[0] ? "" : `<button class="btn alt sm" data-a="mRevisarDesde" data-id="${c.id}" data-rev="${p.rev}">Revisar desde aquí</button>`}</div>`).join("")}`);
+  abrirDialogo(html`<h3>${nombreDe(c)}</h3><p class="note">Toca un plan para verlo como lo vio el cliente.</p>
+    ${c.planes.map(p => html`<div class="m-hrow"><button class="m-op" data-a="mVer" data-id="${c.id}" data-rev="${p.rev}"><span>Plan ${p.rev}<small>Enviado el ${corta(p.fecha)}</small></span><span class="ch">›</span></button>
+      ${p === c.planes[0] ? "" : html`<button class="btn alt sm" data-a="mRevisarDesde" data-id="${c.id}" data-rev="${p.rev}">Revisar desde aquí</button>`}</div>`)}`);
 };
 // Borrador a partir de un plan antiguo (A.revisarDesde del PC). La hoja deja su paso del historial a la pantalla del plan
 // (cerrarDialogo(true), como en Mover); si ya hay borrador, antes se confirma.
 acc.mRevisarDesde = b => {
   const { id, rev } = b.dataset;
-  if (ed.borradores[id] && !("ok" in b.dataset))
-    return abrirDialogo(`<h3>¿Sustituir el borrador?</h3><p>Ya hay un borrador de este cliente: se pierde y empieza uno nuevo desde el plan ${rev}.</p>
+  if (borradorGuardado(id) &&!("ok" in b.dataset))
+    return abrirDialogo(html`<h3>¿Sustituir el borrador?</h3><p>Ya hay un borrador de este cliente: se pierde y empieza uno nuevo desde el plan ${rev}.</p>
       <button class="btn peligro" data-a="mRevisarDesde" data-ok data-id="${id}" data-rev="${rev}">Sustituir</button><button class="btn alt" data-a="cerrar">Cancelar</button>`);
   cerrarDialogo(true);
   alDia();
@@ -160,11 +161,11 @@ acc.mRevisarDesde = b => {
 
 // Nombre y apellidos: formulario de Nuevo plan y de «Cambiar nombre». Mismo aviso que no bloquea si ya hay un
 // cliente que se llama igual (puede ser otra persona) y error si el nombre está vacío.
-const camposNombre = (id, nom = "", ape = "") => `<div class="m-f"><label class="lbl" for="n-nom">Nombre</label>
-    <input class="inp" id="n-nom" data-c="mNombre" data-id="${id ?? ""}" autocomplete="off" autocapitalize="words" maxlength="${TOPES.nombre}" aria-describedby="n-err" value="${esc(nom)}">
+const camposNombre = (id, nom = "", ape = "") => html`<div class="m-f"><label class="lbl" for="n-nom">Nombre</label>
+    <input class="inp" id="n-nom" data-c="mNombre" data-id="${id ?? ""}" autocomplete="off" autocapitalize="words" maxlength="${TOPES.nombre}" aria-describedby="n-err" value="${nom}">
     <p class="m-error" id="n-err"></p></div>
   <div class="m-f"><label class="lbl" for="n-ape">Apellidos (opcional)</label>
-    <input class="inp" id="n-ape" data-c="mNombre" data-id="${id ?? ""}" autocomplete="off" autocapitalize="words" maxlength="${TOPES.nombre}" aria-describedby="n-dup" value="${esc(ape)}">
+    <input class="inp" id="n-ape" data-c="mNombre" data-id="${id ?? ""}" autocomplete="off" autocapitalize="words" maxlength="${TOPES.nombre}" aria-describedby="n-dup" value="${ape}">
     <p class="note" id="n-dup" aria-live="polite"></p></div>`;
 cam.mNombre = c => {
   $("n-err").textContent = "";
@@ -190,7 +191,7 @@ function leerNombre() {
 
 acc.mNombre = b => {
   const c = fichaDe(b.dataset.id);
-  abrirDialogo(`<h3>Nombre del cliente</h3><form class="m-form" id="m-form-nombre" data-id="${c.id}" novalidate>
+  abrirDialogo(html`<h3>Nombre del cliente</h3><form class="m-form" id="m-form-nombre" data-id="${c.id}" novalidate>
     ${camposNombre(c.id, c.nom ?? c.cli, c.ape)}
     <p class="note">Los planes ya enviados conservan el nombre con el que se enviaron.</p>
     <button class="btn">Guardar</button><button type="button" class="btn alt" data-a="cerrar">Cancelar</button></form>`);
@@ -203,8 +204,8 @@ acc.mFecha = b => {
   const borr = !!b.dataset.borr, c = fichaDe(b.dataset.id), actual = borr ? borradorDe(c.id).revisar : c.revisar;
   const ops = [["", "Sin fecha"], ...(actual && !SEMANAS.some(n => enSemanas(n) === actual) ? [[actual, `El ${corta(actual)}`]] : []),
     ...SEMANAS.map(n => [enSemanas(n), `En ${n} semanas`, corta(enSemanas(n))])];
-  abrirDialogo(`<h3>Revisar el plan</h3><div role="radiogroup" aria-labelledby="dlg-t">${ops.map(([f, t, d]) =>
-    `<button class="m-op" role="radio" aria-checked="${f === (actual ?? "")}" data-a="mFechaSi" data-id="${c.id}" data-f="${f}" ${borr ? 'data-borr="1"' : ""}><span>${t}${d ? `<small>${d}</small>` : ""}</span></button>`).join("")}</div>`);
+  abrirDialogo(html`<h3>Revisar el plan</h3><div role="radiogroup" aria-labelledby="dlg-t">${ops.map(([f, t, d]) =>
+    html`<button class="m-op" role="radio" aria-checked="${f === (actual ?? "")}" data-a="mFechaSi" data-id="${c.id}" data-f="${f}" ${borr ? html`data-borr="1"` : ""}><span>${t}${d ? html`<small>${d}</small>` : ""}</span></button>`)}</div>`);
 };
 acc.mFechaSi = b => {
   ponerRevisar(b.dataset.id, b.dataset.f, !!b.dataset.borr);
@@ -215,8 +216,9 @@ acc.mFechaSi = b => {
 // Reenviar: enlace corto nuevo del último plan; el anterior sigue abierto hasta que caduca.
 acc.mReenviar = b => {
   const c = fichaDe(b.dataset.id);
-  abrirDialogo(`<h3>¿Reenviar el enlace?</h3>
-    <p>Te damos un enlace nuevo del plan ${c.planes[0].rev}, válido 30 días. El que tiene ahora ${esc(c.nom ?? c.cli)} sigue abierto hasta que caduca.</p>
+  if (noSeReenvia(c.planes[0])) return;
+  abrirDialogo(html`<h3>¿Reenviar el enlace?</h3>
+    <p>Te damos un enlace nuevo del plan ${c.planes[0].rev}, válido 30 días. El que tiene ahora ${c.nom ?? c.cli} sigue abierto hasta que caduca.</p>
     <button class="btn" data-a="mReenviarSi" data-id="${c.id}">Crear enlace nuevo</button><button class="btn alt" data-a="cerrar">Cancelar</button>`);
 };
 acc.mReenviarSi = b => {
@@ -228,7 +230,7 @@ acc.mReenviarSi = b => {
 // ---------- Nuevo plan ----------
 
 function pantNuevo() {
-  return `${cabecera("Nuevo plan", "Volver a Mis planes")}
+  return html`${cabecera("Nuevo plan", "Volver a Mis planes")}
     <main class="m-main"><form class="m-sc m-form" id="m-sc" data-form="nuevo" novalidate>
       ${camposNombre(null)}
       <p class="note">Solo el nombre: sin teléfono ni correo.</p>
@@ -252,12 +254,12 @@ document.addEventListener("submit", ev => {
 // Las de «Pautas» de la barra: se añaden a un plan desde su pestaña «Pautas» y allí se pueden retocar.
 
 function pantPautas() {
-  const filas = ed.pautas.map((p, i) => `<button class="m-li" data-a="mPautaG" data-i="${i}"><span class="g"><b>${esc(p.t.trim() || "Sin título")}</b>
-    ${p.x.trim() ? `<small class="m-2l">${esc(p.x)}</small>` : ""}</span><span class="ch" aria-hidden="true">›</span></button>`).join("");
-  return `${cabecera("Pautas")}<div class="m-sc" id="m-sc" role="main">
+  const filas = ed.pautas.map((p, i) => html`<button class="m-li" data-a="mPautaG" data-i="${i}"><span class="g"><b>${p.t.trim() || "Sin título"}</b>
+    ${p.x.trim() ? html`<small class="m-2l">${p.x}</small>` : ""}</span><span class="ch" aria-hidden="true">›</span></button>`);
+  return html`${cabecera("Pautas")}<div class="m-sc" id="m-sc" role="main">
     <button class="btn" data-a="mPautaGNueva">+ Pauta nueva</button>
     <p class="note">Textos guardados para añadir a cualquier plan; en cada plan se pueden retocar.</p>
-    ${filas ? `<div class="m-lista">${filas}</div>` : '<p class="m-vacio">Aún no tienes pautas.</p>'}
+    ${filas.length ? html`<div class="m-lista">${filas}</div>` : html`<p class="m-vacio">Aún no tienes pautas.</p>`}
   </div>${barra()}`;
 }
 acc.mPautaGNueva = () => formPauta("Pauta nueva", "m-form-pautaG", "Se añade a un plan desde su pestaña «Pautas».", "Guardar");
@@ -273,11 +275,11 @@ document.addEventListener("submit", ev => {
 // Editar: se guarda al escribir; la lista de detrás se repinta (la hoja no se toca).
 acc.mPautaG = b => {
   const i = b.dataset.i, p = ed.pautas[i];
-  abrirDialogo(`<h3>Pauta guardada</h3>
+  abrirDialogo(html`<h3>Pauta guardada</h3>
     <div class="m-f"><label class="lbl" for="m-gt">Título</label>
-      <input class="inp" id="m-gt" data-c="mPautaG" data-i="${i}" data-k="t" maxlength="60" autocomplete="off" autocapitalize="sentences" value="${esc(p.t)}"></div>
+      <input class="inp" id="m-gt" data-c="mPautaG" data-i="${i}" data-k="t" maxlength="60" autocomplete="off" autocapitalize="sentences" value="${p.t}"></div>
     <div class="m-f m-nota"><label class="lbl" for="m-gx">Texto</label>
-      <textarea class="inp" id="m-gx" data-c="mPautaG" data-i="${i}" data-k="x" maxlength="${TOPES.pauta}">${esc(p.x)}</textarea></div>
+      <textarea class="inp" id="m-gx" data-c="mPautaG" data-i="${i}" data-k="x" maxlength="${TOPES.pauta}">${p.x}</textarea></div>
     <p class="note">Se guarda sola. Los planes que ya la llevan no cambian.</p>
     <button class="btn" data-a="cerrar">Listo</button><button class="btn peligro" data-a="mPautaGBorrar" data-i="${i}">Borrar pauta</button>`);
 };
@@ -294,8 +296,8 @@ acc.mPautaGBorrar = b => {
 
 function pantAjustes() {
   const admin = nube.rol === "admin";
-  return `${cabecera("Ajustes")}<div class="m-sc" id="m-sc" role="main">
-    <div class="m-card"><p class="m-exn">${esc(nube.nombres?.[nube.yo] || "Tu cuenta")}</p><p class="m-rx">${esc(nube.nombreClinica)} · ${admin ? "Admin" : "Miembro"}</p></div>
+  return html`${cabecera("Ajustes")}<div class="m-sc" id="m-sc" role="main">
+    <div class="m-card"><p class="m-exn">${nube.nombres?.[nube.yo] || "Tu cuenta"}</p><p class="m-rx">${nube.nombreClinica} · ${admin ? "Admin" : "Miembro"}</p></div>
     <div class="m-lista">
       <button class="m-li" data-a="mEquipo"><span class="g"><b>Equipo</b><small>${admin ? "Quién está y códigos para invitar" : "Quién está"}</small></span><span class="ch" aria-hidden="true">›</span></button>
       <button class="m-li" data-a="copia"><span class="g"><b>Copia del equipo</b><small>${textoCopia()}</small></span><span class="ch" aria-hidden="true">›</span></button>
@@ -315,20 +317,20 @@ acc.mEquipo = () => {
 };
 function pantEquipo() {
   const c = v.clin, admin = nube.rol === "admin", ahora = new Date().toISOString(), caducado = x => x.caduca < ahora;
-  const codigos = () => [...c.codigos.filter(x => !caducado(x)), ...c.codigos.filter(caducado)].map(x => `<div class="m-li${caducado(x) ? " m-cad" : ""}">
-      <span class="g"><b class="m-cod">${esc(x.codigo)}</b><small>${caducado(x) ? "caducado" : `sin usar · caduca el ${fechaTs(x.caduca)}`}</small></span>
-      <button class="btn alt sm" data-a="anular" data-cod="${esc(x.codigo)}" ${caducado(x) ? "data-caducado" : ""}>${caducado(x) ? "Borrar" : "Anular"}</button></div>`).join("");
-  const cuerpo = !c ? '<p class="m-vacio">Cargando…</p>'
-    : c.error ? '<p class="m-error">No se ha podido cargar el equipo. Comprueba la conexión.</p><button class="btn alt" data-a="mEquipo">Reintentar</button>'
-    : `<div class="m-lista">${c.miembros.map(x => `<div class="m-li m-mi"><span class="g"><b>${esc(x.nombre)}${x.usuario === nube.yo ? " · tú" : ""}</b>
+  const codigos = () => [...c.codigos.filter(x => !caducado(x)), ...c.codigos.filter(caducado)].map(x => html`<div class="m-li${caducado(x) ? " m-cad" : ""}">
+      <span class="g"><b class="m-cod">${x.codigo}</b><small>${caducado(x) ? "caducado" : `sin usar · caduca el ${fechaTs(x.caduca)}`}</small></span>
+      <button class="btn alt sm" data-a="anular" data-cod="${x.codigo}" ${caducado(x) ? "data-caducado" : ""}>${caducado(x) ? "Borrar" : "Anular"}</button></div>`);
+  const cuerpo = !c ? html`<p class="m-vacio">Cargando…</p>`
+    : c.error ? html`<p class="m-error">No se ha podido cargar el equipo. Comprueba la conexión.</p><button class="btn alt" data-a="mEquipo">Reintentar</button>`
+    : html`<div class="m-lista">${c.miembros.map(x => html`<div class="m-li m-mi"><span class="g"><b>${x.nombre}${x.usuario === nube.yo ? " · tú" : ""}</b>
         <small>${x.rol === "admin" ? "Admin" : "Miembro"} · desde el ${fechaTs(x.alta)}</small></span>
-        ${admin && x.usuario !== nube.yo ? `<span class="m-bts">${botonesMiembro(x)}</span>` : ""}</div>`).join("")}</div>
-      ${admin ? `<p class="m-grp">Invitar a alguien</p>
+        ${admin && x.usuario !== nube.yo ? html`<span class="m-bts">${botonesMiembro(x)}</span>` : ""}</div>`)}</div>
+      ${admin ? html`<p class="m-grp">Invitar a alguien</p>
         <p class="note">Se lo pasas en persona o por WhatsApp y con él crea su cuenta. Sirve una vez y caduca a los 7 días.</p>
         <button class="btn" data-a="invitar">Crear código</button>
-        ${c.codigos.length ? `<div class="m-lista">${codigos()}</div>` : ""}`
-      : '<p class="note">Solo quien administra el equipo invita a otras personas.</p>'}
-      ${tuCuenta('<p class="m-grp">Tu cuenta</p>')}`;
-  return `${cabecera("Equipo", "Volver a Ajustes")}<div class="m-sc" id="m-sc" role="main">
-    <p class="note">Todo el equipo de ${esc(nube.nombreClinica)} ve y edita los mismos ejercicios, pautas y planes.</p>${cuerpo}</div>`;
+        ${c.codigos.length ? html`<div class="m-lista">${codigos()}</div>` : ""}`
+      : html`<p class="note">Solo quien administra el equipo invita a otras personas.</p>`}
+      ${tuCuenta(html`<p class="m-grp">Tu cuenta</p>`)}`;
+  return html`${cabecera("Equipo", "Volver a Ajustes")}<div class="m-sc" id="m-sc" role="main">
+    <p class="note">Todo el equipo de ${nube.nombreClinica} ve y edita los mismos ejercicios, pautas y planes.</p>${cuerpo}</div>`;
 }

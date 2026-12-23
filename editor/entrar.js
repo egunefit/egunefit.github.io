@@ -1,10 +1,11 @@
-import { TOPES } from "../libre/nucleo/formato.js?v=0.4.0";
-import { esc, plural } from "../libre/comun/texto.js?v=0.4.0";
-import { unirme } from "./red.js?v=0.4.0";
-import { $, aviso, abrirDialogo, A } from "../libre/editor/armazon.js?v=0.4.0";
-import { v } from "../libre/editor/estado.js?v=0.4.0";
+import { TOPES } from "../libre/nucleo/formato.js?v=0.5.0";
+import { plural } from "../libre/comun/texto.js?v=0.5.0";
+import { html } from "../libre/comun/html.js?v=0.5.0";
+import { unirme } from "./red.js?v=0.5.0";
+import { $, aviso, abrirDialogo, A } from "../libre/editor/armazon.js?v=0.5.0";
+import { v } from "../libre/editor/estado.js?v=0.5.0";
 import { SESION_CERRADA, codigoUrl, conectar, mostrarAcceso, nube, olvidarNube, recuperacion, sb, sincronizacion,
-  sincronizar } from "./sesion.js?v=0.4.0";
+  sincronizar } from "./sesion.js?v=0.5.0";
 
 // ---------- Entrar ----------
 // Correo y contraseña. La cuenta se crea con el código de invitación de la clínica (sin confirmar el correo: el
@@ -14,51 +15,51 @@ import { SESION_CERRADA, codigoUrl, conectar, mostrarAcceso, nube, olvidarNube, 
 
 export function pantAcceso() {
   const { modo, msg, hecho = "", quitada = false, nombre = "", codigo = "", correo: escrito = "" } = v.acceso;
-  const campo = (id, etiqueta, attrs) => `<div class="f"><label for="${id}">${etiqueta}</label><input class="inp" id="${id}" ${attrs}></div>`;
-  const correo = campo("a-correo", "Correo", `type="email" autocomplete="username" required value="${esc(escrito)}"`);
-  const contrasena = nueva => campo("a-clave", "Contraseña", `type="password" required ${nueva ? 'minlength="10" autocomplete="new-password"' : 'autocomplete="current-password"'}`);
-  const tuNombre = campo("a-nombre", "Tu nombre", `autocomplete="name" maxlength="${TOPES.nombre}" required value="${esc(nombre)}"`)
-    + '<p class="note">Así te verá el resto del equipo.</p>';
-  const cod = campo("a-codigo", "Código del equipo", `autocomplete="off" spellcheck="false" required placeholder="p. ej. K7Q-4MZ-P2X" value="${esc(codigo)}"`);
-  const error = `<p class="warn" id="a-error" role="alert" ${msg ? "" : "hidden"}>${esc(msg)}</p>`;
-  const lnk = (a, t, m = "") => `<button type="button" class="lnk" data-a="${a}" ${m && `data-m="${m}"`}>${t}</button>`;
-  const volver = `<button type="button" class="btn alt" data-a="acceso" data-m="entrar">Volver a Entrar</button>`;
-  const para = `<b>${esc(escrito)}</b>`;
+  const campo = (id, etiqueta, attrs) => html`<div class="f"><label for="${id}">${etiqueta}</label><input class="inp" id="${id}" ${attrs}></div>`;
+  const correo = campo("a-correo", "Correo", html`type="email" autocomplete="username" required value="${escrito}"`);
+  const contrasena = nueva => campo("a-clave", "Contraseña", html`type="password" required ${nueva ? html`minlength="10" autocomplete="new-password"` : html`autocomplete="current-password"`}`);
+  const tuNombre = html`${campo("a-nombre", "Tu nombre", html`autocomplete="name" maxlength="${TOPES.nombre}" required value="${nombre}"`)
+    }<p class="note">Así te verá el resto del equipo.</p>`;
+  const cod = campo("a-codigo", "Código del equipo", html`autocomplete="off" spellcheck="false" required placeholder="p. ej. K7Q-4MZ-P2X" value="${codigo}"`);
+  const error = html`<p class="warn" id="a-error" role="alert" ${msg ? "" : "hidden"}>${msg}</p>`;
+  const lnk = (a, t, m = "") => html`<button type="button" class="lnk" data-a="${a}" ${m ? html`data-m="${m}"` : ""}>${t}</button>`;
+  const volver = html`<button type="button" class="btn alt" data-a="acceso" data-m="entrar">Volver a Entrar</button>`;
+  const para = html`<b>${escrito}</b>`;
   const formas = {
-    entrar: `<h2>Entrar</h2>${hecho ? `<p role="status">${esc(hecho)}</p>` : ""}${error}${correo}${contrasena(false)}<div class="btns"><button class="btn">Entrar</button></div>
+    entrar: html`<h2>Entrar</h2>${hecho ? html`<p role="status">${hecho}</p>` : ""}${error}${correo}${contrasena(false)}<div class="btns"><button class="btn">Entrar</button></div>
       <p class="note">¿Primera vez? ${lnk("acceso", "Crear cuenta", "crear")} con el código de tu equipo.</p>
       <p class="note">${lnk("olvido", "He olvidado la contraseña")}</p>`,
-    crear: `<h2>Crear cuenta</h2>${error}${tuNombre}${correo}${contrasena(true)}<p class="note">Al menos 10 caracteres, con letras y números.</p>${cod}
+    crear: html`<h2>Crear cuenta</h2>${error}${tuNombre}${correo}${contrasena(true)}<p class="note">Al menos 10 caracteres, con letras y números.</p>${cod}
       <div class="btns"><button class="btn">Crear cuenta</button></div>
       <p class="note">¿Ya tienes cuenta? ${lnk("acceso", "Entrar", "entrar")}</p>`,
-    codigo: `<h2>Entrar en un equipo</h2>${error}
+    codigo: html`<h2>Entrar en un equipo</h2>${error}
       <p>${quitada ? "Escribe el código que te den para entrar en otro equipo." : "Tu cuenta aún no es de ningún equipo. Escribe el código que te dieron."}</p>${tuNombre}${cod}
       <div class="btns"><button class="btn">Entrar en el equipo</button></div>
       <p class="note">${lnk("salir", "Salir")}</p>`,
-    sinred: `<h2>No se ha podido abrir el equipo</h2><p>Comprueba la conexión y vuelve a intentarlo.</p>
+    sinred: html`<h2>No se ha podido abrir el equipo</h2><p>Comprueba la conexión y vuelve a intentarlo.</p>
       <div class="btns"><button type="button" class="btn" data-a="reintentar">Reintentar</button>
       <button type="button" class="btn alt" data-a="salir">Salir</button></div>`,
-    olvido: `<h2>Contraseña olvidada</h2>${error}
+    olvido: html`<h2>Contraseña olvidada</h2>${error}
       <p>Escribe el correo de tu cuenta y te mandamos un enlace para poner una nueva.</p>${correo}
       <div class="btns"><button class="btn">Mandar enlace</button></div>
       <p class="note">${lnk("acceso", "Volver a Entrar", "entrar")}</p>`,
     // Sale igual aunque no haya cuenta con ese correo (Supabase no lo dice).
-    enviado: `<h2>Mira tu correo</h2>${error}
+    enviado: html`<h2>Mira tu correo</h2>${error}
       <p>Si hay una cuenta con ${para}, te llegará un enlace para poner una contraseña nueva. Mira también en spam.</p>
       <p class="note">El enlace sirve una vez y caduca en 1 hora.</p>
       <div class="btns">${volver}</div>
       <p class="note">¿No llega? ${lnk("reenviarEnlace", "Mandarlo otra vez")}</p>`,
-    nueva: `<h2>Contraseña nueva</h2>${error}<p>Para ${para}.</p>
+    nueva: html`<h2>Contraseña nueva</h2>${error}<p>Para ${para}.</p>
       <div class="f"><label for="a-clave">Contraseña nueva</label><div class="clave">
         <input class="inp" id="a-clave" type="password" required minlength="10" autocomplete="new-password">
         <button type="button" class="btn alt sm" data-a="verClave" aria-pressed="false">Mostrar</button></div></div>
-      ${campo("a-clave2", "Repite la contraseña", 'type="password" required autocomplete="new-password"')}
+      ${campo("a-clave2", "Repite la contraseña", html`type="password" required autocomplete="new-password"`)}
       <p class="note">Al menos 10 caracteres, con letras y números.</p>
       <div class="btns"><button class="btn">Guardar y entrar</button></div>`,
-    caducado: `<h2>Este enlace ya no vale</h2><p>Caduca a la hora o al usarlo una vez. Pide otro.</p>
+    caducado: html`<h2>Este enlace ya no vale</h2><p>Caduca a la hora o al usarlo una vez. Pide otro.</p>
       <div class="btns"><button type="button" class="btn" data-a="acceso" data-m="olvido">Pedir otro enlace</button>${volver}</div>`,
   };
-  return `<main class="entrada"><div class="brand">EguneEdit</div>
+  return html`<main class="entrada"><div class="brand">EguneFit Pro</div>
     <form class="form" id="form-acceso" data-m="${modo}">${formas[modo]}</form></main>`;
 }
 
@@ -208,7 +209,7 @@ A.salir = async b => {
   const n = nube ? Object.keys(nube.cola).length : 0;
   b.disabled = false;
   if (!n) return salir();
-  abrirDialogo(`<h3>Hay cambios sin subir</h3>
+  abrirDialogo(html`<h3>Hay cambios sin subir</h3>
     <p>${nube.choques.length
       ? "Tienes cambios que chocan con los de alguien del equipo y aún no has decidido cuál se queda."
       : `${plural(n, "cambio no se ha", "cambios no se han")} podido guardar en la nube. Comprueba la conexión y vuelve a intentarlo.`}

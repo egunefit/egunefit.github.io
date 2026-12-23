@@ -3,19 +3,20 @@
 // cabecera, hojas) y las pantallas del plan, del enlace y de la biblioteca. Quien monta el editor añade las suyas a
 // m, PANT, PADRE, SECCIONES, acc y cam antes de iniciarMovil, que pasa acc y cam a los A y C del armazón (botones
 // data-a="m…" y campos data-c="m…"), y define mNombre y mFecha (⋯ del plan).
-import { TOPES, DESCANSO } from "../nucleo/formato.js?v=0.4.0";
-import { ZONAS, REG_DE_ZONA, zonaDe, deBase } from "../nucleo/biblioteca.js?v=0.4.0";
-import { fijarPeso, moverEjercicio, pasoEjercicio, alternativas, urlVideo, conTexto, nombreDe } from "../nucleo/edicion.js?v=0.4.0";
-import { normal, largo, esc, coma } from "../comun/texto.js?v=0.4.0";
-import { deIso, minSeg } from "../comun/fechas.js?v=0.4.0";
-import { REG_HOJA, MAX_REPS, MAX_VIDEO, segundosDe } from "../nucleo/biblioteca.js?v=0.4.0";
+import { TOPES, DESCANSO } from "../nucleo/formato.js?v=0.5.0";
+import { ZONAS, REG_DE_ZONA, zonaDe, deBase, porSinonimo } from "../nucleo/biblioteca.js?v=0.5.0";
+import { fijarPeso, moverEjercicio, pasoEjercicio, alternativas, urlVideo, conTexto, nombreDe } from "../nucleo/edicion.js?v=0.5.0";
+import { normal, largo, coma } from "../comun/texto.js?v=0.5.0";
+import { html, pon } from "../comun/html.js?v=0.5.0";
+import { deIso, minSeg } from "../comun/fechas.js?v=0.5.0";
+import { REG_HOJA, MAX_REPS, MAX_VIDEO, segundosDe } from "../nucleo/biblioteca.js?v=0.5.0";
 import { $, MOVIL, hoy, fecha, nombreFicha as nombreEj, pintar, aviso, abrirDialogo, cerrarDialogo, A, C, ponerAlVolver,
-  apilar, desapilar } from "./armazon.js?v=0.4.0";
-import { v, almacen, bib, borrador as borr, pautasGuardadas } from "./estado.js?v=0.4.0";
+  apilar, desapilar } from "./armazon.js?v=0.5.0";
+import { v, almacen, bib, borrador as borr, pautasGuardadas } from "./estado.js?v=0.5.0";
 import { seVe, fichasOcultas, ocultar, notaBase, notaVideo, cambiarFicha, claveZona, nombreZona,
-  opcionesZona, miniatura } from "./biblioteca.js?v=0.4.0";
-import { quitadosDelEnviado, marcaCambio, diaNuevo, editar, hayIgual, entradaDe, pautasLlenas } from "./plan.js?v=0.4.0";
-import { urlDe, MAX_ENLACE, planParaGenerar } from "./generar.js?v=0.4.0";
+  opcionesZona, miniatura } from "./biblioteca.js?v=0.5.0";
+import { quitadosDelEnviado, marcaCambio, diaNuevo, editar, hayIgual, entradaDe, pautasLlenas } from "./plan.js?v=0.5.0";
+import { urlDe, MAX_ENLACE, planParaGenerar } from "./generar.js?v=0.5.0";
 
 // Pantalla: planes · nuevo · dia · ordenar · anadir · bib · ficha · pautas · ajustes · equipo. orden: el de Mis planes;
 // abierto: la tarjeta de cliente abierta; busca: lo escrito en su buscador. En el día (cliente y día: v.cli y v.dia del
@@ -51,26 +52,26 @@ addEventListener("resize", () => {
 // ---------- Armazón ----------
 
 const ICO = {
-  bib: '<svg viewBox="0 0 24 24"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v16H5.5A1.5 1.5 0 0 1 4 18.5z"/><path d="M13 4h5.5A1.5 1.5 0 0 1 20 5.5v13a1.5 1.5 0 0 1-1.5 1.5H13z"/></svg>',
-  planes: '<svg viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M9 10h6M9 14h6M9 18h3"/></svg>',
-  pautas: '<svg viewBox="0 0 24 24"><path d="M5 6h14M5 11h14M5 16h9"/></svg>',
-  ajustes: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg>',
+  bib: html`<svg viewBox="0 0 24 24"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v16H5.5A1.5 1.5 0 0 1 4 18.5z"/><path d="M13 4h5.5A1.5 1.5 0 0 1 20 5.5v13a1.5 1.5 0 0 1-1.5 1.5H13z"/></svg>`,
+  planes: html`<svg viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M9 10h6M9 14h6M9 18h3"/></svg>`,
+  pautas: html`<svg viewBox="0 0 24 24"><path d="M5 6h14M5 11h14M5 16h9"/></svg>`,
+  ajustes: html`<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg>`,
 };
 // Barra de abajo: [pantalla, nombre, cuántos pendientes (función, opcional)]; quien monta añade las suyas.
 export const SECCIONES = [["bib", "Biblioteca"]];
 
 // Barra de secciones, con cuántos pendientes si la sección los cuenta.
 export function barra() {
-  return `<nav class="m-tb" aria-label="Secciones">${SECCIONES.map(([p, t, pendientes]) => { const n = pendientes?.() ?? 0;
-    return `<button data-a="mIr" data-p="${p}" ${m.p === p ? 'aria-current="page"' : ""}>
-    ${ICO[p]}${t}${n ? `<span class="n" aria-label="${n}: toca revisar o terminar">${n}</span>` : ""}</button>`; }).join("")}</nav>`;
+  return html`<nav class="m-tb" aria-label="Secciones">${SECCIONES.map(([p, t, pendientes]) => { const n = pendientes?.() ?? 0;
+    return html`<button data-a="mIr" data-p="${p}" ${m.p === p ? html`aria-current="page"` : ""}>
+    ${ICO[p]}${t}${n ? html`<span class="n" aria-label="${n}: toca revisar o terminar">${n}</span>` : ""}</button>`; })}</nav>`;
 }
 // mas: botón ⋯ a la derecha (HTML). Entre el título y «mas», el estado de la nube (el #guardado de la barra del PC), solo
 // sin conexión, con error o con choques, en corto: lo da almacen.estadoGuardado.
 export const cabecera = (titulo, atras, mas = "") => { const guardado = almacen.estadoGuardado?.(true) ?? "";
-  return `<header class="m-hd">${atras ? `<button class="m-atras" data-a="mAtras" aria-label="${atras}">‹</button>` : ""}
-  <h1 class="${atras ? "s difu" : ""}">${esc(titulo)}</h1>
-  <span class="m-sync note" id="guardado" role="status" ${guardado ? "" : "hidden"}>${guardado}</span>${mas}</header>`; };
+  return html`<header class="m-hd">${atras ? html`<button class="m-atras" data-a="mAtras" aria-label="${atras}">‹</button>` : ""}
+  <h1 class="${atras ? "s difu" : ""}">${titulo}</h1>
+  <span class="m-sync note" id="guardado" role="status" ${guardado ? "" : html`hidden`}>${guardado}</span>${mas}</header>`; };
 
 // Pantallas; quien monta el editor añade las suyas.
 export const PANT = { dia: pantDia, ordenar: pantOrdenar, anadir: pantAnadir, bib: pantBib, ficha: pantFicha };
@@ -94,7 +95,7 @@ export function pintarMovil(raiz) {
   if (pulsa) { clearTimeout(pulsa.t); pulsa = null; }
   const misma = pintada === m.p, xs = misma ? desliz() : [];
   if ($("m-sc")) posY[pintada] = $("m-sc").scrollTop;
-  raiz.innerHTML = PANT[m.p]();
+  pon(raiz, PANT[m.p]());
   if ($("m-sc")) $("m-sc").scrollTop = misma || PADRE[pintada] === m.p ? posY[m.p] ?? 0 : 0;
   raiz.querySelectorAll(".m-ejs").forEach(l => l.addEventListener("touchmove", frenar, { passive: false }));
   ponerDesliz(xs);
@@ -139,14 +140,15 @@ let enlace = null;   // el que se acaba de crear, para copiarlo o compartirlo
 export async function hojaEnlace(plan, titulo, espera) {
   const url = await urlDe(plan), corto = (await almacen.corto?.(url, plan.id)) ?? null;
   if (!espera.isConnected) return;
+  if (corto === false) return cerrarDialogo();
   enlace = corto ?? url;
   const cabe = !!corto || new TextEncoder().encode(url).length <= MAX_ENLACE;
-  abrirDialogo(cabe ? `<h3>${titulo}</h3>
-    <p class="m-enlace">${esc(enlace)}</p>
+  abrirDialogo(cabe ? html`<h3>${titulo}</h3>
+    <p class="m-enlace">${enlace}</p>
     <p class="note">${corto ? "Caduca en 30 días." : "Sin conexión no se ha podido hacer el enlace corto. Este es el largo: funciona igual."}</p>
-    ${navigator.share ? '<button class="btn" data-a="mCompartir">Compartir…</button>' : ""}
+    ${navigator.share ? html`<button class="btn" data-a="mCompartir">Compartir…</button>` : ""}
     <button class="btn ${navigator.share ? "alt" : ""}" data-a="mCopiar">Copiar enlace</button><button class="btn alt" data-a="cerrar">Cerrar</button>`
-    : `<h3>No se ha podido crear</h3><p>Sin conexión, el enlace de este plan es demasiado largo para enviarlo. Vuelve a intentarlo con conexión desde «Reenviar enlace».</p>
+    : html`<h3>No se ha podido crear</h3><p>Sin conexión, el enlace de este plan es demasiado largo para enviarlo. Vuelve a intentarlo con conexión desde «Reenviar enlace».</p>
     <button class="btn" data-a="cerrar">Entendido</button>`);
 }
 
@@ -176,7 +178,7 @@ const ejDelDia = (b, id) => b.dias[v.dia].bloques.flatMap(x => x.ej).find(e => e
 const cuenta = t => (largo(t) >= AVISO_NOTA ? `${largo(t)} de ${TOPES.nota}` : "");
 
 // Pantalla hija cuyo contenido ya no está (enviado, borrado o cambiado desde otro dispositivo).
-const yaNoEsta = (titulo, atras, texto) => `${cabecera(titulo, atras)}<div class="m-sc" id="m-sc" role="main"><p class="m-vacio">${texto}</p></div>`;
+const yaNoEsta = (titulo, atras, texto) => html`${cabecera(titulo, atras)}<div class="m-sc" id="m-sc" role="main"><p class="m-vacio">${texto}</p></div>`;
 function pantDia() {
   const b = borr();
   if (!b) return yaNoEsta("Plan", "Volver a Mis planes", "Este plan ya no está abierto: se ha enviado o borrado desde otro dispositivo.");
@@ -184,31 +186,31 @@ function pantDia() {
   const d = b.dias[v.dia];
   const pautas = b.pautas.filter(conTexto).length;
   // El «+» va fuera del tablist (solo admite pestañas), pero en la misma fila deslizable.
-  const tabs = `<div class="m-tabs"><div class="m-tl" role="tablist" aria-label="Pautas y días del plan">
-    <button class="paut" role="tab" aria-selected="${m.pautas}" data-a="mPautas">Pautas${pautas ? ` <span class="m-num">${pautas}</span>` : ""}</button>
+  const tabs = html`<div class="m-tabs"><div class="m-tl" role="tablist" aria-label="Pautas y días del plan">
+    <button class="paut" role="tab" aria-selected="${m.pautas}" data-a="mPautas">Pautas${pautas ? html` <span class="m-num">${pautas}</span>` : ""}</button>
     ${b.dias.map((x, i) => { const sel = !m.pautas && i === v.dia;
-      return `<button role="tab" aria-selected="${sel}" data-a="mDia" data-i="${i}" ${sel ? 'aria-haspopup="dialog" aria-description="Toca para cambiar el nombre o borrarlo"' : ""}>${esc(nombreDia(x, i))}</button>`; }).join("")}</div>
-    ${b.dias.length < TOPES.dias ? '<button class="dnuevo" data-a="mDiaNuevo" aria-label="Añadir día">+</button>' : ""}</div>`;
+      return html`<button role="tab" aria-selected="${sel}" data-a="mDia" data-i="${i}" ${sel ? html`aria-haspopup="dialog" aria-description="Toca para cambiar el nombre o borrarlo"` : ""}>${nombreDia(x, i)}</button>`; })}</div>
+    ${b.dias.length < TOPES.dias ? html`<button class="dnuevo" data-a="mDiaNuevo" aria-label="Añadir día">+</button>` : ""}</div>`;
   const fuera = quitadosDelEnviado(b);
   const cuerpo = m.pautas ? pautasPlan(b)
-    : !d ? '<p class="m-vacio">Añade el primer día con «+».</p>'
-    : `${fuera.length ? `<p class="note m-pista">Quitados del plan enviado: ${esc(fuera.join(", "))}</p>` : ""}${d.bloques.map((x, bi) => bloque(b, d, x, bi)).join("")}
+    : !d ? html`<p class="m-vacio">Añade el primer día con «+».</p>`
+    : html`${fuera.length ? html`<p class="note m-pista">Quitados del plan enviado: ${fuera.join(", ")}</p>` : ""}${d.bloques.map((x, bi) => bloque(b, d, x, bi))}
       <button class="btn alt" data-a="mBloqueNuevo">+ Bloque nuevo</button>
-      ${totalDia(d) > 1 ? '<p class="note m-pista">Mantén pulsado un ejercicio para moverlo.</p>' : ""}`;
-  return `${cabecera(nombreDe(b), "Volver a Mis planes", '<button class="m-mas" data-a="mPlanMas" aria-label="Opciones del plan">⋯</button>')}
+      ${totalDia(d) > 1 ? html`<p class="note m-pista">Mantén pulsado un ejercicio para moverlo.</p>` : ""}`;
+  return html`${cabecera(nombreDe(b), "Volver a Mis planes", html`<button class="m-mas" data-a="mPlanMas" aria-label="Opciones del plan">⋯</button>`)}
     <main class="m-main">${tabs}
     <div class="m-sc" id="m-sc" role="tabpanel">${cuerpo}</div>
     <div class="m-bar"><button class="btn alt" data-a="vistaPrevia">Vista previa</button><button class="btn" data-a="mGenerar">Generar enlace</button></div></main>`;
 }
 
 function bloque(b, d, x, bi) {
-  const lleno = totalDia(d) >= TOPES.ejercicios, nombre = esc(x.n.trim() || "Bloque");
-  return `<section class="m-blq" data-b="${bi}" aria-label="Bloque ${nombre}">
-    <div class="m-bh"><span>${nombre}</span>${x.elegir ? '<span class="elige">el cliente elige uno</span>' : ""}
+  const lleno = totalDia(d) >= TOPES.ejercicios, nombre = x.n.trim() || "Bloque";
+  return html`<section class="m-blq" data-b="${bi}" aria-label="Bloque ${nombre}">
+    <div class="m-bh"><span>${nombre}</span>${x.elegir ? html`<span class="elige">el cliente elige uno</span>` : ""}
       <button class="m-mas" data-a="mBloqueMas" data-i="${bi}" aria-label="Opciones del bloque ${nombre}">⋯</button></div>
-    <div class="m-ejs">${x.ej.map((e, j) => tarjetaEj(b, e, bi, j)).join("")}</div>
-    ${lleno ? `<button class="m-anadir" disabled>Día completo: ${TOPES.ejercicios} de ${TOPES.ejercicios} ejercicios</button>`
-      : `<button class="m-anadir" data-a="mAnadir" data-i="${bi}">+ Añadir ejercicio</button>`}
+    <div class="m-ejs">${x.ej.map((e, j) => tarjetaEj(b, e, bi, j))}</div>
+    ${lleno ? html`<button class="m-anadir" disabled>Día completo: ${TOPES.ejercicios} de ${TOPES.ejercicios} ejercicios</button>`
+      : html`<button class="m-anadir" data-a="mAnadir" data-i="${bi}">+ Añadir ejercicio</button>`}
   </section>`;
 }
 
@@ -226,11 +228,11 @@ export function resumen(e, f, kg) {
 
 // Campos del ejercicio abierto. Ids fijos (solo hay uno abierto): al repintar por un cambio de una compañera, el
 // editor devuelve el foco al mismo campo.
-const campo = (k, t, valor, extra = "") => `<div class="m-f"><label class="lbl" for="m-c-${k}">${t}</label>
-  <input class="inp${k === "kg" ? " kg" : ""}" id="m-c-${k}" data-c="mEj" data-k="${k}" value="${esc(valor ?? "")}" placeholder="—" autocomplete="off" aria-describedby="m-c-err" ${extra}></div>`;
+const campo = (k, t, valor, extra = "", placeholder = "—") => html`<div class="m-f"><label class="lbl" for="m-c-${k}">${t}</label>
+  <input class="inp${k === "kg" ? " kg" : ""}" id="m-c-${k}" data-c="mEj" data-k="${k}" value="${valor ?? ""}" placeholder="${placeholder}" autocomplete="off" aria-describedby="m-c-err" ${extra}></div>`;
 export function descanso(e) {
   const s = e.des;
-  return `<div class="m-f" role="group" aria-labelledby="m-l-des"><span class="lbl" id="m-l-des">Descanso</span>
+  return html`<div class="m-f" role="group" aria-labelledby="m-l-des"><span class="lbl" id="m-l-des">Descanso</span>
     <div class="m-mins"><input class="inp" id="m-c-desm" data-c="mEj" data-k="des" inputmode="numeric" maxlength="2" value="${s === undefined ? "" : Math.floor(s / 60)}"
       placeholder="${Math.floor(DESCANSO / 60)}" aria-label="Minutos" aria-describedby="m-c-err"><span>min</span>
     <input class="inp" id="m-c-dess" data-c="mEj" data-k="des" inputmode="numeric" maxlength="2" value="${s === undefined ? "" : String(s % 60).padStart(2, "0")}"
@@ -241,39 +243,39 @@ const otrosDias = (b, id) => b.dias.map((d, i) => [d, i]).filter(([d, i]) => i !
   .map(([d, i]) => nombreDia(d, i));
 
 function tarjetaEj(b, e, bi, j) {
-  const f = fichaEj(e.id), nombre = esc(nombreEj(f)), kg = b.pesos[e.id]?.kg, url = urlVideo(f.vid);
+  const f = fichaEj(e.id), nombre = nombreEj(f), kg = b.pesos[e.id]?.kg, url = urlVideo(f.vid);
   if (m.ej !== e.id)
-    return `<button class="m-card m-ej" data-a="mEj" data-id="${esc(e.id)}" aria-expanded="false"><div class="m-exh"><div><p class="m-exn">${nombre}${url ? ' <span class="m-vid" aria-label="tiene vídeo">▶</span>' : ""} ${marcaCambio(b, e, v.dia)}</p>
-      <p class="m-rx">${resumen(e, f, kg)}</p></div>${kg !== undefined && f.reg !== "chk" ? `<span class="m-pill">${coma(kg)} kg</span>` : ""}</div></button>`;
+    return html`<button class="m-card m-ej" data-a="mEj" data-id="${e.id}" aria-expanded="false"><div class="m-exh"><div><p class="m-exn">${nombre}${url ? html` <span class="m-vid" aria-label="tiene vídeo">▶</span>` : ""} ${marcaCambio(b, e, v.dia)}</p>
+      <p class="m-rx">${resumen(e, f, kg)}</p></div>${kg !== undefined && f.reg !== "chk" ? html`<span class="m-pill">${coma(kg)} kg</span>` : ""}</div></button>`;
   for (const k in errores) delete errores[k];
-  const alt = alternativas(bib(), f).map(a => esc(nombreEj(bib()[a])));
-  const series = campo("series", "Series", e.series, `inputmode="numeric" maxlength="2"`), esf = campo("esf", "Esfuerzo", e.esf, `inputmode="numeric" maxlength="2"`);
+  const alt = alternativas(bib(), f).map(a => nombreEj(bib()[a]));
+  const series = campo("series", "Series", e.series, html`inputmode="numeric" maxlength="2"`), esf = campo("esf", "Esfuerzo", e.esf, html`inputmode="numeric" maxlength="2"`);
   const filas = f.reg === "srp"
-    ? `<div class="m-campos">${series}${campo("reps", "Reps", e.reps, 'maxlength="12"')}${campo("kg", "Peso kg", kg === undefined ? "" : coma(kg), 'inputmode="decimal" maxlength="6"')}</div>
+    ? html`<div class="m-campos">${series}${campo("reps", "Reps", e.reps, html`maxlength="12"`)}${campo("kg", "Peso kg", kg === undefined ? "" : coma(kg), html`inputmode="decimal" maxlength="6"`)}</div>
        <div class="m-campos d2">${descanso(e)}${esf}</div>`
     : f.reg === "t"
-    ? `<div class="m-campos">${series}${campo("desc", "Duración", e.desc, 'maxlength="12"').replace('placeholder="—"', 'placeholder="30 s"')}<span></span></div>
+    ? html`<div class="m-campos">${series}${campo("desc", "Duración", e.desc, html`maxlength="12"`, "30 s")}<span></span></div>
        <div class="m-campos d2">${descanso(e)}${esf}</div>`
-    : `<div class="m-campos">${series}${campo("reps", "Reps", e.reps, 'maxlength="12"')}${campo("kg", "Peso kg", kg === undefined ? "" : coma(kg), 'inputmode="decimal" maxlength="6"')}</div>`;
+    : html`<div class="m-campos">${series}${campo("reps", "Reps", e.reps, html`maxlength="12"`)}${campo("kg", "Peso kg", kg === undefined ? "" : coma(kg), html`inputmode="decimal" maxlength="6"`)}</div>`;
   // Nota del ejercicio para este cliente (todos los días) + nota solo de este día, que casi no se usará: el cliente
   // las ve seguidas en el mismo recuadro.
   const otros = otrosDias(b, e.id), general = b.notas?.[e.id] ?? "", conEspecifica = e.nota || m.especifica.has(`${v.dia}:${e.id}`);
-  return `<div class="m-card m-ej abierta">
-    <div class="m-exh"><div><button class="m-exn m-tit" data-a="mEj" data-id="${esc(e.id)}" aria-expanded="true">${nombre}</button>${url ? ` <a class="m-vid" href="${esc(url)}" target="_blank" rel="noopener" aria-label="Vídeo de ${nombre}">▶</a>` : ""} ${marcaCambio(b, e, v.dia)}
-      ${f.oculta ? '<p class="m-alt warn">Oculto en la biblioteca</p>' : f.archivada && !f.base ? '<p class="m-alt warn">Borrado de la biblioteca</p>' : ""}
-      ${alt.length ? `<p class="m-alt">alternativa: ${alt.join(", ")}</p>` : ""}</div>
-      <button class="m-mas" data-a="mEjMas" data-id="${esc(e.id)}" data-b="${bi}" data-j="${j}" aria-label="Más opciones de ${nombre}">⋯</button></div>
+  return html`<div class="m-card m-ej abierta">
+    <div class="m-exh"><div><button class="m-exn m-tit" data-a="mEj" data-id="${e.id}" aria-expanded="true">${nombre}</button>${url ? html` <a class="m-vid" href="${url}" target="_blank" rel="noopener" aria-label="Vídeo de ${nombre}">▶</a>` : ""} ${marcaCambio(b, e, v.dia)}
+      ${f.oculta ? html`<p class="m-alt warn">Oculto en la biblioteca</p>` : f.archivada && !f.base ? html`<p class="m-alt warn">Borrado de la biblioteca</p>` : ""}
+      ${alt.length ? html`<p class="m-alt">alternativa: ${alt.join(", ")}</p>` : ""}</div>
+      <button class="m-mas" data-a="mEjMas" data-id="${e.id}" data-b="${bi}" data-j="${j}" aria-label="Más opciones de ${nombre}">⋯</button></div>
     ${filas}
     <p class="m-error" id="m-c-err" aria-live="polite"></p>
     <div class="m-f m-nota"><label class="lbl" for="m-c-nota">Nota (opcional)</label>
-      <textarea class="inp" id="m-c-nota" data-c="mNota" data-id="${esc(e.id)}" maxlength="${TOPES.nota}" aria-describedby="m-c-cont"
-        placeholder="Se ve todos los días${otros.length ? ` (también en ${esc(otros.join(", "))})` : ""}">${esc(general)}</textarea>
+      <textarea class="inp" id="m-c-nota" data-c="mNota" data-id="${e.id}" maxlength="${TOPES.nota}" aria-describedby="m-c-cont"
+        placeholder="Se ve todos los días${otros.length ? ` (también en ${otros.join(", ")})` : ""}">${general}</textarea>
       <span class="note m-cont" id="m-c-cont">${cuenta(general)}</span></div>
-    ${conEspecifica ? `<div class="m-f m-nota"><label class="lbl" for="m-c-notad">Nota específica</label>
-      <textarea class="inp" id="m-c-notad" data-c="mNotaDia" data-id="${esc(e.id)}" maxlength="${TOPES.nota}" aria-describedby="m-c-contd"
-        placeholder="Solo este día; se añade a la de arriba">${esc(e.nota ?? "")}</textarea>
+    ${conEspecifica ? html`<div class="m-f m-nota"><label class="lbl" for="m-c-notad">Nota específica</label>
+      <textarea class="inp" id="m-c-notad" data-c="mNotaDia" data-id="${e.id}" maxlength="${TOPES.nota}" aria-describedby="m-c-contd"
+        placeholder="Solo este día; se añade a la de arriba">${e.nota ?? ""}</textarea>
       <span class="note m-cont" id="m-c-contd">${cuenta(e.nota ?? "")}</span></div>`
-    : otros.length ? `<button class="m-mas-nota" data-a="mEspecifica" data-id="${esc(e.id)}">+ Nota específica</button>` : ""}
+    : otros.length ? html`<button class="m-mas-nota" data-a="mEspecifica" data-id="${e.id}">+ Nota específica</button>` : ""}
   </div>`;
 }
 
@@ -282,7 +284,7 @@ acc.mEj = b => {
   m.ej = m.ej === id ? null : id;
   pintar();
   // La tarjeta que se abre entra entera en pantalla (si cabe), con el foco en su nombre.
-  const t = document.querySelector(`[data-a="mEj"][data-id="${id}"]`);
+  const t = document.querySelector(`[data-a="mEj"][data-id="${CSS.escape(id)}"]`);
   t?.focus();
   t?.closest(".m-card")?.scrollIntoView({ block: "nearest", behavior: "smooth" });
 };
@@ -327,9 +329,9 @@ cam.mNotaDia = c => {
 // editor).
 acc.mEjMas = b => {
   const f = fichaEj(b.dataset.id);
-  abrirDialogo(`<h3>${esc(nombreEj(f))}</h3>
+  abrirDialogo(html`<h3>${nombreEj(f)}</h3>
     <button class="m-op" data-a="mMover" data-id="${b.dataset.id}"><span>Mover</span><span class="ch">›</span></button>
-    ${seVe(bib()[b.dataset.id]) ? `<button class="m-op" data-a="mVerFicha" data-id="${b.dataset.id}"><span>Ver la ficha en la biblioteca</span><span class="ch">›</span></button>` : ""}
+    ${seVe(bib()[b.dataset.id]) ? html`<button class="m-op" data-a="mVerFicha" data-id="${b.dataset.id}"><span>Ver la ficha en la biblioteca</span><span class="ch">›</span></button>` : ""}
     <button class="m-op peligro" data-a="mQuitar" data-b="${b.dataset.b}" data-j="${b.dataset.j}">Quitar del día</button>`);
 };
 acc.mQuitar = b => {
@@ -355,23 +357,23 @@ acc.mMover = b => {
   cerrarDialogo(true);
   m.p = "ordenar";
   pintar();
-  const f = document.querySelector(`[data-a="mOrdMover"][data-id="${b.dataset.id}"]:not(:disabled)`);
+  const f = document.querySelector(`[data-a="mOrdMover"][data-id="${CSS.escape(b.dataset.id)}"]:not(:disabled)`);
   f?.focus();
   f?.closest(".m-ord")?.scrollIntoView({ block: "center" });
 };
 function pantOrdenar() {
   const d = borr()?.dias[v.dia];
   if (!d) return yaNoEsta("Ordenar", "Volver al día", "Este plan ya no está abierto.");
-  const flecha = (bi, j, id, n, k, t, s) => `<button class="m-flecha" data-a="mOrdMover" data-id="${id}" data-d="${k}" aria-label="${t} ${n}"
-    ${pasoEjercicio(d.bloques, bi, j, k) ? "" : "disabled"}>${s}</button>`;
-  return `${cabecera("Ordenar", `Volver a ${nombreDia(d, v.dia)}`, '<button class="m-listo" data-a="mAtras">Listo</button>')}
+  const flecha = (bi, j, id, n, k, t, s) => html`<button class="m-flecha" data-a="mOrdMover" data-id="${id}" data-d="${k}" aria-label="${t} ${n}"
+    ${pasoEjercicio(d.bloques, bi, j, k) ? "" : html`disabled`}>${s}</button>`;
+  return html`${cabecera("Ordenar", `Volver a ${nombreDia(d, v.dia)}`, html`<button class="m-listo" data-a="mAtras">Listo</button>`)}
     <div class="m-sc" id="m-sc" role="main"><p class="note">Arrastra ⠿ o usa las flechas; también pasan a otro bloque.</p>
-    ${d.bloques.map((x, bi) => { const nb = esc(x.n.trim() || "Bloque");
-      return `<section class="m-blq" data-b="${bi}" aria-label="Bloque ${nb}"><div class="m-bh"><span>${nb}</span></div>
-      <div class="m-ejs">${x.ej.map((e, j) => { const n = esc(nombreEj(fichaEj(e.id)));
-        return `<div class="m-ord m-ej" data-id="${esc(e.id)}"><span class="m-asa-ord" aria-hidden="true">⠿</span><b>${n}</b>
-          ${flecha(bi, j, e.id, n, -1, "Subir", "↑")}${flecha(bi, j, e.id, n, 1, "Bajar", "↓")}</div>`; }).join("")}</div>
-      <span class="m-fin"></span></section>`; }).join("")}</div>`;
+    ${d.bloques.map((x, bi) => { const nb = x.n.trim() || "Bloque";
+      return html`<section class="m-blq" data-b="${bi}" aria-label="Bloque ${nb}"><div class="m-bh"><span>${nb}</span></div>
+      <div class="m-ejs">${x.ej.map((e, j) => { const n = nombreEj(fichaEj(e.id));
+        return html`<div class="m-ord m-ej" data-id="${e.id}"><span class="m-asa-ord" aria-hidden="true">⠿</span><b>${n}</b>
+          ${flecha(bi, j, e.id, n, -1, "Subir", "↑")}${flecha(bi, j, e.id, n, 1, "Bajar", "↓")}</div>`; })}</div>
+      <span class="m-fin"></span></section>`; })}</div>`;
 }
 // Al pasar a otro bloque, el aviso lo dice (también al lector). El foco sigue en la flecha (o en la otra, si llega
 // al extremo del día).
@@ -386,8 +388,8 @@ acc.mOrdMover = b => {
     moverEjercicio(xs, de, a);
   }, true);
   if (cambia) aviso(`«${nombreEj(fichaEj(id))}» pasa a ${cambia}`);
-  const f = document.querySelector(`[data-a="mOrdMover"][data-id="${id}"][data-d="${k}"]`);
-  (f?.disabled ? document.querySelector(`[data-a="mOrdMover"][data-id="${id}"][data-d="${-k}"]`) : f)?.focus();
+  const f = document.querySelector(`[data-a="mOrdMover"][data-id="${CSS.escape(id)}"][data-d="${k}"]`);
+  (f?.disabled ? document.querySelector(`[data-a="mOrdMover"][data-id="${CSS.escape(id)}"][data-d="${-k}"]`) : f)?.focus();
 };
 
 // Arrastre: la fila sigue al dedo (fija, por encima), un hueco marca dónde cae (en cualquier bloque) y al soltar se
@@ -479,14 +481,14 @@ acc.mDiaNuevo = () => {
   $("m-sc").scrollTop = 0;
 };
 function hojaDia() {
-  const n = esc(nombreDia(borr().dias[v.dia], v.dia));
-  abrirDialogo(`<h3>${n}</h3>
+  const n = nombreDia(borr().dias[v.dia], v.dia);
+  abrirDialogo(html`<h3>${n}</h3>
     <button class="m-op" data-a="mRenombrar" data-que="dia"><span>Cambiar el nombre</span><span class="ch">›</span></button>
     <button class="m-op peligro" data-a="mDiaBorrar">Borrar «${n}»</button>`);
 }
 acc.mDiaBorrar = () => {
   const d = borr().dias[v.dia], n = totalDia(d);
-  abrirDialogo(`<h3>¿Borrar «${esc(nombreDia(d, v.dia))}»?</h3>
+  abrirDialogo(html`<h3>¿Borrar «${nombreDia(d, v.dia)}»?</h3>
     <p>${n ? `Se ${n === 1 ? "quita su ejercicio" : `quitan sus ${n} ejercicios`} de este plan (siguen en la biblioteca).` : "Está vacío."}</p>
     <button class="btn peligro" data-a="mDiaBorrarSi">Borrar día</button><button class="btn alt" data-a="cerrar">Cancelar</button>`);
 };
@@ -507,13 +509,13 @@ acc.mBloqueNuevo = () => {
   ultimo?.querySelector(".m-mas")?.focus();
 };
 acc.mBloqueMas = b => {
-  const i = Number(b.dataset.i), xs = borr().dias[v.dia].bloques, x = xs[i], n = esc(x.n.trim() || "Bloque");
-  abrirDialogo(`<h3>Bloque «${n}»</h3>
+  const i = Number(b.dataset.i), xs = borr().dias[v.dia].bloques, x = xs[i], n = x.n.trim() || "Bloque";
+  abrirDialogo(html`<h3>Bloque «${n}»</h3>
     <button class="m-op" data-a="mRenombrar" data-que="bloque" data-i="${i}"><span>Cambiar el nombre</span><span class="ch">›</span></button>
     <label class="m-op"><span class="g">El cliente elige uno<small>Hace solo uno de los ejercicios del bloque</small></span>
-      <input type="checkbox" class="m-chk" data-c="mElegir" data-i="${i}" ${x.elegir ? "checked" : ""}></label>
-    <button class="m-op" data-a="mBloqueMover" data-i="${i}" data-d="-1" ${i === 0 ? "disabled" : ""}>Subir</button>
-    <button class="m-op" data-a="mBloqueMover" data-i="${i}" data-d="1" ${i === xs.length - 1 ? "disabled" : ""}>Bajar</button>
+      <input type="checkbox" class="m-chk" data-c="mElegir" data-i="${i}" ${x.elegir ? html`checked` : ""}></label>
+    <button class="m-op" data-a="mBloqueMover" data-i="${i}" data-d="-1" ${i === 0 ? html`disabled` : ""}>Subir</button>
+    <button class="m-op" data-a="mBloqueMover" data-i="${i}" data-d="1" ${i === xs.length - 1 ? html`disabled` : ""}>Bajar</button>
     <button class="m-op peligro" data-a="mBloqueBorrar" data-i="${i}">Borrar bloque</button>`);
 };
 cam.mElegir = c => editar(b => { const x = b.dias[v.dia].bloques[c.dataset.i]; if (c.checked) x.elegir = true; else delete x.elegir; }, true);
@@ -527,7 +529,7 @@ acc.mBloqueMover = b => {
 acc.mBloqueBorrar = b => {
   const i = b.dataset.i, x = borr().dias[v.dia].bloques[i], n = x.ej.length;
   if (!n) return acc.mBloqueBorrarSi(b);
-  abrirDialogo(`<h3>¿Borrar «${esc(x.n.trim() || "Bloque")}»?</h3>
+  abrirDialogo(html`<h3>¿Borrar «${x.n.trim() || "Bloque"}»?</h3>
     <p>Se ${n === 1 ? "quita su ejercicio" : `quitan sus ${n} ejercicios`} de este día (siguen en la biblioteca).</p>
     <button class="btn peligro" data-a="mBloqueBorrarSi" data-i="${i}">Borrar bloque</button><button class="btn alt" data-a="cerrar">Cancelar</button>`);
 };
@@ -539,9 +541,9 @@ acc.mBloqueBorrarSi = b => {
 // Nombre de un día o de un bloque.
 acc.mRenombrar = b => {
   const { que, i } = b.dataset, d = borr().dias[v.dia], actual = que === "dia" ? d.n : d.bloques[i].n;
-  abrirDialogo(`<h3>Nombre del ${que === "dia" ? "día" : "bloque"}</h3><form class="m-form" id="m-form-texto" data-que="${que}" data-i="${i ?? ""}" novalidate>
+  abrirDialogo(html`<h3>Nombre del ${que === "dia" ? "día" : "bloque"}</h3><form class="m-form" id="m-form-texto" data-que="${que}" data-i="${i ?? ""}" novalidate>
     <div class="m-f"><label class="lbl" for="m-t">Nombre</label>
-      <input class="inp" id="m-t" maxlength="${LARGO_NOMBRE}" autocomplete="off" autocapitalize="sentences" value="${esc(actual)}" aria-describedby="m-t-err">
+      <input class="inp" id="m-t" maxlength="${LARGO_NOMBRE}" autocomplete="off" autocapitalize="sentences" value="${actual}" aria-describedby="m-t-err">
       <p class="m-error" id="m-t-err"></p></div>
     <button class="btn">Guardar</button><button type="button" class="btn alt" data-a="cerrar">Cancelar</button></form>`);
 };
@@ -558,16 +560,16 @@ document.addEventListener("submit", ev => {
 // Lo general del plan (⋯ de la cabecera): cliente, revisión y nota para el cliente.
 acc.mPlanMas = () => {
   const b = borr();
-  abrirDialogo(`<h3>${esc(nombreDe(b))}</h3>
+  abrirDialogo(html`<h3>${nombreDe(b)}</h3>
     <button class="m-op" data-a="mNombre" data-id="${v.cli}"><span>Cambiar nombre y apellidos</span><span class="ch">›</span></button>
     <button class="m-op" data-a="mFecha" data-id="${v.cli}" data-borr="1"><span>Revisar el plan<small>${b.revisar ? `El ${corta(b.revisar)}` : "Sin fecha"}</small></span><span class="ch">›</span></button>
-    <button class="m-op" data-a="mNotaPlan"><span class="g">Nota para el cliente<small class="m-2l">${b.nota?.trim() ? esc(b.nota) : "Sin nota"}</small></span><span class="ch">›</span></button>`);
+    <button class="m-op" data-a="mNotaPlan"><span class="g">Nota para el cliente<small class="m-2l">${b.nota?.trim() ? b.nota : "Sin nota"}</small></span><span class="ch">›</span></button>`);
 };
 acc.mNotaPlan = () => {
   const t = borr().nota ?? "";
-  abrirDialogo(`<h3>Nota para el cliente</h3>
+  abrirDialogo(html`<h3>Nota para el cliente</h3>
     <div class="m-f m-nota"><label class="lbl" for="m-np">La ve al principio del plan</label>
-      <textarea class="inp" id="m-np" data-c="mNotaPlan" maxlength="${TOPES.nota}" placeholder="Si algo duele, para y escríbeme." aria-describedby="m-np-cont">${esc(t)}</textarea>
+      <textarea class="inp" id="m-np" data-c="mNotaPlan" maxlength="${TOPES.nota}" placeholder="Si algo duele, para y escríbeme." aria-describedby="m-np-cont">${t}</textarea>
       <span class="note m-cont" id="m-np-cont">${cuenta(t)}</span></div>
     <p class="note">Se guarda sola. Dato de salud: va dentro del enlace.</p>
     <button class="btn" data-a="cerrar">Listo</button>`);
@@ -582,17 +584,17 @@ cam.mNotaPlan = c => {
 function pautasPlan(b) {
   const guardadas = new Set(pautasGuardadas().map(p => normal(p.t)));
   // Las puestas llevan «Editar» (y las propias, ☆) fuera del <label>: tocarlos no marca ni desmarca. i: su sitio en b.pautas.
-  const fila = (id, t, x, data, i, extra = "", guardar = false) => `<div class="m-li m-pa"><label class="m-lab"><span class="g"><b>${esc(t.trim() || "Sin título")}</b>${extra}${x.trim() ? `<small class="m-2l">${esc(x)}</small>` : ""}</span>
-    <input type="checkbox" class="m-chk" id="${id}" ${data} ${i === undefined ? "" : "checked"}></label>
-    ${i === undefined ? "" : `<button class="m-ed" data-a="mPautaEd" data-i="${i}" aria-label="Editar la pauta ${esc(t.trim() || "sin título")}">Editar</button>`}
-    ${guardar ? `<button class="m-ed" data-a="pautaGuardar" data-i="${i}" aria-label="Guardar en mis pautas" title="Guardar en mis pautas">☆</button>` : ""}</div>`;
+  const fila = (id, t, x, data, i, extra = "", guardar = false) => html`<div class="m-li m-pa"><label class="m-lab"><span class="g"><b>${t.trim() || "Sin título"}</b>${extra}${x.trim() ? html`<small class="m-2l">${x}</small>` : ""}</span>
+    <input type="checkbox" class="m-chk" id="${id}" ${data} ${i === undefined ? "" : html`checked`}></label>
+    ${i === undefined ? "" : html`<button class="m-ed" data-a="mPautaEd" data-i="${i}" aria-label="Editar la pauta ${t.trim() || "sin título"}">Editar</button>`}
+    ${guardar ? html`<button class="m-ed" data-a="pautaGuardar" data-i="${i}" aria-label="Guardar en mis pautas" title="Guardar en mis pautas">☆</button>` : ""}</div>`;
   const filas = [...pautasGuardadas().map(p => { const i = b.pautas.findIndex(q => normal(q.t) === normal(p.t)), puesta = b.pautas[i];
-      return fila(`m-pa-${p.id}`, p.t, (puesta ?? p).x, `data-c="mPauta" data-id="${p.id}"`, puesta ? i : undefined,
-        puesta && puesta.x.trim() !== p.x.trim() ? ' <small class="m-ada">adaptada</small>' : ""); }),
+      return fila(`m-pa-${p.id}`, p.t, (puesta ?? p).x, html`data-c="mPauta" data-id="${p.id}"`, puesta ? i : undefined,
+        puesta && puesta.x.trim() !== p.x.trim() ? html` <small class="m-ada">adaptada</small>` : ""); }),
     ...b.pautas.map((p, i) => [p, i]).filter(([p]) => !guardadas.has(normal(p.t)) && conTexto(p))
-      .map(([p, i]) => fila(`m-pp-${i}`, p.t, p.x, `data-c="mPautaPropia" data-i="${i}"`, i, "", !!almacen.guardarPautas))];
-  return `<p class="note">El cliente las ve al principio del plan.</p>
-    ${filas.length ? `<div class="m-lista">${filas.join("")}</div>` : '<p class="m-vacio">Aún no tienes pautas.</p>'}
+      .map(([p, i]) => fila(`m-pp-${i}`, p.t, p.x, html`data-c="mPautaPropia" data-i="${i}"`, i, "", !!almacen.guardarPautas))];
+  return html`<p class="note">El cliente las ve al principio del plan.</p>
+    ${filas.length ? html`<div class="m-lista">${filas}</div>` : html`<p class="m-vacio">Aún no tienes pautas.</p>`}
     <button class="m-anadir" data-a="mPautaNueva">+ Pauta nueva</button>`;
 }
 cam.mPauta = c => {
@@ -604,10 +606,10 @@ cam.mPauta = c => {
 cam.mPautaPropia = c => { editar(b => b.pautas.splice(Number(c.dataset.i), 1), true); };
 // Pauta nueva: la de este plan (m-form-pauta) o una guardada (m-form-pautaG, desde «Pautas»: ese lo recibe quien
 // monta el editor). Con p ({ t, x, i }): rellenada, para retocar la pauta i del plan (m-form-pautaEd).
-export const formPauta = (titulo, id, nota, boton, p) => abrirDialogo(`<h3>${titulo}</h3><form class="m-form" id="${id}" ${p ? `data-i="${p.i}"` : ""} novalidate>
+export const formPauta = (titulo, id, nota, boton, p) => abrirDialogo(html`<h3>${titulo}</h3><form class="m-form" id="${id}" ${p ? html`data-i="${p.i}"` : ""} novalidate>
     <div class="m-f"><label class="lbl" for="m-pt">Título</label>
-      <input class="inp" id="m-pt" maxlength="60" autocomplete="off" autocapitalize="sentences" aria-describedby="m-pt-err" value="${esc(p?.t ?? "")}"><p class="m-error" id="m-pt-err"></p></div>
-    <div class="m-f m-nota"><label class="lbl" for="m-px">Texto</label><textarea class="inp" id="m-px" maxlength="${TOPES.pauta}">${esc(p?.x ?? "")}</textarea></div>
+      <input class="inp" id="m-pt" maxlength="60" autocomplete="off" autocapitalize="sentences" aria-describedby="m-pt-err" value="${p?.t ?? ""}"><p class="m-error" id="m-pt-err"></p></div>
+    <div class="m-f m-nota"><label class="lbl" for="m-px">Texto</label><textarea class="inp" id="m-px" maxlength="${TOPES.pauta}">${p?.x ?? ""}</textarea></div>
     <p class="note">${nota}</p>
     <button class="btn">${boton}</button><button type="button" class="btn alt" data-a="cerrar">Cancelar</button></form>`);
 acc.mPautaNueva = () => pautasLlenas() || formPauta("Pauta para este plan", "m-form-pauta", "Solo para este plan. Para tenerla en otros, créala en «Pautas».", "Añadir al plan");
@@ -653,7 +655,7 @@ acc.mGenerar = async b => {
   m.ej = null;
   pintar();
   await desapilar();   // el paso del plan, antes de apilar el de la hoja
-  abrirDialogo(`<h3>Plan ${plan.rev} guardado</h3><p class="note" id="m-espera">Creando el enlace…</p>`);
+  abrirDialogo(html`<h3>Plan ${plan.rev} guardado</h3><p class="note" id="m-espera">Creando el enlace…</p>`);
   await hojaEnlace(plan, `Plan ${plan.rev} listo`, $("m-espera"));
 };
 
@@ -671,8 +673,8 @@ function filtros(todas, halladas) {
   const n = (xs, k) => xs.filter(([, f]) => claveZona(f) === k).length;
   const zs = ZONAS.map((_, i) => String(i)).filter(k => n(todas, k)).sort((a, b) => n(todas, b) - n(todas, a));
   if (n(todas, "s")) zs.push("s");
-  const chip = (k, t, c) => `<button class="chip" data-a="mFiltro" data-f="${k}" aria-pressed="${m.filtro === k}">${t} <span class="m-num">${c}</span></button>`;
-  return `<div class="m-filtros" role="group" aria-label="Zonas">${chip("", "Todos", halladas.length)}${zs.map(k => chip(k, nombreZona(k), n(halladas, k))).join("")}</div>`;
+  const chip = (k, t, c) => html`<button class="chip" data-a="mFiltro" data-f="${k}" aria-pressed="${m.filtro === k}">${t} <span class="m-num">${c}</span></button>`;
+  return html`<div class="m-filtros" role="group" aria-label="Zonas">${chip("", "Todos", halladas.length)}${zs.map(k => chip(k, nombreZona(k), n(halladas, k)))}</div>`;
 }
 function resultados() {
   const anadir = m.p === "anadir", todas = vivas(), d = anadir && borr().dias[v.dia], lleno = anadir && totalDia(d) >= TOPES.ejercicios;
@@ -680,39 +682,39 @@ function resultados() {
   // «+ Crear «…»»: no sale si ya hay uno que se llama así (también oculto).
   const ocultas = anadir ? fichasOcultas() : [];
   const crear = anadir && t && !hayIgual([...todas, ...ocultas], t)
-    ? `<button class="m-anadir" data-a="mCrear" ${lleno ? "disabled" : ""}>+ Crear «${esc(t)}» en la biblioteca</button>` : "";
-  if (!todas.length) return `<p class="m-vacio">${anadir ? "La biblioteca está vacía: escribe el nombre para crear el ejercicio."
+    ? html`<button class="m-anadir" data-a="mCrear" ${lleno ? html`disabled` : ""}>+ Crear «${t}» en la biblioteca</button>` : "";
+  if (!todas.length) return html`<p class="m-vacio">${anadir ? "La biblioteca está vacía: escribe el nombre para crear el ejercicio."
     : "Aún no hay ejercicios. Crea el primero con «+ Ejercicio nuevo»."}</p>${crear}`;
   if (!todas.some(([, f]) => claveZona(f) === m.filtro)) m.filtro = "";
-  const q = buscable(t), halladas = todas.filter(([, f]) => buscable(f.n).includes(q));
+  const q = buscable(t), halladas = todas.filter(([id, f]) => buscable(f.n).includes(q) || (anadir && porSinonimo(id, t)));
   const xs = halladas.filter(([, f]) => !m.filtro || claveZona(f) === m.filtro), fuera = halladas.length - xs.length;
-  const mas = fuera ? `<button class="m-anadir" data-a="mFiltro" data-f="">${fuera === 1 ? "1 más" : `${fuera} más`} en otras zonas ›</button>` : "";
+  const mas = fuera ? html`<button class="m-anadir" data-a="mFiltro" data-f="">${fuera === 1 ? "1 más" : `${fuera} más`} en otras zonas ›</button>` : "";
   // Sin nada hallado, sin filtros: todas las zonas a 0 no sirven y empujan «+ Crear» (Iris, 2026-12-08).
   const oc = ocultosHallados(ocultas, q, lleno);
-  if (!xs.length) return `${halladas.length ? filtros(todas, halladas) : ""}${oc ? "" : `<p class="m-vacio">${fuera ? `No hay en ${nombreZona(m.filtro)}.` : "No está en la biblioteca."}</p>`}${mas}${oc}${crear}`;
+  if (!xs.length) return html`${halladas.length ? filtros(todas, halladas) : ""}${oc ? "" : html`<p class="m-vacio">${fuera ? `No hay en ${nombreZona(m.filtro)}.` : "No está en la biblioteca."}</p>`}${mas}${oc}${crear}`;
   const en = new Set(anadir ? d.bloques.flatMap(x => x.ej.map(e => e.id)) : []);
   const fila = ([id, f]) => {
     const detalle = en.has(id) ? "Ya está en este día" : m.filtro ? "" : nombreZona(claveZona(f));
-    return `<button class="m-li" data-a="${anadir ? "mAnadirEj" : "mFicha"}" data-id="${id}" ${en.has(id) || lleno ? "disabled" : ""}>${miniatura(f, "m-thumb")}
-      <span class="g"><b>${esc(nombreEj(f))}</b>${urlVideo(f.vid) ? ' <span class="m-vid" aria-label="tiene vídeo">▶</span>' : ""}${detalle ? `<small>${detalle}</small>` : ""}</span><span class="ch" aria-hidden="true">${anadir ? "+" : "›"}</span></button>`;
+    return html`<button class="m-li" data-a="${anadir ? "mAnadirEj" : "mFicha"}" data-id="${id}" ${en.has(id) || lleno ? html`disabled` : ""}>${miniatura(f, "m-thumb")}
+      <span class="g"><b>${nombreEj(f)}</b>${urlVideo(f.vid) ? html` <span class="m-vid" aria-label="tiene vídeo">▶</span>` : ""}${detalle ? html`<small>${detalle}</small>` : ""}</span><span class="ch" aria-hidden="true">${anadir ? "+" : "›"}</span></button>`;
   };
-  return `${filtros(todas, halladas)}
-    ${lleno ? `<p class="m-error">Día completo: ${TOPES.ejercicios} de ${TOPES.ejercicios} ejercicios.</p>` : ""}
-    <div class="m-lista">${xs.map(fila).join("")}</div>${t ? mas : ""}${oc}${crear}`;
+  return html`${filtros(todas, halladas)}
+    ${lleno ? html`<p class="m-error">Día completo: ${TOPES.ejercicios} de ${TOPES.ejercicios} ejercicios.</p>` : ""}
+    <div class="m-lista">${xs.map(fila)}</div>${t ? mas : ""}${oc}${crear}`;
 }
 // Al añadir, la búsqueda encuentra también los ocultos, apagados y con «Mostrar y añadir» (Iris).
 function ocultosHallados(ocultas, q, lleno) {
   if (m.p !== "anadir" || !q) return "";
   const xs = ocultas.filter(([, f]) => buscable(f.n).includes(q));
-  return xs.length ? `<div class="m-lista m-oc">${xs.map(([id, f]) => `<div class="m-li">${miniatura(f, "m-thumb")}<span class="g"><b>${esc(nombreEj(f))}</b><small>Oculto</small></span>
-    <button class="mostrar" data-a="mMostrarAnadir" data-id="${id}" ${lleno ? "disabled" : ""}>Mostrar y añadir</button></div>`).join("")}</div>
+  return xs.length ? html`<div class="m-lista m-oc">${xs.map(([id, f]) => html`<div class="m-li">${miniatura(f, "m-thumb")}<span class="g"><b>${nombreEj(f)}</b><small>Oculto</small></span>
+    <button class="mostrar" data-a="mMostrarAnadir" data-id="${id}" ${lleno ? html`disabled` : ""}>Mostrar y añadir</button></div>`)}</div>
     <p class="note">Está oculto: al añadirlo vuelve a salir en la biblioteca.</p>` : "";
 }
-const buscador = () => `<input class="inp" id="m-busca" type="search" placeholder="Buscar ejercicio" aria-label="Buscar ejercicio" data-c="mBuscarEj" value="${esc(m.buscaEj)}">
+const buscador = () => html`<input class="inp" id="m-busca" type="search" placeholder="Buscar ejercicio" aria-label="Buscar ejercicio" data-c="mBuscarEj" value="${m.buscaEj}">
   <div id="m-res" class="m-res">${resultados()}</div>`;
 function rehacer() {
   const xs = desliz();
-  $("m-res").innerHTML = resultados();
+  pon($("m-res"), resultados());
   ponerDesliz(xs);
 }
 cam.mBuscarEj = c => { m.buscaEj = c.value; rehacer(); };
@@ -732,7 +734,7 @@ acc.mAnadir = b => {
 function pantAnadir() {
   const x = borr()?.dias[v.dia]?.bloques[m.bloque];
   if (!x) return yaNoEsta("Añadir", "Volver al día", "Este bloque ya no está.");
-  return `${cabecera(`Añadir a ${x.n.trim() || "Bloque"}`, "Volver al día")}<div class="m-sc" id="m-sc" role="main">${buscador()}</div>`;
+  return html`${cabecera(`Añadir a ${x.n.trim() || "Bloque"}`, "Volver al día")}<div class="m-sc" id="m-sc" role="main">${buscador()}</div>`;
 }
 // Se añade al final del bloque, abierto, y se vuelve al día; pasos: los del historial que se quitan (el de Añadir y,
 // si se acaba de crear, el de su hoja).
@@ -743,7 +745,7 @@ async function anadirEj(id, pasos, creado) {
   pintar();
   const n = nombreEj(bib()[id]);
   aviso(creado ? `«${n}» creado en la biblioteca y añadido` : `Añadido: ${n}`);
-  const t = document.querySelector(`[data-a="mEj"][data-id="${id}"]`);
+  const t = document.querySelector(`[data-a="mEj"][data-id="${CSS.escape(id)}"]`);
   t?.focus();
   t?.closest(".m-card")?.scrollIntoView({ block: "nearest" });
   while (pasos--) await desapilar();
@@ -758,10 +760,10 @@ acc.mMostrarAnadir = b => {
 // Al final: «Ocultos (N)», con «Mostrar» (Iris), y dónde está el Excel, que solo va en el ordenador.
 function pantBib() {
   const ocultas = fichasOcultas();
-  const oc = ocultas.length ? `<details class="m-oc"${v.ocAbiertos ? " open" : ""}><summary>Ocultos (${ocultas.length})</summary>
-    <div class="m-lista">${ocultas.map(([id, f]) => `<div class="m-li">${miniatura(f, "m-thumb")}<span class="g"><b>${esc(nombreEj(f))}</b><small>${nombreZona(claveZona(f))}</small></span>
-      <button class="mostrar" data-a="fichaMostrar" data-id="${id}" aria-label="Mostrar ${esc(nombreEj(f))}">Mostrar</button></div>`).join("")}</div></details>` : "";
-  return `${cabecera("Biblioteca")}<div class="m-sc" id="m-sc" role="main">
+  const oc = ocultas.length ? html`<details class="m-oc"${v.ocAbiertos ? html` open` : ""}><summary>Ocultos (${ocultas.length})</summary>
+    <div class="m-lista">${ocultas.map(([id, f]) => html`<div class="m-li">${miniatura(f, "m-thumb")}<span class="g"><b>${nombreEj(f)}</b><small>${nombreZona(claveZona(f))}</small></span>
+      <button class="mostrar" data-a="fichaMostrar" data-id="${id}" aria-label="Mostrar ${nombreEj(f)}">Mostrar</button></div>`)}</div></details>` : "";
+  return html`${cabecera("Biblioteca")}<div class="m-sc" id="m-sc" role="main">
     <button class="btn" data-a="mFichaNueva">+ Ejercicio nuevo</button>${buscador()}${oc}
     <p class="m-pie">Para cambiar muchos a la vez, en el ordenador: Biblioteca ▸ Descargar en Excel.</p></div>${barra()}`;
 }
@@ -771,12 +773,12 @@ function pantBib() {
 // id lo da la clínica: pide conexión.
 function hojaNueva(n) {
   const x = m.p === "anadir" && borr().dias[v.dia].bloques[m.bloque];
-  abrirDialogo(`<h3>Ejercicio nuevo</h3><form class="m-form" id="m-form-ficha" novalidate>
+  abrirDialogo(html`<h3>Ejercicio nuevo</h3><form class="m-form" id="m-form-ficha" novalidate>
     <div class="m-f"><label class="lbl" for="m-fn">Nombre</label>
-      <input class="inp" id="m-fn" autocomplete="off" autocapitalize="sentences" value="${esc(n)}" aria-describedby="m-fn-err"><p class="m-error" id="m-fn-err"></p></div>
+      <input class="inp" id="m-fn" autocomplete="off" autocapitalize="sentences" value="${n}" aria-describedby="m-fn-err"><p class="m-error" id="m-fn-err"></p></div>
     <div class="m-f"><label class="lbl" for="m-fz">Zona</label>
       <select class="inp" id="m-fz">${opcionesZona(zonaDe(n))}</select></div>
-    <p class="note">${x ? `Se añade al bloque ${esc(x.n.trim() || "Bloque")}. ` : ""}El vídeo y las indicaciones, después en su ficha.</p>
+    <p class="note">${x ? `Se añade al bloque ${x.n.trim() || "Bloque"}. ` : ""}El vídeo y las indicaciones, después en su ficha.</p>
     <button class="btn">${x ? "Crear y añadir" : "Crear"}</button><button type="button" class="btn alt" data-a="cerrar">Cancelar</button></form>`);
   if (n) $("m-fz").focus();
 }
@@ -818,38 +820,38 @@ function pantFicha() {
   const b = f.base && deBase(v.sel), propio = b && f.n !== b.n;
   const alt = (f.alt ?? []).filter(a => bib()[a]), opciones = vivas().filter(([a]) => a !== v.sel && !alt.includes(a)), nota = f.nota ?? "";
   const def = f.def ?? {};
-  return `${cabecera(nombreEj(f), volver)}
+  return html`${cabecera(nombreEj(f), volver)}
     <div class="m-sc" id="m-sc" role="main">
-      ${f.oculta ? '<p class="oculto">Oculto · no sale en la biblioteca ni al añadir</p>' : ""}
+      ${f.oculta ? html`<p class="oculto">Oculto · no sale en la biblioteca ni al añadir</p>` : ""}
       <div class="m-f"><label class="lbl" for="f-n">Nombre</label>
-        <input class="inp" id="f-n" data-c="mFn" autocomplete="off" autocapitalize="sentences" value="${esc(b && !propio ? "" : f.n)}" placeholder="${esc(b ? b.n : "Sentadilla")}">
-        ${b ? `<span class="base" id="f-n-base">${notaBase(b, propio)}</span>` : ""}</div>
-      ${b ? `<div class="m-campos d2"><div class="m-f"><span class="lbl">Zona</span><span class="inp ro">${ZONAS[b.zona]}</span></div>
+        <input class="inp" id="f-n" data-c="mFn" autocomplete="off" autocapitalize="sentences" value="${b && !propio ? "" : f.n}" placeholder="${b ? b.n : "Sentadilla"}">
+        ${b ? html`<span class="base" id="f-n-base">${notaBase(b, propio)}</span>` : ""}</div>
+      ${b ? html`<div class="m-campos d2"><div class="m-f"><span class="lbl">Zona</span><span class="inp ro">${ZONAS[b.zona]}</span></div>
         <div class="m-f"><span class="lbl">Se registra con</span><span class="inp ro">${REG_HOJA[b.reg]}</span></div></div>`
-      : `<div class="m-f" role="group" aria-labelledby="f-l-reg"><span class="lbl" id="f-l-reg">Se registra con</span>
-        <div class="chips">${REGS.map(([k, t]) => `<button class="chip" data-a="mReg" data-v="${k}" aria-pressed="${f.reg === k}">${t}</button>`).join("")}</div></div>
+      : html`<div class="m-f" role="group" aria-labelledby="f-l-reg"><span class="lbl" id="f-l-reg">Se registra con</span>
+        <div class="chips">${REGS.map(([k, t]) => html`<button class="chip" data-a="mReg" data-v="${k}" aria-pressed="${f.reg === k}">${t}</button>`)}</div></div>
       <div class="m-f"><label class="lbl" for="f-z">Zona</label><select class="inp" id="f-z" data-c="mZona">${opcionesZona(f.zona)}</select></div>`}
       <div class="m-f"><label class="lbl" for="f-vid">Vídeo (enlace)</label>
-        <input class="inp" id="f-vid" type="url" data-c="fvid" maxlength="${MAX_VIDEO}" value="${esc(f.vid)}" placeholder="https://youtu.be/…" autocapitalize="none" autocorrect="off" spellcheck="false" aria-describedby="f-vid-ok">
+        <input class="inp" id="f-vid" type="url" data-c="fvid" maxlength="${MAX_VIDEO}" value="${f.vid}" placeholder="https://youtu.be/…" autocapitalize="none" autocorrect="off" spellcheck="false" aria-describedby="f-vid-ok">
         <p class="note" id="f-vid-ok">${notaVideo(f.vid)}</p></div>
       <div class="m-f m-nota"><label class="lbl" for="f-nota">Indicaciones</label>
-        <textarea class="inp" id="f-nota" data-c="mFnota" maxlength="${TOPES.nota}" placeholder="Cómo se hace, en 1-3 frases" aria-describedby="f-cont">${esc(nota)}</textarea>
+        <textarea class="inp" id="f-nota" data-c="mFnota" maxlength="${TOPES.nota}" placeholder="Cómo se hace, en 1-3 frases" aria-describedby="f-cont">${nota}</textarea>
         <span class="note m-cont" id="f-cont">${cuenta(nota)}</span></div>
       <div class="m-f"><span class="lbl">Alternativas (mismos músculos)</span>
-        ${alt.length ? `<div class="chips">${alt.map(a => { const x = esc(nombreEj(bib()[a]));
-          return `<button class="chip" data-a="mAltQuitar" data-v="${a}" aria-label="Quitar ${x}">${x}<span class="x" aria-hidden="true">×</span></button>`; }).join("")}</div>` : ""}
-        ${opciones.length ? `<select class="inp" id="f-alt" data-c="mAlt" aria-label="Añadir alternativa"><option value="">+ Añadir alternativa</option>
-          ${opciones.map(([a, x]) => `<option value="${a}">${esc(nombreEj(x))}</option>`).join("")}</select>` : ""}</div>
+        ${alt.length ? html`<div class="chips">${alt.map(a => { const x = nombreEj(bib()[a]);
+          return html`<button class="chip" data-a="mAltQuitar" data-v="${a}" aria-label="Quitar ${x}">${x}<span class="x" aria-hidden="true">×</span></button>`; })}</div>` : ""}
+        ${opciones.length ? html`<select class="inp" id="f-alt" data-c="mAlt" aria-label="Añadir alternativa"><option value="">+ Añadir alternativa</option>
+          ${opciones.map(([a, x]) => html`<option value="${a}">${nombreEj(x)}</option>`)}</select>` : ""}</div>
       <div class="m-f"><span class="lbl">Por defecto al añadirlo a un plan</span><div class="m-campos">
         <div class="m-f"><label class="lbl" for="f-ds">Series</label><input class="inp" id="f-ds" type="number" inputmode="numeric" min="1" max="${TOPES.series}" data-c="fdef" data-k="series" value="${def.series ?? ""}" placeholder="${f.reg === "srp" ? 3 : ""}"></div>
         ${f.reg === "t"
-          ? `<div class="m-f"><label class="lbl" for="f-dd">Duración</label><input class="inp" id="f-dd" data-c="fdef" data-k="desc" maxlength="${MAX_REPS}" value="${esc(def.desc)}" placeholder="8 min"></div>`
-          : `<div class="m-f"><label class="lbl" for="f-dr">Reps</label><input class="inp" id="f-dr" data-c="fdef" data-k="reps" maxlength="${MAX_REPS}" value="${esc(def.reps)}" placeholder="${f.reg === "srp" ? 10 : ""}"></div>`}
+          ? html`<div class="m-f"><label class="lbl" for="f-dd">Duración</label><input class="inp" id="f-dd" data-c="fdef" data-k="desc" maxlength="${MAX_REPS}" value="${def.desc}" placeholder="8 min"></div>`
+          : html`<div class="m-f"><label class="lbl" for="f-dr">Reps</label><input class="inp" id="f-dr" data-c="fdef" data-k="reps" maxlength="${MAX_REPS}" value="${def.reps}" placeholder="${f.reg === "srp" ? 10 : ""}"></div>`}
         <div class="m-f"><label class="lbl" for="f-des">Descanso</label><input class="inp" id="f-des" data-c="mDes" value="${def.des != null ? minSeg(def.des) : ""}" placeholder="${minSeg(DESCANSO)}" aria-describedby="f-des-mal"></div>
       </div><p class="m-error" id="f-des-mal" hidden>Descanso en minutos y segundos (1:30) o en segundos (90).</p></div>
-      ${b ? `<p class="note">Ejercicio de base. Se guarda solo; lo que dejes vacío sigue como en la base. Los cambios le llegan a cada cliente con el siguiente plan que le envíes.</p>
-      ${f.oculta ? `<button class="btn" data-a="fichaMostrar" data-id="${v.sel}">Volver a mostrar</button>` : '<button class="btn alt" data-a="mOcultar">Ocultar de la biblioteca</button>'}`
-      : `<p class="note">Se guarda sola. Los cambios le llegan a cada cliente con el siguiente plan que le envíes.</p>
+      ${b ? html`<p class="note">Ejercicio de base. Se guarda solo; lo que dejes vacío sigue como en la base. Los cambios le llegan a cada cliente con el siguiente plan que le envíes.</p>
+      ${f.oculta ? html`<button class="btn" data-a="fichaMostrar" data-id="${v.sel}">Volver a mostrar</button>` : html`<button class="btn alt" data-a="mOcultar">Ocultar de la biblioteca</button>`}`
+      : html`<p class="note">Se guarda sola. Los cambios le llegan a cada cliente con el siguiente plan que le envíes.</p>
       <button class="btn peligro" data-a="mFichaBorrar">Borrar de la biblioteca</button>`}
     </div>`;
 }
@@ -859,7 +861,7 @@ cam.mFn = c => {
   h.textContent = nombreEj(bib()[v.sel]);
   h.classList.toggle("corta", h.scrollWidth > h.clientWidth);
   const b = deBase(v.sel);
-  if (b) $("f-n-base").innerHTML = notaBase(b, bib()[v.sel].n !== b.n);
+  if (b) pon($("f-n-base"), notaBase(b, bib()[v.sel].n !== b.n));
 };
 // Ocultar (Iris): vuelve a donde se abrió la ficha, con «Deshacer» en el aviso (el del editor).
 acc.mOcultar = async () => {
@@ -883,7 +885,7 @@ cam.mZona = c => cambiarFicha({ zona: c.value ? Number(c.value) : undefined });
 acc.mReg = b => { cambiarFicha({ reg: b.dataset.v }, true); document.querySelector(`[data-a="mReg"][data-v="${b.dataset.v}"]`)?.focus(); };
 cam.mAlt = c => { C.falt(c); $("f-alt")?.focus(); };
 acc.mAltQuitar = b => { A.faltQuitar(b); $("f-alt")?.focus(); };
-acc.mFichaBorrar = () => abrirDialogo(`<h3>¿Borrar «${esc(nombreEj(bib()[v.sel]))}»?</h3>
+acc.mFichaBorrar = () => abrirDialogo(html`<h3>¿Borrar «${nombreEj(bib()[v.sel])}»?</h3>
   <p>Sale de la biblioteca y del buscador. Los planes ya enviados no cambian y su id no se vuelve a usar.</p>
   <button class="btn peligro" data-a="mFichaBorrarSi">Borrar</button><button class="btn alt" data-a="cerrar">Cancelar</button>`);
 // Vuelve a donde se abrió, quitando los pasos de la hoja y de la ficha.

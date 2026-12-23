@@ -1,7 +1,8 @@
 // Armazón del editor: lo que comparten las pantallas del PC y del móvil y no depende de dónde se guardan los datos
 // (eso está en estado.js). Solo importa de libre/comun y libre/nucleo.
-import { esc, largo } from "../comun/texto.js?v=0.4.0";
-import { isoDe, deIso, formatear } from "../comun/fechas.js?v=0.4.0";
+import { largo } from "../comun/texto.js?v=0.5.0";
+import { html, pon } from "../comun/html.js?v=0.5.0";
+import { isoDe, deIso, formatear } from "../comun/fechas.js?v=0.5.0";
 
 export const $ = id => document.getElementById(id);
 export const raiz = $("ed"), capa = $("capa"), dlg = capa.querySelector(".dlg");
@@ -35,7 +36,7 @@ export const pintar = () => pintor();
 let tAviso;
 export function aviso(texto, boton) {
   const a = $("aviso");
-  a.innerHTML = `<span class="txt">${esc(texto)}</span>` + (boton ? ` <button class="lnk" data-a="${boton.a}">${boton.t}</button>` : "");
+  pon(a, html`<span class="txt">${texto}</span>${boton ? html` <button class="lnk" data-a="${boton.a}">${boton.t}</button>` : ""}`);
   colocarAviso();
   clearTimeout(tAviso);
   tAviso = setTimeout(() => (a.textContent = ""), boton ? 8000 : 4000);
@@ -53,11 +54,13 @@ addEventListener("scroll", () => { if ($("aviso").textContent) colocarAviso(); }
 // clase: la del diálogo además de «dlg» (p. ej. «pick», el panel de añadir ejercicios). En el móvil, el diálogo es
 // una hoja que sube desde abajo (con asa para tirar de ella), salvo los menús («m-menu»), y el «atrás» de Android lo
 // cierra.
-export function abrirDialogo(html, clase = "") {
+export function abrirDialogo(contenido, clase = "") {
   const hoja = MOVIL.matches && !clase.includes("m-menu");
   dlg.className = ["dlg", clase, hoja && "m-sh"].filter(Boolean).join(" ");
   dlg.style.cssText = "";
-  dlg.innerHTML = (hoja ? '<div class="m-asa" aria-hidden="true"></div>' : "") + html;
+  // El asa, aparte: junta en un html`…`, un contenido sin marcar saldría escapado en vez de dar error.
+  pon(dlg, contenido);
+  if (hoja) pon(dlg, html`<div class="m-asa" aria-hidden="true"></div>`, "afterbegin");
   // Nombre del diálogo para el lector: su título o, en las confirmaciones, la pregunta.
   const titulo = dlg.querySelector("h3, p");
   if (titulo) { titulo.id = "dlg-t"; dlg.setAttribute("aria-labelledby", "dlg-t"); } else dlg.removeAttribute("aria-labelledby");
@@ -89,7 +92,7 @@ export function cerrarDialogo(porAtras = false) {
 
 // Contador de caracteres que se pone en aviso al pasar del tope.
 export const contador = (id, texto, tope) =>
-  `<span class="cont${largo(texto) > tope ? " over" : ""}" id="${id}">${largo(texto)} / ${tope}</span>`;
+  html`<span class="cont${largo(texto) > tope ? " over" : ""}" id="${id}">${largo(texto)} / ${tope}</span>`;
 export function actualizarContador(id, texto, tope) {
   const c = $(id);
   if (!c) return;
@@ -145,4 +148,4 @@ export function descargar(nombre, texto) {
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
-export const nada = '<span class="nd">—</span>';
+export const nada = html`<span class="nd">—</span>`;

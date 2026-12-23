@@ -1,5 +1,6 @@
 // Lógica común del service worker de la app del cliente (que abra sin cobertura). Cada app la carga con importScripts,
-// después de su lista ARCHIVOS (Go: app/archivos.js), relativa a su sw.js.
+// después de su prefijo CACHE (Go «app-», Libre «libre-»: distintos, para que una no borre la otra en el mismo origen)
+// y de su lista ARCHIVOS (Go: app/archivos.js), relativa a su sw.js.
 // Sirve siempre lo guardado (al momento, con o sin red) y, en cada apertura, baja todos los archivos a una caché nueva:
 // si llegan todos, esa caché se usa desde la siguiente apertura, para no mezclar un app.js nuevo con un corto.js
 // viejo. Esto supone que todo el JS se carga al abrir: la caché en uso cambia con cualquier apertura (otra pestaña) o
@@ -9,13 +10,13 @@
 const URLS = ARCHIVOS.map(a => new URL(a, location).href);
 const LISTO = new URL("listo", location).href;   // marca de caché completa: se escribe la última
 
-let activa;    // caché («app-<hora>») que usan las páginas de la app; solo cambia al abrirla
+let activa;    // caché («<CACHE><hora>») que usan las páginas de la app; solo cambia al abrirla
 let bajando;   // la descarga en curso: una cada vez
 
 // La caché completa más nueva pasa a ser la activa, y se borran las anteriores. Las más nuevas sin marca son una
 // descarga en curso (o una cortada, que se borra cuando otra la adelante).
 async function elegir() {
-  const nombres = (await caches.keys()).filter(n => n.startsWith("app-")).sort();
+  const nombres = (await caches.keys()).filter(n => n.startsWith(CACHE)).sort();
   let nueva;
   for (const n of nombres) if (await (await caches.open(n)).match(LISTO)) nueva = n;
   activa = nueva;
@@ -32,7 +33,7 @@ function actualizar() {
       if (!r.ok) throw new Error(`${u}: ${r.status}`);
       return r.blob();
     }));
-    const nombre = "app-" + Date.now();
+    const nombre = CACHE + Date.now();
     const c = await caches.open(nombre);
     try {
       await Promise.all(cuerpos.map((b, i) => c.put(URLS[i], new Response(b))));

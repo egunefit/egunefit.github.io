@@ -1,5 +1,6 @@
 // Estado del cliente en la app: llegada de un plan, registros e historial. Sin pantallas.
-import { slug } from "../comun/texto.js?v=0.4.0";
+import { slug, coma } from "../comun/texto.js?v=0.5.0";
+import { duracion } from "../comun/fechas.js?v=0.5.0";
 
 /* { v: 1, plan, pesos: { [id]: kg }, cambios: { [id]: idAlternativa (fijo) },
      registros: [{ fecha, rev, id, dia?, por?, hecho?, peso?, reps?, series?, tot?, ps?, esf?, seg?, nota?, dolor? }], ultimaCopia?,
@@ -101,7 +102,90 @@ export const idPropio = nombre => {
   return s && "c-" + s;
 };
 
-// Últimas sesiones de un ejercicio (C4), de la más reciente a la más antigua.
+// ---------- Lo que la app rellena (C3 y C4) ----------
+// f: la fecha de la sesión (hoy() de la app: una sesión que cruza la medianoche sigue en el día en que empezó).
+
+export const recientes = (a, b) => b.fecha.localeCompare(a.fecha);
+export const registroDe = (estado, f, id) => estado.registros.find(r => r.fecha === f && r.id === id);
+// Ficha de un ejercicio: la del plan o la de uno propio del cliente.
+export const fichaDe = (estado, id) => estado.plan.fichas[id] ?? estado.propios?.[id];
+// Ejercicio que se hace en lugar de `id`: el cambio de ese día, el fijo o el del plan (sin ficha, porque el plan o la
+// copia ya no la trae: el del plan).
+export const actualDe = (estado, f, id) => {
+  const x = registroDe(estado, f, id)?.por ?? estado.cambios[id] ?? id;
+  return fichaDe(estado, x) ? x : id;
+};
+
+// Series que tiene ese día el ejercicio (Basti, 2026-11-30: las fija el cliente en C4; los círculos de C3 marcan las
+// hechas): las del día, o las de su último día entrenado, o las de la pauta. Como reps, tiempo y peso: si la pauta
+// cambia sus series (ps: las de la pauta cuando el cliente puso las suyas), vuelven a las de la pauta.
+export function seriesDe(estado, f, e) {
+  const r = registroDe(estado, f, e.id);
+  if (r?.tot) return r.tot;
+  const id = actualDe(estado, f, e.id);
+  const ult = estado.registros.filter(x => x.tot && (x.por ?? x.id) === id && x.ps === (e.series ?? undefined) && cuenta(x)).sort(recientes)[0];
+  return ult?.tot ?? e.series ?? 1;
+}
+// Lo que se anota cuando el cliente cambia las series. Sin series en la pauta (null también), sin ps: un null no pasa
+// validarEstado y dejaría a la app sin abrir su historial.
+export const cambiaSeries = (e, tot) => ({ tot, ps: tot == null ? undefined : e.series ?? undefined });
+
+// Si la pauta cambia, el historial anterior a esa revisión ya no rellena (desde, en aplicarPlan).
+export const conPautaActual = (estado, x) => x.rev >= (estado.desde?.[x.id] ?? 0);
+
+// Tiempo (s) de un ejercicio de tiempo: el último que hizo el cliente con ese ejercicio (ese día incluido) o lo menos
+// de la pauta. Con series, es el de cada serie. Basti, 2026-11-24: que pueda subirlo para cumplir la progresión.
+// De otros días solo cuenta si se entrenó: tocar − y + sin hacerlo no sube el tiempo de mañana.
+export function segDe(estado, f, e) {
+  const id = actualDe(estado, f, e.id);
+  const ult = estado.registros.filter(x => x.seg && (x.por ?? x.id) === id && (x.fecha === f || cuenta(x)) && conPautaActual(estado, x)).sort(recientes)[0];
+  return ult?.seg ?? tiempoDe(e.desc);
+}
+
+// Reps con que viene relleno: las últimas que hizo el cliente en un día entrenado (Basti, 2026-11-29; antes, con reps
+// fijas, las de la fisio); con rango («8-12», doble progresión), dentro del rango (Basti, 2026-11-26). Sin historial,
+// las de la fisio (con rango, lo menos); también si la fisio cambió la pauta después (Basti, 2026-11-29).
+export function repsDe(estado, e, id) {
+  const rango = /(\d+)\s*(?:-|–|a)\s*(\d+)/.exec(e.reps ?? "");   // «8-12», «8–12» (autocorrector) o «8 a 12»
+  const ult = estado.registros.filter(x => x.reps != null && (x.por ?? x.id) === id && cuenta(x) && conPautaActual(estado, x)).sort(recientes)[0];
+  if (!rango) return ult?.reps ?? (parseInt(e.reps, 10) || undefined);
+  const [min, max] = [+rango[1], +rango[2]].sort((a, b) => a - b);
+  return ult ? Math.min(Math.max(ult.reps, min), max) : min;
+}
+
+// Lo que viene relleno con la pauta (C4): peso actual del ejercicio que se hace (o de `id`), reps y tiempo.
+export function rellenoDe(estado, f, e, id = actualDe(estado, f, e.id)) {
+  return { por: id !== e.id ? id : undefined, peso: estado.pesos[id], reps: repsDe(estado, e, id),
+    seg: fichaDe(estado, id)?.reg === "t" ? segDe(estado, f, e) || undefined : undefined };
+}
+
+// Si el ejercicio está hecho ese día: todas sus series, o marcado si no lleva series.
+export function estaHecho(estado, f, e) {
+  const r = registroDe(estado, f, e.id), ficha = fichaDe(estado, actualDe(estado, f, e.id));
+  if (r?.dolor) return true;   // «Me duele, paro» cierra el ejercicio del día
+  return ficha.reg === "chk" || ficha.reg === "t" && !e.series ? !!r?.hecho : (r?.series ?? 0) >= seriesDe(estado, f, e);
+}
+
+// Día del plan que toca: el de f si ya se entrenó; si no, el siguiente al de la última sesión.
+export function diaQueToca(estado, f) {
+  const plan = estado.plan, conAlgo = estado.registros.filter(cuenta);
+  if (!conAlgo.length) return 0;
+  const ultima = conAlgo.reduce((a, r) => (r.fecha > a ? r.fecha : a), "");
+  const ids = new Set(conAlgo.filter(r => r.fecha === ultima).map(r => r.id));
+  const coinciden = plan.dias.map(d => d.bloques.flatMap(b => b.ej).filter(e => ids.has(e.id)).length);
+  const i = coinciden.indexOf(Math.max(...coinciden));
+  return ultima === f ? i : (i + 1) % plan.dias.length;
+}
+
+// Últimas sesiones de un ejercicio (historial del móvil en el editor de Libre), de la más reciente a la más antigua.
 export function historialDe(estado, id, n = 3) {
-  return estado.registros.filter(r => r.id === id).sort((a, b) => (a.fecha < b.fecha ? 1 : -1)).slice(0, n);
+  return estado.registros.filter(r => r.id === id).sort(recientes).slice(0, n);
+}
+
+// Una sesión en una línea, sin la fecha (historial de C4 y del móvil en el editor de Libre).
+// series: las de la pauta del ejercicio; nombre(id): el del ejercicio hecho en su lugar.
+export function textoSesion(r, series, nombre) {
+  return [r.por && `con ${nombre(r.por)}`, r.peso != null && `${coma(r.peso)}\u00a0kg`, r.reps != null && `${r.reps} reps`,
+    r.seg && duracion(r.seg), r.series && `${r.series}/${r.tot ?? series ?? 1} series`, r.hecho && "hecho",
+    r.esf && `esfuerzo ${r.esf}`, r.dolor && "paró por dolor"].filter(Boolean).join(" · ");
 }

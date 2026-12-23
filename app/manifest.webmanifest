@@ -1,6 +1,6 @@
 {
-  "name": "EguneFit",
-  "short_name": "EguneFit",
+  "name": "EguneFit Go",
+  "short_name": "EguneFit Go",
   "lang": "es",
   "display": "standalone",
   "start_url": "./",

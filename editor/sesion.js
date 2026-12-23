@@ -1,11 +1,13 @@
-import { editorVacio, validarEditor, nuevaFicha, migrarEditor } from "./clientes.js?v=0.4.0";
-import { esc, plural } from "../libre/comun/texto.js?v=0.4.0";
-import { esBase } from "../libre/nucleo/biblioteca.js?v=0.4.0";
-import { SUPABASE_URL, SUPABASE_CLAVE } from "./config.js?v=0.4.0";
-import { clave, filasCambiadas, aplicarFilas, encolar, quitarSubidas, repartir, desde, colaSinDatos, colaConDatos } from "./nube.js?v=0.4.0";
-import { clinicaDe, nombresDe, traer, subir, reservarFichas } from "./red.js?v=0.4.0";
-import { $, raiz, capa, dlg, nombreFicha, pintar, aviso, abrirDialogo, cerrarDialogo, A } from "../libre/editor/armazon.js?v=0.4.0";
-import { v, bib } from "../libre/editor/estado.js?v=0.4.0";
+import { editorVacio, validarEditor, nuevaFicha, migrarEditor } from "./clientes.js?v=0.5.0";
+import { plural } from "../libre/comun/texto.js?v=0.5.0";
+import { html } from "../libre/comun/html.js?v=0.5.0";
+import { esBase } from "../libre/nucleo/biblioteca.js?v=0.5.0";
+import { tiene } from "../libre/nucleo/formato.js?v=0.5.0";
+import { SUPABASE_URL, SUPABASE_CLAVE } from "./config.js?v=0.5.0";
+import { clave, filasCambiadas, aplicarFilas, encolar, quitarSubidas, porSubir, huerfanas, repartir, marcaLeida, desde, colaSinDatos, colaConDatos } from "./nube.js?v=0.5.0";
+import { clinicaDe, nombresDe, traer, subir, reservarFichas } from "./red.js?v=0.5.0";
+import { $, raiz, capa, dlg, nombreFicha, pintar, aviso, abrirDialogo, cerrarDialogo, A } from "../libre/editor/armazon.js?v=0.5.0";
+import { v, bib } from "../libre/editor/estado.js?v=0.5.0";
 
 // Lo que el editor guardaba en este navegador antes de las cuentas: ya solo se lee para subirlo a la clínica.
 export const CLAVE = "plan-entreno-editor";
@@ -16,9 +18,11 @@ export const recuperacion = /[#&]type=recovery(&|$)/.test(location.hash) ? "nuev
 export const sb = window.supabase?.createClient(SUPABASE_URL, SUPABASE_CLAVE);
 export let nube = null;  // el editor es el de la clínica de la fisio que ha entrado (ver «Nube», abajo)
 export let ed = editorVacio();
+// El borrador guardado de un cliente, o undefined. No ed.borradores[id]: «toString» daría algo.
+export const borradorGuardado = id => (tiene(ed.borradores, id) ? ed.borradores[id] : undefined);
 // Las otras pestañas del editor abiertas en este navegador (ver abrirNube).
 export const otrasPestanas = new Set();
-export const bannerPestanas = '<div class="banner pestanas"><span><b>El editor está abierto en otra pestaña.</b> Cierra una: si trabajas en las dos, los cambios de una pueden borrar los de la otra.</span></div>';
+export const bannerPestanas = html`<div class="banner pestanas"><span><b>El editor está abierto en otra pestaña.</b> Cierra una: si trabajas en las dos, los cambios de una pueden borrar los de la otra.</span></div>`;
 export const ejerciciosPropios = e => Object.entries(e.biblioteca).filter(([id, f]) => !esBase(id) && !f.archivada).length;
 export const resumenEditor = e => `${plural(ejerciciosPropios(e), "ejercicio", "ejercicios")}, `
   + `${plural(e.pautas.length, "pauta", "pautas")}, ${plural(e.clientes.length, "cliente", "clientes")} y ${plural(e.planes.length, "plan", "planes")}`;
@@ -43,8 +47,8 @@ function ofrecerLocal() {
     if (sessionStorage.getItem(OFRECIDO)) return;
     sessionStorage.setItem(OFRECIDO, "1");
   } catch {}
-  abrirDialogo(`<h3>Este navegador tiene datos del editor</h3>
-    <p>Hay ${resumenEditor(local)} guardados aquí de antes de entrar con tu cuenta. ¿Los subo a ${esc(nube.nombreClinica)}?</p>
+  abrirDialogo(html`<h3>Este navegador tiene datos del editor</h3>
+    <p>Hay ${resumenEditor(local)} guardados aquí de antes de entrar con tu cuenta. ¿Los subo a ${nube.nombreClinica}?</p>
     <p class="note">Se añaden a lo que ya tiene el equipo: no se borra nada. También puedes subirlos más tarde desde «Equipo».</p>
     <div class="btns"><button class="btn" data-a="subirLocal">Subir al equipo</button>
     <button class="btn alt" data-a="cerrar">Ahora no</button></div>`);
@@ -54,11 +58,12 @@ function ofrecerLocal() {
 // (CLAVE_NUBE: editor, cola de cambios sin subir y lo visto de cada fila) y se sincroniza al guardar (con un margen
 // para no subir cada tecla), cada minuto, al volver a la pestaña, al ocultarla o cerrarla y al volver la conexión. Sin sesión, pantalla de
 // entrar. Lo que el editor guardaba antes en este navegador (CLAVE) se ofrece subir a la clínica.
-// nube: { sb, yo, clinica, nombreClinica, rol, nombres, visto, cola, choques, error }; sb es null mientras no hay sesión.
+// nube: { sb, yo, clinica, nombreClinica, rol, nombres, visto, leido, cola, choques, error }; sb es null mientras no hay
+// sesión. leido: hasta cuándo se ha bajado (marcaLeida).
 
 const CLAVE_NUBE = "plan-entreno-editor-nube";
 const MARGEN_SUBIDA = 1500, CADA = 60_000;
-const GUARDA = ["yo", "correo", "clinica", "nombreClinica", "rol", "nombres", "visto", "cola", "choques"];
+const GUARDA = ["yo", "correo", "clinica", "nombreClinica", "rol", "nombres", "visto", "leido", "cola", "choques"];
 
 function guardarCopiaNube() {
   try {
@@ -149,17 +154,45 @@ async function recibir(n, remotas) {
   return r.aplicar.length > 0;
 }
 
+// El cliente estaba en la base y ya no está en el editor. Generar o editar un plan suyo lo daría de alta otra vez para
+// todo el equipo.
+export const clienteBorrado = id => !!nube?.visto[`cliente:${id}`] && !ed.clientes.some(c => c.id === id);
+
+// Alguien ha borrado un cliente del que quedan aquí planes o borradores sin subir: no se guardan (la base tampoco los
+// admite) y se dice. Con ellos se va su choque: «Seguir con la mía» no podría subirlos. El plan abierto sin cambios
+// (v.prov) también: generarlo volvería a dar de alta al cliente. Devuelve si ha cambiado algo.
+function soltarHuerfanas(n) {
+  const provBorrado = v.prov && clienteBorrado(v.prov.id);
+  if (provBorrado) {
+    // Con v.cli en otro (o vacío: lo he borrado yo aquí), no estaba a la vista: sin aviso.
+    if (v.cli === v.prov.id) aviso(`Alguien del equipo ha borrado a ${v.prov.b.cli.trim() || "este cliente"}.`);
+    v.prov = null;
+  }
+  const filas = huerfanas(n.cola, n.visto, ed);
+  if (!filas.length) return !!provBorrado;
+  const fuera = new Set(filas.map(clave));
+  n.cola = Object.fromEntries(Object.entries(n.cola).filter(([k]) => !fuera.has(k)));
+  n.choques = n.choques.filter(c => !fuera.has(clave(c)));
+  ed = aplicarFilas(ed, filas.map(({ tipo, id }) => ({ tipo, id, borrado: true })));
+  const nombres = [...new Set(filas.map(f => f.datos.cli.trim() || "un cliente"))].join(" y ");
+  aviso(`Alguien del equipo ha borrado a ${nombres}: tus cambios en su plan no se han guardado.`);
+  return true;
+}
+
 async function sincronizarUnaVez() {
   const n = nube, sigue = () => vigente(n);
   if (!sigue()) return;
   let cambio = false;
   try {
-    const remotas = await traer(n.sb, n.clinica, desde(n.visto));
+    const inicio = Date.now();
+    const remotas = await traer(n.sb, n.clinica, desde(n.leido));
     if (!sigue()) return;
+    n.leido = marcaLeida(n.leido, remotas, Date.now() - inicio);
     if (await recibir(n, remotas)) cambio = true;
     if (!sigue()) return;
+    if (soltarHuerfanas(n)) cambio = true;
     const choca = f => n.choques.some(c => clave(c) === clave(f));
-    const pendientes = Object.values(n.cola).filter(f => !choca(f));
+    const pendientes = porSubir(n.cola, n.choques);
     if (pendientes.length) {
       const { hechas, rechazadas } = await subir(n.sb, n.clinica, pendientes, n.visto);
       if (!sigue()) return;
@@ -202,9 +235,13 @@ let choquesAvisados = "", choquesEnAviso = "";
 const firmaChoques = () => nube.choques.map(c => `${clave(c)}@${c.cambiado}`).sort().join("|");
 function avisarChoques() {
   const firma = firmaChoques();
-  if (!firma) { choquesAvisados = choquesEnAviso = ""; return; }
-  if (firma === choquesAvisados) return;
   const abierto = !capa.hidden && dlg.querySelector('[data-a="choqueMia"]');
+  if (!firma) {
+    choquesAvisados = choquesEnAviso = "";
+    if (abierto) cerrarDialogo();   // ya no hay nada que decidir (soltarHuerfanas)
+    return;
+  }
+  if (firma === choquesAvisados) return;
   if (!capa.hidden && !abierto) return;   // otro diálogo abierto: se reintenta en la siguiente
   if (!abierto && document.activeElement?.matches("input, textarea, select")) {
     if (firma !== choquesEnAviso) aviso("Alguien del equipo ha cambiado lo mismo que tú.", { t: "Revisar", a: "choqueRevisar" });
@@ -219,7 +256,7 @@ function avisarChoques() {
 export function repintar() {
   const a = document.activeElement, d = a?.dataset ?? {};
   const sel = a?.id ? `#${CSS.escape(a.id)}`
-    : d.c ? `[data-c="${d.c}"]${["b", "j", "i", "k", "id"].filter(k => d[k] !== undefined).map(k => `[data-${k}="${d[k]}"]`).join("")}` : null;
+    : d.c ? `[data-c="${d.c}"]${["b", "j", "i", "k", "id"].filter(k => d[k] !== undefined).map(k => `[data-${k}="${CSS.escape(d[k])}"]`).join("")}` : null;
   const [ini, fin] = [a?.selectionStart, a?.selectionEnd];
   pintar();
   const b = sel && document.querySelector(sel);
@@ -230,7 +267,7 @@ export function repintar() {
 
 // Qué es una fila, para el aviso de choque.
 function queEs(f) {
-  const local = f.tipo === "ficha" ? bib()[f.id] : f.tipo === "borrador" ? ed.borradores[f.id] : null;
+  const local = f.tipo === "ficha" ? bib()[f.id] : f.tipo === "borrador" ? borradorGuardado(f.id) : null;
   const d = f.datos ?? local ?? {};
   if (f.tipo === "ficha") return `el ejercicio «${nombreFicha({ n: d.n ?? bib()[f.id]?.n ?? "" })}»`;   // de base: sin n si no lo cambió
   if (f.tipo === "pauta") return `la pauta «${d.t ?? ""}»`;
@@ -243,9 +280,9 @@ function queEs(f) {
 function mostrarChoques() {
   const cs = nube.choques;
   const quien = [...new Set(cs.map(c => nube.nombres[c.cambiado_por] ?? "Alguien del equipo"))].join(" y ");
-  abrirDialogo(`<h3>${esc(quien)} ha cambiado lo mismo que tú</h3>
+  abrirDialogo(html`<h3>${quien} ha cambiado lo mismo que tú</h3>
     <p>Mientras lo editabas, ha guardado:</p>
-    <ul>${cs.map(c => `<li>${esc(queEs(c))}${c.borrado ? " (lo ha quitado)" : ""}</li>`).join("")}</ul>
+    <ul>${cs.map(c => html`<li>${queEs(c)}${c.borrado ? " (lo ha quitado)" : ""}</li>`)}</ul>
     <p>Solo puede quedar una versión.</p>
     <div class="btns"><button class="btn" data-a="choqueSuya">Ver su versión</button>
     <button class="btn alt" data-a="choqueMia">Seguir con la mía</button></div>`);
@@ -324,7 +361,7 @@ export async function conectar() {
   if (nube?.yo !== yo || nube.clinica !== c.id) {
     if (Object.keys(nube?.cola ?? {}).length) return preguntarCola(nube.yo === yo);
     vaciarEditor();
-    nube = { yo, clinica: c.id, nombres: {}, visto: {}, cola: {}, choques: [], error: null };
+    nube = { yo, clinica: c.id, nombres: {}, visto: {}, leido: null, cola: {}, choques: [], error: null };
   }
   nube.nombreClinica = c.nombre;
   nube.rol = c.rol;
@@ -338,10 +375,10 @@ export async function conectar() {
 // esos cambios ya no se pueden subir; «Volver» solo los deja guardados en este navegador.
 function preguntarCola(mismaCuenta) {
   const n = Object.keys(nube.cola).length, uno = n === 1;
-  const de = mismaCuenta ? `${esc(nube.nombreClinica ?? "otro equipo")}` : "otra cuenta";
+  const de = mismaCuenta ? nube.nombreClinica ?? "otro equipo" : "otra cuenta";
   const porque = mismaCuenta ? ` y ya no se ${uno ? "puede" : "pueden"} subir desde esta cuenta` : "";
   mostrarAcceso("entrar");
-  abrirDialogo(`<h3>Hay cambios sin subir de ${de}</h3>
+  abrirDialogo(html`<h3>Hay cambios sin subir de ${de}</h3>
     <p>Este navegador guarda ${plural(n, "cambio", "cambios")} de ${de} que no se ${uno ? "ha" : "han"} subido a la nube${porque}. Si entras ahora, se ${uno ? "pierde" : "pierden"}.</p>
     <div class="btns"><button class="btn" data-a="colaVolver"${mismaCuenta ? " data-misma" : ""}>${mismaCuenta ? "Volver" : "Volver y entrar con la de antes"}</button>
     <button class="btn peligro" data-a="colaTirar">Entrar y ${uno ? "perderlo" : "perderlos"}</button></div>`);

@@ -1,13 +1,13 @@
 // La biblioteca en Excel (maqueta de Iris, aprobada por Basti el 2026-12-09), sin la librería: qué filas salen al
 // descargar, qué pasa con cada fila al subir y cómo queda la biblioteca. excel.js lee y escribe el .xlsx (ExcelJS).
 // Columnas A-I y el id en la J, oculta: empareja cada fila con su ejercicio aunque cambie el nombre.
-import { TOPES } from "../libre/nucleo/formato.js?v=0.4.0";
-import { urlVideo, alternativas } from "../libre/nucleo/edicion.js?v=0.4.0";
-import { nuevaFicha } from "./clientes.js?v=0.4.0";
+import { TOPES, tiene } from "../libre/nucleo/formato.js?v=0.5.0";
+import { urlVideo, alternativas } from "../libre/nucleo/edicion.js?v=0.5.0";
+import { nuevaFicha } from "./clientes.js?v=0.5.0";
 import { ZONAS, SIN_ZONA, REG_DE_ZONA, entradaDe, conBase, ponerFicha, REG_HOJA, MAX_REPS, MAX_VIDEO,
-  segundosDe } from "../libre/nucleo/biblioteca.js?v=0.4.0";
-import { largo, normal } from "../libre/comun/texto.js?v=0.4.0";
-import { minSeg } from "../libre/comun/fechas.js?v=0.4.0";
+  segundosDe } from "../libre/nucleo/biblioteca.js?v=0.5.0";
+import { largo, normal } from "../libre/comun/texto.js?v=0.5.0";
+import { minSeg } from "../libre/comun/fechas.js?v=0.5.0";
 
 // REG_HOJA, los topes y segundosDe son también de la ficha del editor: están en libre/nucleo/biblioteca.js.
 export { REG_HOJA, MAX_REPS, MAX_VIDEO, segundosDe };
@@ -62,7 +62,7 @@ export function revisarHoja(bib, filas) {
   const seVan = new Set();
   for (const { v } of llenas) {
     const id = celda(v[9]), n = normal(celda(v[0]));
-    if (!bib[id] || !n) continue;
+    if (!tiene(bib, id) || !n) continue;   // no bib[id]: «constructor» daría algo
     nombres.set(n, id);
     if (n !== normal(bib[id].n)) seVan.add(id);
   }
@@ -72,7 +72,7 @@ export function revisarHoja(bib, filas) {
     const [n, zona, reg, vid, nota, alt, series, reps, des, id] = v.map(celda);
     const r = { fila, n, ...(id && { id }) };
     const mal = error => ({ ...r, estado: "error", error });
-    const f = id ? bib[id] : undefined;
+    const f = tiene(bib, id) ? bib[id] : undefined;
     if (id && (!f || f.archivada)) return mal("No se reconoce el ejercicio de esta fila (su id, en la columna oculta J). Bórrala o déjala como estaba.");
     if (id && vistos.has(id)) return mal("Este ejercicio sale dos veces en el Excel. Deja solo una fila.");
     if (id) vistos.add(id);

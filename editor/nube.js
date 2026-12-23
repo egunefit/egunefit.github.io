@@ -1,9 +1,9 @@
 // Editor ↔ filas de la tabla `datos` de Supabase (una fila por ficha, pauta, cliente, plan y borrador). Sin red:
 // la parte que habla con Supabase (red.js) y el editor usan esto para saber qué subir, qué aplicar de lo que baja y
 // qué choca con un cambio propio sin subir.
-import { esObjeto } from "../libre/nucleo/formato.js?v=0.4.0";
-import { editorVacio, migrarEditor } from "./clientes.js?v=0.4.0";
-import { esBase } from "../libre/nucleo/biblioteca.js?v=0.4.0";
+import { esObjeto, tiene } from "../libre/nucleo/formato.js?v=0.5.0";
+import { editorVacio, migrarEditor } from "./clientes.js?v=0.5.0";
+import { esBase } from "../libre/nucleo/biblioteca.js?v=0.5.0";
 
 // Dónde vive cada tipo en el editor: en un objeto por id (mapa) o en una lista (con cómo se saca su id).
 // Un plan generado es una fila por revisión.
@@ -31,7 +31,8 @@ export function filasCambiadas(antes, despues) {
     const a = elementos(antes, tipo), d = elementos(despues, tipo);
     for (const [id, datos] of d)
       // Lo que no se ha tocado conserva el mismo objeto (los cambios copian solo lo que cambia): sin serializar.
-      if (!a.has(id) || (a.get(id) !== datos && JSON.stringify(a.get(id)) !== JSON.stringify(datos))) filas.push({ tipo, id, datos });
+      // El orden de las claves no cuenta: guardarGenerado rehace el cliente con el apellido al final.
+      if (!a.has(id) || (a.get(id) !== datos && !iguales({ datos: a.get(id) }, { datos }))) filas.push({ tipo, id, datos });
     for (const id of a.keys()) if (!d.has(id)) filas.push({ tipo, id, borrado: true });
   }
   return filas;
@@ -89,7 +90,7 @@ export function idsAlSubir(ids, primero) {
 // Editor con los ids de fichas cambiados según `mapa` ({ viejo: nuevo }) en todos los sitios donde salen: biblioteca,
 // alternativas y, en planes y borradores, ejercicios de los días, pesos, notas y fichas. No muta `editor`.
 export function cambiarIds(editor, mapa) {
-  const nuevo = id => mapa[id] ?? id;
+  const nuevo = id => (tiene(mapa, id) ? mapa[id] : id);
   const fichas = obj => Object.fromEntries(Object.entries(obj).map(([id, f]) => [nuevo(id), f.alt ? { ...f, alt: f.alt.map(nuevo) } : f]));
   const plan = p => ({
     ...p,
@@ -148,6 +149,24 @@ export function quitarSubidas(cola, subidas) {
   return r;
 }
 
+// El cliente de un plan o un borrador; undefined en los demás tipos.
+const clienteDe = f => (f.tipo === "plan" ? f.id.split(":")[0] : f.tipo === "borrador" ? f.id : undefined);
+
+// Lo que se puede subir ya: todo menos lo que choca y los planes y borradores de un cliente que choca (si se queda
+// borrado, no se guardan). Los clientes, primero: uno que se recupera tiene que llegar antes que sus planes.
+export function porSubir(cola, choques) {
+  const choca = new Set(choques.map(clave));
+  return Object.values(cola).filter(f => !choca.has(clave(f)) && !choca.has(`cliente:${clienteDe(f)}`))
+    .sort((a, b) => (b.tipo === "cliente") - (a.tipo === "cliente"));
+}
+
+// Planes y borradores de la cola cuyo cliente está borrado: se conoce su fila (`visto`), pero ya no está en el editor
+// ni en la cola. No se suben; la base tampoco los guarda (subir_filas).
+export const huerfanas = (cola, visto, editor) => Object.values(cola).filter(f => {
+  const id = clienteDe(f), k = `cliente:${id}`;
+  return id && !f.borrado && visto[k] && !cola[k] && !editor.clientes.some(c => c.id === id);
+});
+
 // ---------- Lo que baja de la nube ----------
 
 // JSON con las claves ordenadas: lo que baja de Supabase es jsonb, que guarda las claves en otro orden que el de JS.
@@ -175,9 +194,15 @@ export function repartir(remotas, { visto, cola, yo }) {
   return { aplicar, choques, visto: nuevoVisto };
 }
 
-// Desde cuándo pedir cambios: lo último visto menos un margen, para no perder una fila que se guardó a la vez que se
-// leía (su `cambiado` es de cuando empezó a guardarse). Lo repetido no cuenta gracias a `visto`. Sin nada visto, null (todo).
-export function desde(visto, margen = 10_000) {
-  const ultimo = Object.values(visto).sort().at(-1);
-  return ultimo ? new Date(Date.parse(ultimo) - margen).toISOString() : null;
+// Marca «leído hasta» después de bajar `remotas`: solo avanza con lo que baja, no con lo que subo yo (saltaría lo que
+// una compañera guardó entre medias). `tardado`: los ms de la descarga, que se restan porque lo guardado mientras se
+// bajaba puede no haber entrado en las primeras páginas.
+export function marcaLeida(leido, remotas, tardado = 0) {
+  const ultimo = remotas.reduce((m, r) => Math.max(m, Date.parse(r.cambiado)), -Infinity) - Math.max(0, tardado);
+  return ultimo > (leido ? Date.parse(leido) : -Infinity) ? new Date(ultimo).toISOString() : leido ?? null;
 }
+
+// Desde cuándo pedir cambios: la marca menos un margen, para no perder una fila que se guardó a la vez que se leía (su
+// `cambiado` es de cuando empezó a guardarse, y Supabase corta a los 8 s). Lo repetido no cuenta gracias a `visto`.
+// Sin marca (primera vez o copia de antes de tenerla), null: todo.
+export const desde = (leido, margen = 10_000) => (leido ? new Date(Date.parse(leido) - margen).toISOString() : null);

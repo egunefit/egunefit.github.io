@@ -1,10 +1,12 @@
 // Datos del editor de la fisio (Pro): su formato, clientes y borradores. Sin pantallas: lo usan el editor, la nube,
 // supabase/ y los tests.
-import { ErrorPlan, REGISTROS, futura, migrar, esObjeto, validarPlan } from "../libre/nucleo/formato.js?v=0.4.0";
-import { APP, leerArchivo } from "../libre/nucleo/archivo.js?v=0.4.0";
-import { zonaDe, esZona, esBase } from "../libre/nucleo/biblioteca.js?v=0.4.0";
-import { cambiarNombre } from "../libre/nucleo/edicion.js?v=0.4.0";
-import { normal } from "../libre/comun/texto.js?v=0.4.0";
+import { ErrorPlan, REGISTROS, futura, migrar, esObjeto, tiene, validarPlan, exigirIds, idsDeFichas, idsDePlan, exigirTipos,
+  tiposDePlanGuardado, tiposDeBorrador, tiposDeFichas } from "../libre/nucleo/formato.js?v=0.5.0";
+import { APP, leerArchivo, fechaDe } from "../libre/nucleo/archivo.js?v=0.5.0";
+import { zonaDe, esZona, esBase } from "../libre/nucleo/biblioteca.js?v=0.5.0";
+import { cambiarNombre, revisarDesde } from "../libre/nucleo/edicion.js?v=0.5.0";
+import { normal } from "../libre/comun/texto.js?v=0.5.0";
+import { esFecha } from "../libre/comun/fechas.js?v=0.5.0";
 
 /* Estado del editor (localStorage "plan-entreno-editor", decisiones de Basti, 2026-11-19)
    { v: 1, sig,                                   // siguiente número de ejercicio: ids e1, e2… nunca reutilizados
@@ -58,7 +60,13 @@ export function exportarEditor(editor, fecha) {
 export const leerEditor = texto => leerArchivo(texto, ["editor"], { editor: d => {
   const editor = migrar(d.editor, V_EDITOR, PASOS_EDITOR);
   validarEditor(editor);
-  return { editor, fecha: d.fecha };
+  exigirIds([...idsDeFichas(editor.biblioteca), ...[...editor.pautas, ...editor.clientes].map(x => x.id),
+    ...Object.keys(editor.borradores), ...[...editor.planes, ...Object.values(editor.borradores)].flatMap(idsDePlan)],
+  "Copia del editor dañada");
+  exigirTipos(tiposDeFichas(editor.biblioteca) && editor.planes.every(tiposDePlanGuardado)
+    && Object.values(editor.borradores).every(tiposDeBorrador)
+    && editor.clientes.every(c => c.alta === undefined || esFecha(c.alta)), "Copia del editor dañada");
+  return { editor, fecha: fechaDe(d) };
 } });
 
 // Ficha nueva con el siguiente id del contador, o con `id` si lo da la nube (contador de la clínica: `sig` no cambia).
@@ -100,21 +108,12 @@ export function ultimoPlan(editor, idCliente) {
   return editor.planes.filter(p => p.id === idCliente).reduce((a, p) => (!a || p.rev > a.rev ? p : a), undefined);
 }
 
-// «Revisar» y «Volver a editar»: borrador de la revisión siguiente. Los pesos conservan la revisión en que se pusieron;
-// nombre y notas siguen separados. Un plan de antes de los apellidos: nom = cli.
-// `ultimo`: el último plan del cliente. Si se parte de uno antiguo, la nueva revisión va detrás de la última, con la
-// fecha de revisión del último (la del antiguo suele estar vencida), y sus pesos cuentan como nuevos: si no, la app
-// (que solo aplica rev mayores) se queda con los del último.
-export function revisarDesde(plan, ultimo = plan) {
-  const { fichas, fecha, revisar: _, ...resto } = structuredClone(plan);
-  const rev = ultimo.rev + 1, antiguo = ultimo.rev > plan.rev;
-  const pesos = antiguo ? Object.fromEntries(Object.entries(resto.pesos).map(([id, p]) => [id, { ...p, rev }])) : resto.pesos;
-  return { ...resto, pesos, nom: plan.nom ?? plan.cli, rev, ...(ultimo.revisar && { revisar: ultimo.revisar }) };
-}
+// revisarDesde es de las dos ramas: está en libre/nucleo/edicion.js.
+export { revisarDesde };
 
 // Quita el borrador de un cliente. No muta; sin borrador devuelve el mismo editor.
 export function descartarBorrador(editor, id) {
-  if (!editor.borradores[id]) return editor;
+  if (!tiene(editor.borradores, id)) return editor;
   const { [id]: _, ...borradores } = editor.borradores;
   return { ...editor, borradores };
 }
@@ -139,10 +138,17 @@ export function borrarCliente(editor, id) {
 // ¿Es el cliente de este profesional? ver === "todos" lo ve todo; los clientes sin `pro` (de antes) son de todos.
 export const esDe = (cliente, uid, ver) => ver === "todos" || !cliente.pro || cliente.pro === uid;
 
+// El borrador como lo recibe generarPlan (almacen.paraGenerar, ADR 0077): con nombre del cliente. Los campos que
+// son solo del editor (pro) los deja fuera generarPlan (ADR 0080).
+export function paraGenerar(b) {
+  if (!b.cli?.trim()) throw new ErrorPlan("Falta el nombre del cliente");
+  return b;
+}
+
 // Guarda un plan generado: entra en «Mis planes» (sustituye el de su misma revisión), da de alta o renombra al
 // cliente y quita su borrador. Profesional del cliente nuevo (no va en el plan): la de su borrador, o `yo` (uid de la sesión).
 export function guardarGenerado(editor, plan, alta, yo) {
-  const pro = editor.borradores[plan.id]?.pro ?? yo;
+  const pro = (tiene(editor.borradores, plan.id) ? editor.borradores[plan.id].pro : undefined) ?? yo;
   const planes = [...editor.planes.filter(p => !(p.id === plan.id && p.rev === plan.rev)), plan];
   // El nombre, tal como lo recibe el cliente (cli) y por partes (un plan de antes de los apellidos: nom = cli).
   const nombre = c => { const { ape: _, ...r } = c; return { ...r, nom: plan.nom ?? plan.cli, ...(plan.ape && { ape: plan.ape }), cli: plan.cli }; };

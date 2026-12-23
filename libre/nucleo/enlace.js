@@ -1,6 +1,7 @@
 // Enlace del plan: deflate (zlib, con suma de comprobación) + base64url, detrás del #. Sin pantallas: funciona igual
 // en el navegador y en Node (CompressionStream, Response y btoa son globales en ambos).
-import { ErrorPlan, migrarPlan, completarBase, validarPlan } from "./formato.js?v=0.4.0";
+import { ErrorPlan, migrarPlan, completarBase, validarPlan, esObjeto, exigirIds, idsDePlan, exigirTipos, tiposDePlan } from "./formato.js?v=0.5.0";
+import { deBase } from "./biblioteca.js?v=0.5.0";
 
 const PREFIJO = "p1.";   // versión del formato del enlace
 
@@ -19,8 +20,8 @@ export function deBase64url(texto) {
 }
 
 // Codifica lo que recibe el cliente (planDelCliente): se le puede pasar el plan del editor.
-export async function aEnlace(plan) {
-  const json = new TextEncoder().encode(JSON.stringify(planDelCliente(plan)));
+export async function aEnlace(plan, opciones) {
+  const json = new TextEncoder().encode(JSON.stringify(planDelCliente(plan, opciones)));
   return PREFIJO + aBase64url(await transformar(json, new CompressionStream("deflate")));
 }
 
@@ -40,19 +41,32 @@ export async function deEnlace(texto) {
   }
   plan = migrarPlan(completarBase(plan));
   validarPlan(plan);
+  exigirIds(idsDePlan(plan), "Enlace incompleto");
+  exigirTipos(tiposDePlan(plan), "Enlace incompleto");
   return plan;
 }
 
 // Lo que recibe el cliente (enlace y archivo .plan): sin nombre y apellidos aparte, y con la nota general de cada
 // ejercicio delante de la del día, en el mismo recuadro. Un plan que no lleva nada de eso sale igual. No muta.
-// Las fichas de base siguen llevando n y reg (/code-review, 2026-12-09): la app instalada con la versión de antes
-// abre el primer enlace con su código viejo, que los necesita. Quitarlos cuando todas tengan completarBase.
-export function planDelCliente(plan) {
+// Las fichas de base van sin reg ni n (la app los completa con completarBase; n solo si es un nombre propio), salvo
+// con completo: Pro y Go los mandan porque una app de Go instalada con la versión de antes abre el primer enlace con
+// su código viejo, que los necesita (ADR 0052, 0078).
+export function planDelCliente(plan, { completo = false } = {}) {
   const { nom, ape, notas, ...resto } = plan;
+  if (!completo && esObjeto(resto.fichas)) resto.fichas = sinBase(resto.fichas);
   if (!notas) return resto;
   const ej = e => {
     const { nota: _, ...r } = e, nota = [notas[e.id], e.nota].filter(x => x?.trim()).join("\n");
     return nota ? { ...r, nota } : r;
   };
   return { ...resto, dias: plan.dias.map(d => ({ ...d, bloques: d.bloques.map(b => ({ ...b, ej: b.ej.map(ej) })) })) };
+}
+
+function sinBase(fichas) {
+  return Object.fromEntries(Object.entries(fichas).map(([id, f]) => {
+    const b = deBase(id);
+    if (!b || !esObjeto(f)) return [id, f];
+    const { n, reg: _, ...r } = f;
+    return [id, n === undefined || n === b.n ? r : { n, ...r }];
+  }));
 }

@@ -1,14 +1,14 @@
-import { clientesDePro, pasarClientes } from "./clientes.js?v=0.4.0";
-import { unir, esc, plural } from "../libre/comun/texto.js?v=0.4.0";
-import { formatear, fechaTs } from "../libre/comun/fechas.js?v=0.4.0";
-import { clave } from "./nube.js?v=0.4.0";
-import { nombresDeMiembros, miembros, codigos, invitar, anular, quitar, hacerAdmin, eliminarMiCuenta } from "./red.js?v=0.4.0";
-import { $, aviso, abrirDialogo, cerrarDialogo, A } from "../libre/editor/armazon.js?v=0.4.0";
-import { v } from "../libre/editor/estado.js?v=0.4.0";
+import { clientesDePro, pasarClientes } from "./clientes.js?v=0.5.0";
+import { unir, plural } from "../libre/comun/texto.js?v=0.5.0";
+import { html } from "../libre/comun/html.js?v=0.5.0";
+import { formatear, fechaTs } from "../libre/comun/fechas.js?v=0.5.0";
+import { nombresDeMiembros, miembros, codigos, invitar, anular, quitar, hacerAdmin, eliminarMiCuenta } from "./red.js?v=0.5.0";
+import { $, aviso, abrirDialogo, cerrarDialogo, A } from "../libre/editor/armazon.js?v=0.5.0";
+import { v } from "../libre/editor/estado.js?v=0.5.0";
 import { ed, ejerciciosPropios, guardar, leerLocal, mostrarAcceso, nube, olvidarNube, repintar, resumenEditor, sb,
-  sincronizacion, sincronizar } from "./sesion.js?v=0.4.0";
-import { errorDeRed, ponerError } from "./entrar.js?v=0.4.0";
-import { clientesConocidos } from "./planes.js?v=0.4.0";
+  sincronizacion, sincronizar } from "./sesion.js?v=0.5.0";
+import { errorDeRed, ponerError } from "./entrar.js?v=0.5.0";
+import { clientesConocidos } from "./planes.js?v=0.5.0";
 
 // ---------- Clínica ----------
 // Compañeras y, para la admin, códigos de invitación y quitar a alguien. v.clin: { miembros, codigos } o { error };
@@ -29,26 +29,26 @@ export function pantClinica() {
   const admin = nube.rol === "admin", c = v.clin, local = leerLocal();
   // Revisión de Iris: los caducados al final, atenuados y con «Borrar» («Anular» uno que ya no vale suena raro).
   const ahora = new Date().toISOString(), caducado = x => x.caduca < ahora;
-  const cods = () => [...c.codigos.filter(x => !caducado(x)), ...c.codigos.filter(caducado)].map(x => `<div class="cod${caducado(x) ? " caducado" : ""}"><code>${esc(x.codigo)}</code>
+  const cods = () => [...c.codigos.filter(x => !caducado(x)), ...c.codigos.filter(caducado)].map(x => html`<div class="cod${caducado(x) ? " caducado" : ""}"><code>${x.codigo}</code>
       <span class="note">${caducado(x) ? "caducado" : `sin usar · caduca el ${fechaTs(x.caduca)}`}</span>
-      <button class="btn alt sm" data-a="anular" data-cod="${esc(x.codigo)}" ${caducado(x) ? "data-caducado" : ""}>${caducado(x) ? "Borrar" : "Anular"}</button></div>`).join("");
-  const cuerpo = !c ? '<p class="note">Cargando…</p>'
-    : c.error ? `<p class="warn">No se ha podido cargar el equipo. Comprueba la conexión.</p>
+      <button class="btn alt sm" data-a="anular" data-cod="${x.codigo}" ${caducado(x) ? "data-caducado" : ""}>${caducado(x) ? "Borrar" : "Anular"}</button></div>`);
+  const cuerpo = !c ? html`<p class="note">Cargando…</p>`
+    : c.error ? html`<p class="warn">No se ha podido cargar el equipo. Comprueba la conexión.</p>
       <div class="btns"><button class="btn alt sm" data-a="ir" data-p="clinica">Reintentar</button></div>`
-    : `<div class="tw fisios"><table class="mp"><thead><tr><th>Miembro</th><th>Rol</th><th>Desde</th><th><span class="vh">Acciones</span></th></tr></thead><tbody>
-      ${c.miembros.map(m => `<tr><td><b>${esc(m.nombre)}</b>${m.usuario === nube.yo ? ' <span class="tag">· tú</span>' : ""}</td>
+    : html`<div class="tw fisios"><table class="mp"><thead><tr><th>Miembro</th><th>Rol</th><th>Desde</th><th><span class="vh">Acciones</span></th></tr></thead><tbody>
+      ${c.miembros.map(m => html`<tr><td><b>${m.nombre}</b>${m.usuario === nube.yo ? html` <span class="tag">· tú</span>` : ""}</td>
         <td>${m.rol === "admin" ? "Admin" : "Miembro"}</td><td>${fechaTs(m.alta)}</td>
-        <td class="a">${admin && m.usuario !== nube.yo ? botonesMiembro(m) : ""}</td></tr>`).join("")}
+        <td class="a">${admin && m.usuario !== nube.yo ? botonesMiembro(m) : ""}</td></tr>`)}
       </tbody></table></div>
-      ${admin ? `<h3 class="blk">Invitar a alguien</h3>
+      ${admin ? html`<h3 class="blk">Invitar a alguien</h3>
         <div class="cods"><p class="note">Se lo pasas en persona o por WhatsApp y con él crea su cuenta. Sirve una vez y caduca a los 7 días.</p>
         <div class="btns"><button class="btn sm" data-a="invitar">Crear código</button></div>${cods()}</div>`
-        : '<p class="note" style="margin-top:8px">Solo quien administra el equipo invita a otras personas.</p>'}
-      ${tuCuenta('<h3 class="blk">Tu cuenta</h3>')}`;
-  return `<div class="ph"><div><h2>Equipo · ${esc(nube.nombreClinica)}</h2>
+        : html`<p class="note" style="margin-top:8px">Solo quien administra el equipo invita a otras personas.</p>`}
+      ${tuCuenta(html`<h3 class="blk">Tu cuenta</h3>`)}`;
+  return html`<div class="ph"><div><h2>Equipo · ${nube.nombreClinica}</h2>
       <p class="note">Todo el equipo ve y edita los mismos ejercicios, pautas y planes.</p></div></div>
     ${cuerpo}
-    ${local ? `<h3 class="blk">Datos de este navegador</h3>
+    ${local ? html`<h3 class="blk">Datos de este navegador</h3>
       <div class="banner local"><span>Este navegador tiene ${resumenEditor(local)} de antes de entrar con tu cuenta.</span>
       <button class="btn sm" data-a="subirLocal">Subir al equipo</button></div>` : ""}`;
 }
@@ -66,11 +66,11 @@ A.invitar = async b => {
   url.hash = `codigo=${encodeURIComponent(cod)}`;
   caduca.setDate(caduca.getDate() + 7);
   const texto = `Únete al equipo en el editor de planes: ${url}\nCódigo: ${cod} (caduca el ${formatear(caduca)})`;
-  abrirDialogo(`<h3>Invitar al equipo</h3><p class="codigo">${esc(cod)}</p>
-    <div class="f"><p class="note">Enlace:</p><div class="link">${esc(url)}</div></div>
+  abrirDialogo(html`<h3>Invitar al equipo</h3><p class="codigo">${cod}</p>
+    <div class="f"><p class="note">Enlace:</p><div class="link">${url}</div></div>
     <p>Pásaselo en persona o por WhatsApp: con él crea su cuenta en el editor. Sirve una vez y caduca el ${formatear(caduca)} (a los 7 días).</p>
-    <div class="btns">${navigator.share ? `<button class="btn" data-a="compartirCodigo" data-texto="${esc(texto)}">Compartir</button>` : ""}
-    <button class="btn${navigator.share ? " alt" : ""}" data-a="copiarCodigo" data-texto="${esc(texto)}">Copiar</button>
+    <div class="btns">${navigator.share ? html`<button class="btn" data-a="compartirCodigo" data-texto="${texto}">Compartir</button>` : ""}
+    <button class="btn${navigator.share ? " alt" : ""}" data-a="copiarCodigo" data-texto="${texto}">Copiar</button>
     <button class="btn alt" data-a="cerrar">Cerrar</button></div>`);
   cargarClinica();
 };
@@ -87,14 +87,14 @@ A.anular = async b => {
   cargarClinica();
 };
 // Lo que la admin puede hacer con otra persona del equipo (PC y móvil).
-export const botonesMiembro = m => (m.rol === "admin" ? "" : `<button class="btn alt sm" data-a="hacerAdmin" data-u="${m.usuario}">Hacer admin</button> `)
-  + `<button class="btn alt sm" data-a="quitar" data-u="${m.usuario}">Quitar</button>`;
+export const botonesMiembro = m => html`${m.rol === "admin" ? "" : html`<button class="btn alt sm" data-a="hacerAdmin" data-u="${m.usuario}">Hacer admin</button> `
+  }<button class="btn alt sm" data-a="quitar" data-u="${m.usuario}">Quitar</button>`;
 // Hacer admin a otra persona (Basti, 2026-12-16: para que la única admin pueda irse). Desde el editor no se deshace:
 // se dice antes.
 const miembroDe = u => v.clin.miembros.find(x => x.usuario === u);
 A.hacerAdmin = b => {
   const m = miembroDe(b.dataset.u);
-  abrirDialogo(`<h3>¿Hacer admin a ${esc(m.nombre)}?</h3>
+  abrirDialogo(html`<h3>¿Hacer admin a ${m.nombre}?</h3>
     <p>Podrá invitar y quitar a otras personas del equipo, también a ti. Desde el editor no se puede deshacer.</p>
     <div class="btns"><button class="btn alt" data-a="cerrar">Cancelar</button>
     <button class="btn" data-a="hacerAdminSi" data-u="${m.usuario}">Hacer admin</button></div>`);
@@ -112,9 +112,9 @@ A.hacerAdminSi = async b => {
 };
 A.quitar = b => {
   const m = miembroDe(b.dataset.u);
-  abrirDialogo(`<h3>¿Quitar a ${esc(m.nombre)}?</h3>
+  abrirDialogo(html`<h3>¿Quitar a ${m.nombre}?</h3>
     <p>Deja de ver y editar los datos del equipo al momento. Lo que ha hecho se queda, y sus clientes pasan a «sin asignar».</p>
-    <p class="note">Para que vuelva, crea un código nuevo.</p>
+    <p class="note">Se anulan todos los códigos de invitación sin usar. Para que vuelva, crea uno nuevo.</p>
     <div class="btns"><button class="btn alt" data-a="cerrar">Cancelar</button>
     <button class="btn peligro" data-a="quitarSi" data-u="${m.usuario}">Quitar</button></div>`);
 };
@@ -136,19 +136,19 @@ A.quitarSi = async b => {
 // ---------- Eliminar mi cuenta (maqueta de Iris, cuenta/ B1-B5) ----------
 // Al final de Equipo, no junto a «Salir». Qué diálogo sale lo decide el editor con los miembros que ya tiene; quien
 // manda es eliminar_mi_cuenta (supabase/esquema.sql). `cabecera`: el título del bloque (h3 en el PC, m-grp en el móvil).
-export const tuCuenta = cabecera => `${cabecera}<div class="tucuenta">${nube.correo ? `<span>Entras con <b>${esc(nube.correo)}</b></span>` : ""}
+export const tuCuenta = cabecera => html`${cabecera}<div class="tucuenta">${nube.correo ? html`<span>Entras con <b>${nube.correo}</b></span>` : ""}
   <button class="btn peligro sm" data-a="eliminarCuenta">Eliminar mi cuenta</button></div>`;
 
-const campoClave = `<p class="warn" id="b-error" role="alert" hidden></p>
+const campoClave = html`<p class="warn" id="b-error" role="alert" hidden></p>
   <div class="f"><label for="b-clave">Tu contraseña</label><input class="inp" id="b-clave" type="password" autocomplete="current-password"></div>`;
-const botonesB = (texto, ...extra) => `<div class="btns"><button class="btn alt" data-a="cerrar">Cancelar</button>
-  <button class="btn peligro" data-a="eliminarSi" ${extra.join(" ")}>${texto}</button></div>`;
+const botonesB = texto => html`<div class="btns"><button class="btn alt" data-a="cerrar">Cancelar</button>
+  <button class="btn peligro" data-a="eliminarSi">${texto}</button></div>`;
 
 const otrasMiembros = () => v.clin.miembros.filter(m => m.usuario !== nube.yo);
 A.eliminarCuenta = () => {
   const otras = otrasMiembros();
-  if (!otras.length) return abrirDialogo(`<h3>¿Eliminar tu cuenta y el equipo?</h3>
-    <p>Eres la única persona de <b>${esc(nube.nombreClinica)}</b>, así que se borra también el equipo${loQueTiene()}. No se puede deshacer.</p>
+  if (!otras.length) return abrirDialogo(html`<h3>¿Eliminar tu cuenta y el equipo?</h3>
+    <p>Eres la única persona de <b>${nube.nombreClinica}</b>, así que se borra también el equipo${loQueTiene()}. No se puede deshacer.</p>
     <p class="note"><button type="button" class="lnk" data-a="descargarCopia">Descargar antes una copia del equipo</button></p>
     ${campoClave}${botonesB("Eliminar cuenta y equipo")}`);
   if (nube.rol === "admin" && !otras.some(m => m.rol === "admin")) return dialogoUnicaAdmin(otras.length);
@@ -163,30 +163,30 @@ function loQueTiene() {
   return partes.length ? ` con sus ${unir(partes)}` : "";
 }
 function dialogoUnicaAdmin(n) {
-  abrirDialogo(`<h3>Antes, alguien más tiene que administrar el equipo</h3>
-    <p>Solo tú administras <b>${esc(nube.nombreClinica)}</b> y hay ${plural(n, "persona más", "personas más")}. Sin nadie que lo administre, no se podría invitar ni quitar a nadie.</p>
+  abrirDialogo(html`<h3>Antes, alguien más tiene que administrar el equipo</h3>
+    <p>Solo tú administras <b>${nube.nombreClinica}</b> y hay ${plural(n, "persona más", "personas más")}. Sin nadie que lo administre, no se podría invitar ni quitar a nadie.</p>
     <p>En la lista del equipo, pulsa «Hacer admin» junto a quien vaya a administrarlo, y luego vuelve a «Eliminar mi cuenta».</p>
     <div class="btns"><button class="btn" data-a="cerrar">Entendido</button></div>`);
 }
 // B2 (con clientes suyos: ofrece pasarlos antes) o B2c (sin clientes suyos). `pasados`: el aviso de después de pasarlos.
 function dialogoEliminar(pasados = "") {
   const n = clientesDePro(ed, nube.yo).length, otras = otrasMiembros();
-  const correo = `<b>${esc(nube.correo ?? "")}</b>`, una = otras.length === 1 ? otras[0] : null;
-  abrirDialogo(`<h3>¿Eliminar tu cuenta?</h3>
-    ${pasados ? `<div class="pasar" role="status"><p>${pasados}</p></div>` : ""}
-    ${n ? `<p>Dejarás de poder entrar con ${correo} y <b>se ${n === 1 ? "borra tu cliente" : `borran tus ${n} clientes`}</b>, con sus planes y borradores. No se puede deshacer.</p>
+  const correo = html`<b>${nube.correo}</b>`, una = otras.length === 1 ? otras[0] : null;
+  abrirDialogo(html`<h3>¿Eliminar tu cuenta?</h3>
+    ${pasados ? html`<div class="pasar" role="status"><p>${pasados}</p></div>` : ""}
+    ${n ? html`<p>Dejarás de poder entrar con ${correo} y <b>se ${n === 1 ? "borra tu cliente" : `borran tus ${n} clientes`}</b>, con sus planes y borradores. No se puede deshacer.</p>
       <div class="pasar"><p>Si alguien del equipo va a seguir con ${n === 1 ? "él" : "ellos"}, ${n === 1 ? "pásaselo" : "pásaselos"} antes:</p>
-        <div class="fila">${una ? "" : `<select class="inp" id="b-a" aria-label="Pasar tus clientes a">${otras.map(m => `<option value="${m.usuario}">${esc(m.nombre)}</option>`).join("")}</select>`}
-        <button type="button" class="btn alt" data-a="pasarMios" ${una ? `data-u="${una.usuario}"` : ""}>${n === 1 ? "Pasarlo" : `Pasar los ${n}`}${una ? ` a ${esc(una.nombre)}` : ""}</button></div></div>
+        <div class="fila">${una ? "" : html`<select class="inp" id="b-a" aria-label="Pasar tus clientes a">${otras.map(m => html`<option value="${m.usuario}">${m.nombre}</option>`)}</select>`}
+        <button type="button" class="btn alt" data-a="pasarMios" ${una ? html`data-u="${una.usuario}"` : ""}>${n === 1 ? "Pasarlo" : `Pasar los ${n}`}${una ? ` a ${una.nombre}` : ""}</button></div></div>
       <p class="note">Los ejercicios, las pautas y los clientes sin asignar son del equipo y se quedan.</p>`
-    : `<p>Dejarás de poder entrar con ${correo}. Los ejercicios, las pautas y los clientes son del equipo y se quedan.</p>`}
+    : html`<p>Dejarás de poder entrar con ${correo}. Los ejercicios, las pautas y los clientes son del equipo y se quedan.</p>`}
     ${campoClave}${botonesB(n ? "Eliminar cuenta y clientes" : "Eliminar mi cuenta")}`);
 }
 A.pasarMios = b => {
   const u = b.dataset.u ?? $("b-a").value, ids = clientesDePro(ed, nube.yo);
   guardar(pasarClientes(ed, ids, u));
-  const quien = `<b>${esc(miembroDe(u)?.nombre ?? "")}</b>`;
-  dialogoEliminar(ids.length === 1 ? `Tu cliente es ahora de ${quien}.` : `Tus ${ids.length} clientes son ahora de ${quien}.`);
+  const quien = html`<b>${miembroDe(u)?.nombre}</b>`;
+  dialogoEliminar(ids.length === 1 ? html`Tu cliente es ahora de ${quien}.` : html`Tus ${ids.length} clientes son ahora de ${quien}.`);
 };
 
 A.eliminarSi = async b => {

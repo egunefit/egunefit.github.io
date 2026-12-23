@@ -1,11 +1,11 @@
-import { ErrorPlan } from "../libre/nucleo/formato.js?v=0.4.0";
-import { exportarEditor, leerEditor, migrarEditor } from "./clientes.js?v=0.4.0";
-import { esc } from "../libre/comun/texto.js?v=0.4.0";
-import { esBase } from "../libre/nucleo/biblioteca.js?v=0.4.0";
-import { idsAlSubir, cambiarIds, juntar } from "./nube.js?v=0.4.0";
-import { reservarFichas } from "./red.js?v=0.4.0";
-import { $, hoy, fecha, diasDesde, pintar, aviso, abrirDialogo, cerrarDialogo, A, descargar } from "../libre/editor/armazon.js?v=0.4.0";
-import { CLAVE, ed, guardar, leerLocal, nube, repintar, resumenEditor, sb } from "./sesion.js?v=0.4.0";
+import { ErrorPlan } from "../libre/nucleo/formato.js?v=0.5.0";
+import { exportarEditor, leerEditor, migrarEditor } from "./clientes.js?v=0.5.0";
+import { html } from "../libre/comun/html.js?v=0.5.0";
+import { esBase } from "../libre/nucleo/biblioteca.js?v=0.5.0";
+import { idsAlSubir, cambiarIds, juntar } from "./nube.js?v=0.5.0";
+import { reservarFichas } from "./red.js?v=0.5.0";
+import { $, hoy, fecha, diasDesde, pintar, aviso, abrirDialogo, cerrarDialogo, A, descargar } from "../libre/editor/armazon.js?v=0.5.0";
+import { CLAVE, ed, guardar, leerLocal, nube, repintar, resumenEditor, sb } from "./sesion.js?v=0.5.0";
 
 // ---------- Copia del editor ----------
 
@@ -17,11 +17,11 @@ export function textoCopia() {
   return `Última copia: ${n === 0 ? "hoy" : n === 1 ? "ayer" : `hace ${n} días`}`;
 }
 // La copia es de cada navegador (`ultimaCopia` no es una fila): el aviso le sale a cada fisio.
-export const bannerCopia = () => `<div class="banner"><span><b>Haz una copia del equipo.</b> Descárgala cada semana y guárdala en tu nube o en un pendrive.</span>
+export const bannerCopia = () => html`<div class="banner"><span><b>Haz una copia del equipo.</b> Descárgala cada semana y guárdala en tu nube o en un pendrive.</span>
   <button class="btn sm" data-a="descargarCopia">Descargar copia</button></div>`;
 
-A.copia = () => abrirDialogo(`<h3>Copia del equipo</h3>
-  <p>Biblioteca, pautas y planes están guardados en la nube de ${esc(nube.nombreClinica)}. Una copia del equipo en archivo los protege si algo falla.</p>
+A.copia = () => abrirDialogo(html`<h3>Copia del equipo</h3>
+  <p>Biblioteca, pautas y planes están guardados en la nube de ${nube.nombreClinica}. Una copia del equipo en archivo los protege si algo falla.</p>
   <p class="note">${textoCopia()}. El equipo tiene ${resumenEditor(ed)}.</p>
   <div class="btns"><button class="btn" data-a="descargarCopia">Descargar copia</button>
   <button class="btn alt" data-a="cerrar">Cerrar</button></div>
@@ -44,14 +44,14 @@ $("archivo").onchange = async ev => {
     leido = leerEditor(await f.text());
   } catch (e) {
     if (!(e instanceof ErrorPlan)) throw e;
-    return abrirDialogo(`<h3>No es una copia</h3>
-      <p>«${esc(f.name)}» no es una copia del equipo (o del editor de antes) o está dañada. No se ha cambiado nada.</p>
+    return abrirDialogo(html`<h3>No es una copia</h3>
+      <p>«${f.name}» no es una copia del equipo (o del editor de antes) o está dañada. No se ha cambiado nada.</p>
       <div class="btns"><button class="btn" data-a="cerrar">Entendido</button></div>`);
   }
   // En la nube no sustituye nada (borraría lo de las compañeras): se añade a la clínica.
-  abrirDialogo(`<h3>¿Subir esta copia al equipo?</h3>
+  abrirDialogo(html`<h3>¿Subir esta copia al equipo?</h3>
     <p>La copia${leido.fecha ? ` del ${fecha(leido.fecha)}` : ""} tiene ${resumenEditor(leido.editor)}.</p>
-    <p>Se añade a lo que ya tiene ${esc(nube.nombreClinica)}: no se borra ni se cambia nada.</p>
+    <p>Se añade a lo que ya tiene ${nube.nombreClinica}: no se borra ni se cambia nada.</p>
     <p class="note">Si ya la habías subido, sus ejercicios saldrían repetidos.</p>
     <div class="btns"><button class="btn" data-a="importarSi">Subir al equipo</button>
     <button class="btn alt" data-a="cerrar">Cancelar</button></div>`);
