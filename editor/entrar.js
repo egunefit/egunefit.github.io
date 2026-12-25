@@ -1,11 +1,11 @@
 import { TOPES } from "../libre/nucleo/formato.js?v=0.9.2";
 import { plural } from "../libre/comun/texto.js?v=0.9.2";
 import { html } from "../libre/comun/html.js?v=0.9.2";
-import { unirme } from "./red.js?v=0.6.0";
+import { unirme } from "./red.js?v=0.6.1";
 import { $, aviso, abrirDialogo, A } from "../libre/editor/armazon.js?v=0.9.2";
 import { v } from "../libre/editor/estado.js?v=0.9.2";
 import { SESION_CERRADA, codigoUrl, conectar, mostrarAcceso, nube, olvidarNube, recuperacion, sb, sincronizacion,
-  sincronizar } from "./sesion.js?v=0.6.0";
+  sincronizar } from "./sesion.js?v=0.6.1";
 
 // ---------- Entrar ----------
 // Correo y contraseña. La cuenta se crea con el código de invitación de la clínica (sin confirmar el correo: el

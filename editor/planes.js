@@ -1,19 +1,19 @@
 import { TOPES, conNumeroLargo } from "../libre/nucleo/formato.js?v=0.9.2";
-import { borradorNuevo, ultimoPlan, revisarDesde, descartarBorrador, esDe, pasarClientes, borrarCliente } from "./clientes.js?v=0.6.0";
+import { borradorNuevo, ultimoPlan, revisarDesde, descartarBorrador, esDe, pasarClientes, borrarCliente } from "./clientes.js?v=0.6.1";
 import { nuevoId, nombreCompleto, cambiarNombre, nombreDe, sinFechaRara } from "../libre/nucleo/edicion.js?v=0.9.2";
 import { aEnlace } from "../libre/nucleo/enlace.js?v=0.9.2";
-import { cifrar, aCorto } from "../app/corto.js?v=0.6.0";
+import { cifrar, aCorto } from "../app/corto.js?v=0.6.1";
 import { normal, largo, plural } from "../libre/comun/texto.js?v=0.9.2";
 import { html, pon } from "../libre/comun/html.js?v=0.9.2";
 import { deIso } from "../libre/comun/fechas.js?v=0.9.2";
-import { guardarEnlace } from "./red.js?v=0.6.0";
+import { guardarEnlace } from "./red.js?v=0.6.1";
 import { $, capa, dlg, MOVIL, hoy, fecha, pintar, aviso, abrirDialogo, cerrarDialogo, A, C, nada } from "../libre/editor/armazon.js?v=0.9.2";
 import { v } from "../libre/editor/estado.js?v=0.9.2";
 import { notaPlan, diaNuevo, selectRevisar, filaPauta } from "../libre/editor/plan.js?v=0.9.2";
 import { APP_URL, NO_VISTA, mostrarGenerado } from "../libre/editor/generar.js?v=0.9.2";
 import { buscable } from "../libre/editor/movil.js?v=0.9.2";
-import { borradorGuardado, clienteBorrado, ed, guardar, nube, sincronizar, vigente } from "./sesion.js?v=0.6.0";
-import { bannerCopia, copiaVieja } from "./copia.js?v=0.6.0";
+import { borradorGuardado, clienteBorrado, ed, guardar, nube, sincronizar, vigente } from "./sesion.js?v=0.6.1";
+import { bannerCopia, copiaVieja } from "./copia.js?v=0.6.1";
 
 export const CLAVE_VER = "plan-entreno-editor-ver";
 const formatoCorto = new Intl.DateTimeFormat("es-ES", { day: "numeric", month: "short" });

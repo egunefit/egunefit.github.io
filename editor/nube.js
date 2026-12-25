@@ -2,7 +2,7 @@
 // la parte que habla con Supabase (red.js) y el editor usan esto para saber qué subir, qué aplicar de lo que baja y
 // qué choca con un cambio propio sin subir.
 import { esObjeto, tiene } from "../libre/nucleo/formato.js?v=0.9.2";
-import { editorVacio, migrarEditor } from "./clientes.js?v=0.6.0";
+import { editorVacio, migrarEditor } from "./clientes.js?v=0.6.1";
 import { esBase } from "../libre/nucleo/biblioteca.js?v=0.9.2";
 
 // Dónde vive cada tipo en el editor: en un objeto por id (mapa) o en una lista (con cómo se saca su id).

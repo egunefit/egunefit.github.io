@@ -5,12 +5,12 @@ import { nuevoId, nombreCompleto, nombreDe } from "../libre/nucleo/edicion.js?v=
 import { normal, largo } from "../libre/comun/texto.js?v=0.9.2";
 import { html, pon } from "../libre/comun/html.js?v=0.9.2";
 import { enSemanas, fechaTs } from "../libre/comun/fechas.js?v=0.9.2";
-import { borradorGuardado, ed, nube } from "./sesion.js?v=0.6.0";
-import { textoCopia } from "./copia.js?v=0.6.0";
+import { borradorGuardado, ed, nube } from "./sesion.js?v=0.6.1";
+import { textoCopia } from "./copia.js?v=0.6.1";
 import { segVerPro, clientesConocidos, abrirCliente, empezar, conPautas, mando, otrasPro, nombreDePro, susCosas,
-  borradorDe, clientes, corta, porApellido, porFecha, fichaDe, renombrar, ponerRevisar, pendientesMios, noSeReenvia } from "./planes.js?v=0.6.0";
-import { cargarClinica, tuCuenta, botonesMiembro } from "./equipo.js?v=0.6.0";
-import { segTema } from "./apariencia.js?v=0.6.0";
+  borradorDe, clientes, corta, porApellido, porFecha, fichaDe, renombrar, ponerRevisar, pendientesMios, noSeReenvia } from "./planes.js?v=0.6.1";
+import { cargarClinica, tuCuenta, botonesMiembro } from "./equipo.js?v=0.6.1";
+import { segTema } from "./apariencia.js?v=0.6.1";
 import { $, diasDesde, aviso, abrirDialogo, cerrarDialogo, pintar, A, C, apilar } from "../libre/editor/armazon.js?v=0.9.2";
 import { v } from "../libre/editor/estado.js?v=0.9.2";
 import { SEMANAS } from "../libre/editor/plan.js?v=0.9.2";

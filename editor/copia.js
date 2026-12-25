@@ -1,11 +1,11 @@
 import { ErrorPlan } from "../libre/nucleo/formato.js?v=0.9.2";
-import { exportarEditor, leerEditor, migrarEditor } from "./clientes.js?v=0.6.0";
+import { exportarEditor, leerEditor, migrarEditor } from "./clientes.js?v=0.6.1";
 import { html } from "../libre/comun/html.js?v=0.9.2";
 import { esBase } from "../libre/nucleo/biblioteca.js?v=0.9.2";
-import { idsAlSubir, cambiarIds, juntar } from "./nube.js?v=0.6.0";
-import { reservarFichas } from "./red.js?v=0.6.0";
+import { idsAlSubir, cambiarIds, juntar } from "./nube.js?v=0.6.1";
+import { reservarFichas } from "./red.js?v=0.6.1";
 import { $, hoy, fecha, diasDesde, pintar, aviso, abrirDialogo, cerrarDialogo, A, descargar } from "../libre/editor/armazon.js?v=0.9.2";
-import { CLAVE, ed, guardar, leerLocal, nube, repintar, resumenEditor, sb } from "./sesion.js?v=0.6.0";
+import { CLAVE, ed, guardar, leerLocal, nube, repintar, resumenEditor, sb } from "./sesion.js?v=0.6.1";
 
 // ---------- Copia del editor ----------
 
