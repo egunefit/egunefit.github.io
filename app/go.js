@@ -1,14 +1,18 @@
 // App de los clientes de la clínica (Go). Aquí va lo que no es abierto (nombre, logo, contacto, enlace corto en
 // Supabase con su pantalla E6 y texto de privacidad; ADR 0074); el resto está en libre/app/. El prefijo de las claves
 // lo pone index.html (data-claves).
-import { arrancar, pintar, hayPlan, volverAlPlan } from "../libre/app/app.js?v=0.5.0";
-import { deCorto, descifrar } from "./corto.js?v=0.5.0";
-import { SUPABASE_URL, SUPABASE_CLAVE } from "./config.js?v=0.5.0";
-import { html } from "../libre/comun/html.js?v=0.5.0";
+import { arrancar, pintar, hayPlan, volverAlPlan } from "../libre/app/app.js?v=0.9.2";
+import { deCorto, descifrar } from "./corto.js?v=0.6.0";
+import { SUPABASE_URL, SUPABASE_CLAVE } from "./config.js?v=0.6.0";
+import { html } from "../libre/comun/html.js?v=0.9.2";
 
-// Logo de las pantallas de llegada: el glifo de la marca (Iris, 008-pwa-entreno/logo/v01-iconos/app/glifo.svg).
-const LOGO = html`<div class="logo" aria-hidden="true"><svg viewBox="18 18 64 64">
-  <path d="M38 26 H26 V74 H38 M62 26 H74 V74 H62" fill="none" stroke="#e8efe9" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+const VERSION = "0.6.0";   // la de Pro y Go, con SemVer: npm run version X. La de libre/ es otra (ADR 0107)
+
+// Logo de las pantallas de llegada: el símbolo de Go con su propio fondo, que no cambia con el tema (el --accent de
+// .logo, sí). De Iris, 008-pwa-entreno/logo/v02-go-g/simbolo.svg.
+const LOGO = html`<div class="logo" style="background:none" aria-hidden="true"><svg viewBox="0 0 100 100" style="width:58px;height:58px">
+  <rect width="100" height="100" rx="22" fill="#0d6b5b"/>
+  <path d="M64.3 27.1 A27 27 0 1 0 77 50 H69" fill="none" stroke="#e8efe9" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
   <circle cx="50" cy="50" r="10" fill="#f2b705"/></svg></div>`;
 
 // ---------- Enlace corto: el plan cifrado está en Supabase (abrir_enlace, sin sesión) ----------
@@ -44,7 +48,7 @@ function pantallaSinCorto(motivo, otra) {
 
 const noAbre = (e, otra) => e instanceof SinCorto && (pantallaSinCorto(e.message, otra), true);
 
-arrancar({ nombre: "EguneFit", logo: LOGO, corto, noAbre,
+arrancar({ nombre: "EguneFit", version: VERSION, sw: "sw.js", logo: LOGO, corto, noAbre,
   llegada: html`<p>Te lo envían como un enlace por WhatsApp o correo.</p>
     <div class="steps">
       <div><span>En el chat, mantén pulsado el enlace y elige <b>Copiar</b>.</span></div>

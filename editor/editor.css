@@ -98,6 +98,10 @@ table.mp{width:100%;min-width:640px;border-collapse:collapse;font-size:14px}
 @media (max-width:900px){
   .side .yo{border-top:0}
 }
+/* En dos columnas, el menú se queda a la altura de la ventana: su pie (Apariencia, Copia, Salir) siempre a mano */
+@media (min-width:901px){
+  .side{position:sticky;top:0;height:100dvh;overflow-y:auto;align-self:start}
+}
 @media (pointer:coarse){
   .side .copia{min-height:44px}
   .side .yo{align-items:center}
@@ -113,6 +117,11 @@ table.mp{width:100%;min-width:640px;border-collapse:collapse;font-size:14px}
 .seg{display:inline-flex;flex:none;border:1.5px solid var(--accent);border-radius:20px;overflow:hidden}
 .seg button{border:0;background:transparent;color:var(--accent);font-size:13px;font-weight:600;padding:3px 12px;cursor:pointer}
 .seg button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
+.seg button:focus-visible{outline-color:currentColor;outline-offset:-5px}   /* por dentro: overflow:hidden recorta el de fuera */
+/* Apariencia, en el pie del menú: los tres a lo ancho */
+.apar{display:grid;gap:6px;padding:8px;font-size:14px}
+.seg.tema button{flex:1;padding:3px 6px}
+@media (pointer:coarse){.apar .seg button{min-height:44px}}
 .mp td small .btn.sm{margin-left:4px;min-height:26px;padding:0 8px;font-size:12px}
 .hf{display:flex;gap:6px;align-items:center}
 .hf .li{flex:1;min-width:0}

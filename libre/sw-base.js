@@ -1,12 +1,12 @@
-// Lógica común del service worker de la app del cliente (que abra sin cobertura). Cada app la carga con importScripts,
-// después de su prefijo CACHE (Go «app-», Libre «libre-»: distintos, para que una no borre la otra en el mismo origen)
-// y de su lista ARCHIVOS (Go: app/archivos.js), relativa a su sw.js.
+// Lógica común del service worker (que abra sin cobertura). Cada app la carga con importScripts, después de su prefijo
+// CACHE (Libre, «libre-»; cada app uno distinto, para que una no borre la otra en el mismo origen) y de su lista
+// ARCHIVOS, relativa a su sw.js. En Libre, «la app» son la de entrenar y el editor.
 // Sirve siempre lo guardado (al momento, con o sin red) y, en cada apertura, baja todos los archivos a una caché nueva:
-// si llegan todos, esa caché se usa desde la siguiente apertura, para no mezclar un app.js nuevo con un corto.js
+// si llegan todos, esa caché se usa desde la siguiente apertura, para no mezclar un app.js nuevo con otro módulo
 // viejo. Esto supone que todo el JS se carga al abrir: la caché en uso cambia con cualquier apertura (otra pestaña) o
 // si el navegador reinicia el service worker, así que un import() que llegue tarde podría venir de otra versión.
-// Solo las páginas de la app usan lo guardado: la vista previa (?vista) va primero a la red, porque tiene que ver lo
-// publicado, y el editor (importa libre/nucleo/) y lo demás (YouTube) van a la red.
+// Solo las páginas de la lista usan lo guardado: la vista previa (?vista) va primero a la red, porque tiene que ver lo
+// publicado, y las demás páginas (un editor que no esté en la lista) y lo de fuera (YouTube) van a la red.
 const URLS = ARCHIVOS.map(a => new URL(a, location).href);
 const LISTO = new URL("listo", location).href;   // marca de caché completa: se escribe la última
 
@@ -71,6 +71,6 @@ self.addEventListener("fetch", e => {
   }
   e.respondWith(self.clients.get(e.clientId).then(c =>
     !c ? guardado(e.request, url)
-    : !guardable(c.url) ? fetch(e.request)   // la pide una página que no es de la app (el editor)
+    : !guardable(c.url) ? fetch(e.request)   // la pide una página que no está en la lista
     : esVista(c.url) ? redPrimero(e.request, url) : guardado(e.request, url)));
 });

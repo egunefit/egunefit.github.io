@@ -1,24 +1,24 @@
-// Biblioteca del editor (F1 en el PC): lista, filtros por zona y ficha de cada ejercicio. Lee y guarda por el
-// almacén (estado.js). Lo del Excel es de Pro: pantBiblioteca(extra) pinta sus botones.
-import { TOPES, DESCANSO } from "../nucleo/formato.js?v=0.5.0";
-import { ZONAS, SIN_ZONA, REG_DE_ZONA, deBase, REG_HOJA, MAX_REPS, MAX_VIDEO } from "../nucleo/biblioteca.js?v=0.5.0";
-import { idYouTube } from "../nucleo/edicion.js?v=0.5.0";
-import { normal, plural } from "../comun/texto.js?v=0.5.0";
-import { html, pon } from "../comun/html.js?v=0.5.0";
+// Biblioteca del editor en el PC: lista, filtros por zona y ficha de cada ejercicio. Lee y guarda por el almacén
+// (estado.js).
+import { TOPES, DESCANSO } from "../nucleo/formato.js?v=0.9.2";
+import { ZONAS, SIN_ZONA, REG_DE_ZONA, deBase, REG_HOJA, MAX_REPS, MAX_VIDEO } from "../nucleo/biblioteca.js?v=0.9.2";
+import { idYouTube } from "../nucleo/edicion.js?v=0.9.2";
+import { normal, plural } from "../comun/texto.js?v=0.9.2";
+import { html, pon } from "../comun/html.js?v=0.9.2";
 import { $, entero, porNombre, nombreFicha, pintar, aviso, abrirDialogo, cerrarDialogo, contador, actualizarContador, A,
-  C } from "./armazon.js?v=0.5.0";
-import { v, almacen, bib, textos } from "./estado.js?v=0.5.0";
+  C } from "./armazon.js?v=0.9.2";
+import { v, almacen, bib, textos } from "./estado.js?v=0.9.2";
 
-// ---------- F1 · Biblioteca ----------
+// ---------- Biblioteca ----------
 
 export const fichasVivas = () => Object.entries(bib()).filter(([, f]) => !f.archivada).sort(porNombre);
-// De base ocultos por la clínica (no los tapados por una propia con su nombre): «Ocultos (N)» al final de la lista.
+// De base ocultos a mano (no los tapados por una propia con su nombre): «Ocultos (N)» al final de la lista.
 export const fichasOcultas = () => Object.entries(bib()).filter(([, f]) => f.oculta).sort(porNombre);
 export const seVe = f => f && (!f.archivada || f.oculta);   // se puede abrir su ficha
 export const coincide = (f, texto) => normal(f.n).includes(normal(texto));
 export const miniatura = (f, clase = "thumb") => html`<span class="${clase}${f.vid ? " v" : ""}" aria-hidden="true">${f.vid ? "▶" : f.reg === "chk" ? "✓" : "—"}</span>`;
 
-// extra: botones de quien monta el editor, antes de «+ Ejercicio nuevo» (Pro: los del Excel).
+// extra: botones de quien monta el editor, antes de «+ Ejercicio nuevo».
 export function pantBiblioteca(extra = "") {
   const vivas = fichasVivas();
   if (v.sel !== "" && !seVe(bib()[v.sel])) v.sel = vivas[0]?.[0] ?? null;   // "": cerrada por el buscador
@@ -46,7 +46,7 @@ export function pantBiblioteca(extra = "") {
 
 // Chips de zona para filtrar: «Todos» y las zonas con ejercicios en la biblioteca, en el orden de ZONAS, con «Sin
 // zona» al final (los de la biblioteca y los del panel de añadir). Sin orden por cuántos, como en el móvil: en el PC
-// caben todas y no se mueven. En la biblioteca (contar), con cuántos halla el buscador en cada una (Iris, 2026-12-09),
+// caben todas y no se mueven. En la biblioteca (contar), con cuántos halla el buscador en cada una,
 // que pone filtrarLista.
 export function chipsZona(accion, actual, contar) {
   const hay = new Set(fichasVivas().map(([, f]) => claveZona(f)));
@@ -81,7 +81,7 @@ export function filtrarLista() {
 }
 // Si el buscador o la zona esconden la ficha abierta, se cierra sin repintar (ya está guardada; no vuelve a abrirse
 // sola al borrar la búsqueda). Solo aquí y no en filtrarLista, que también corre al repintar: cambiar la zona o el
-// nombre de la ficha abierta no la cierra. Los ocultos no se filtran (Iris y Basti, 2026-12-13).
+// nombre de la ficha abierta no la cierra. Los ocultos no se filtran.
 function cerrarFichaEscondida() {
   const li = v.sel && document.querySelector(`#items > .li[data-id="${CSS.escape(v.sel)}"]`);
   if (!li?.hidden) return;
@@ -109,7 +109,7 @@ export function formFicha(id) {
   const f = bib()[id], def = f.def ?? {};
   const alt = (f.alt ?? []).filter(a => bib()[a]);
   const opciones = fichasVivas().filter(([a]) => a !== id && !alt.includes(a));
-  // De base (maqueta de Iris): el nombre de base como placeholder (vaciar = volver a él), zona y registro sin cambiar.
+  // De base: el nombre de base como placeholder (vaciar = volver a él), zona y registro sin cambiar.
   const b = f.base && deBase(id), propio = b && f.n !== b.n;
   return html`<div class="form">
       ${f.oculta ? html`<p class="oculto">Oculto · no sale en la biblioteca ni al añadir</p>` : ""}
@@ -174,7 +174,7 @@ C.fn = c => {
   cambiarFicha({ n: c.value });
   const nm = document.querySelector(`#items [data-id="${CSS.escape(v.sel)}"] .nm`);
   if (nm) { nm.textContent = nombreFicha(bib()[v.sel]); nm.classList.toggle("vacio", !bib()[v.sel].n.trim()); }
-  const enDia = v.fichaDia && document.querySelector(`td.nm .lnk.ej[data-id="${CSS.escape(v.sel)}"]`);   // F2
+  const enDia = v.fichaDia && document.querySelector(`td.nm .lnk.ej[data-id="${CSS.escape(v.sel)}"]`);   // en el plan
   if (enDia) enDia.textContent = nombreFicha(bib()[v.sel]);
   const b = deBase(v.sel), nota = $("f-n-base");
   if (b && nota) pon(nota, notaBase(b, bib()[v.sel].n !== b.n));
@@ -202,7 +202,7 @@ C.fdef = c => {
   cambiarFicha({ def: Object.keys(def).length ? def : undefined });
 };
 A.fichaBorrar = () => abrirDialogo(html`<h3>¿Borrar «${nombreFicha(bib()[v.sel])}»?</h3>
-  <p>Sale de la biblioteca y del buscador. Los planes ya enviados no cambian y su id no se vuelve a usar.</p>
+  <p>Sale de la biblioteca y del buscador. Los planes ya ${textos.enviados} no cambian y su id no se vuelve a usar.</p>
   <div class="btns"><button class="btn alt" data-a="cerrar">Cancelar</button><button class="btn peligro" data-a="fichaBorrarSi">Borrar</button></div>`);
 A.fichaBorrarSi = () => {
   cerrarDialogo();
@@ -211,7 +211,7 @@ A.fichaBorrarSi = () => {
   aviso(`«${n}» borrado de la biblioteca`);
 };
 
-// Ocultar uno de base (Iris): sale de la lista y de Añadir, con «Deshacer»; se recupera en «Ocultos (N)».
+// Ocultar uno de base: sale de la lista y de Añadir, con «Deshacer»; se recupera en «Ocultos (N)».
 export function ocultar(id, si) {
   almacen.guardarFicha(id, { ...bib()[id], oculta: si });
 }

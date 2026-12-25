@@ -1,12 +1,12 @@
-import { plural, slug } from "../libre/comun/texto.js?v=0.5.0";
-import { html } from "../libre/comun/html.js?v=0.5.0";
-import { REG_HOJA, filasParaHoja, revisarHoja, aplicarHoja } from "./hoja.js?v=0.5.0";
-import { hojaExcel, leerExcel } from "./excel.js?v=0.5.0";
-import { reservarFichas } from "./red.js?v=0.5.0";
-import { $, pintar, aviso, abrirDialogo, cerrarDialogo, A, descargar } from "../libre/editor/armazon.js?v=0.5.0";
-import { v, bib } from "../libre/editor/estado.js?v=0.5.0";
-import { nombreZona } from "../libre/editor/biblioteca.js?v=0.5.0";
-import { ed, guardar, nube, sb, vigente } from "./sesion.js?v=0.5.0";
+import { plural, slug } from "../libre/comun/texto.js?v=0.9.2";
+import { html } from "../libre/comun/html.js?v=0.9.2";
+import { REG_HOJA, filasParaHoja, revisarHoja, aplicarHoja } from "./hoja.js?v=0.6.0";
+import { hojaExcel, leerExcel } from "./excel.js?v=0.6.0";
+import { reservarFichas } from "./red.js?v=0.6.0";
+import { $, pintar, aviso, abrirDialogo, cerrarDialogo, A, descargar } from "../libre/editor/armazon.js?v=0.9.2";
+import { v, bib } from "../libre/editor/estado.js?v=0.9.2";
+import { nombreZona } from "../libre/editor/biblioteca.js?v=0.9.2";
+import { ed, guardar, nube, sb, vigente } from "./sesion.js?v=0.6.0";
 
 // ---------- F1 · Biblioteca en Excel (maqueta de Iris, 2026-12-09): solo en el ordenador y la tablet ----------
 // Lo que va en cada fila y qué pasa al subirla, en hoja.js; el .xlsx, en excel.js.

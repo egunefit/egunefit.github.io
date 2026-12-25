@@ -1,8 +1,8 @@
 // Armazón del editor: lo que comparten las pantallas del PC y del móvil y no depende de dónde se guardan los datos
-// (eso está en estado.js). Solo importa de libre/comun y libre/nucleo.
-import { largo } from "../comun/texto.js?v=0.5.0";
-import { html, pon } from "../comun/html.js?v=0.5.0";
-import { isoDe, deIso, formatear } from "../comun/fechas.js?v=0.5.0";
+// (eso está en estado.js). Solo importa de comun/ y nucleo/.
+import { largo } from "../comun/texto.js?v=0.9.2";
+import { html, pon } from "../comun/html.js?v=0.9.2";
+import { isoDe, deIso, formatear } from "../comun/fechas.js?v=0.9.2";
 
 export const $ = id => document.getElementById(id);
 export const raiz = $("ed"), capa = $("capa"), dlg = capa.querySelector(".dlg");
@@ -23,7 +23,7 @@ export const diasDesde = iso => Math.round((deIso(hoy()) - deIso(iso)) / 864e5);
 
 // ---------- Pintar ----------
 
-// Lo que pinta cada versión del editor (Pro decide qué pantallas hay): lo registra con ponerPintor.
+// Quien monta el editor decide qué pantallas hay y registra con ponerPintor la función que las pinta.
 let pintor;
 export function ponerPintor(f) { pintor = f; }
 export const pintar = () => pintor();
@@ -31,7 +31,7 @@ export const pintar = () => pintor();
 // ---------- Aviso ----------
 
 // boton: { t: texto, a: acción (data-a) }, p. ej. «Deshacer»; con botón dura más. En táctil va por encima de la barra
-// fija del plan, para no tapar «Generar enlace» (revisión de Iris). #aviso (role="status") está siempre en la página y
+// fija del plan, para no tapar «Generar enlace». #aviso (role="status") está siempre en la página y
 // solo cambia su texto: vacío no se ve. Así el lector lee cada aviso una vez.
 let tAviso;
 export function aviso(texto, boton) {
@@ -80,14 +80,17 @@ const selectorDe = el => {
   const d = el?.dataset ?? {};
   return el?.id ? `#${CSS.escape(el.id)}` : d.a ? `[data-a="${d.a}"]${["id", "h", "p", "i"].filter(k => d[k] !== undefined).map(k => `[data-${k}="${CSS.escape(d[k])}"]`).join("")}` : null;
 };
-// porAtras: lo cierra el «atrás» del sistema, que ya ha quitado su paso del historial.
+// porAtras: lo cierra el «atrás» del sistema, que ya ha quitado su paso del historial. Devuelve la promesa de desapilar,
+// si la hay, para quien se vaya a otra página después.
 export function cerrarDialogo(porAtras = false) {
   if (capa.hidden) return;
   capa.hidden = true;
   raiz.inert = false;
-  if (apilado) { apilado = false; if (porAtras !== true) desapilar(); }
+  let quitado;
+  if (apilado) { apilado = false; if (porAtras !== true) quitado = desapilar(); }
   const a = volverA?.isConnected ? volverA : volverSel && raiz.querySelector(volverSel);
   a?.focus();
+  return quitado;
 }
 
 // Contador de caracteres que se pone en aviso al pasar del tope.

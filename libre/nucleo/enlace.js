@@ -1,7 +1,7 @@
 // Enlace del plan: deflate (zlib, con suma de comprobación) + base64url, detrás del #. Sin pantallas: funciona igual
 // en el navegador y en Node (CompressionStream, Response y btoa son globales en ambos).
-import { ErrorPlan, migrarPlan, completarBase, validarPlan, esObjeto, exigirIds, idsDePlan, exigirTipos, tiposDePlan } from "./formato.js?v=0.5.0";
-import { deBase } from "./biblioteca.js?v=0.5.0";
+import { ErrorPlan, migrarPlan, completarBase, validarPlan, esObjeto, exigirIds, idsDePlan, exigirTipos, tiposDePlan } from "./formato.js?v=0.9.2";
+import { deBase } from "./biblioteca.js?v=0.9.2";
 
 const PREFIJO = "p1.";   // versión del formato del enlace
 
@@ -19,9 +19,9 @@ export function deBase64url(texto) {
   return Uint8Array.from(s, c => c.charCodeAt(0));
 }
 
-// Codifica lo que recibe el cliente (planDelCliente): se le puede pasar el plan del editor.
+// Codifica lo que recibe el móvil (planParaEnviar): se le puede pasar el plan del editor.
 export async function aEnlace(plan, opciones) {
-  const json = new TextEncoder().encode(JSON.stringify(planDelCliente(plan, opciones)));
+  const json = new TextEncoder().encode(JSON.stringify(planParaEnviar(plan, opciones)));
   return PREFIJO + aBase64url(await transformar(json, new CompressionStream("deflate")));
 }
 
@@ -46,12 +46,12 @@ export async function deEnlace(texto) {
   return plan;
 }
 
-// Lo que recibe el cliente (enlace y archivo .plan): sin nombre y apellidos aparte, y con la nota general de cada
+// Lo que recibe quien entrena (enlace y archivo .plan): sin nombre y apellidos aparte, y con la nota general de cada
 // ejercicio delante de la del día, en el mismo recuadro. Un plan que no lleva nada de eso sale igual. No muta.
 // Las fichas de base van sin reg ni n (la app los completa con completarBase; n solo si es un nombre propio), salvo
-// con completo: Pro y Go los mandan porque una app de Go instalada con la versión de antes abre el primer enlace con
-// su código viejo, que los necesita (ADR 0052, 0078).
-export function planDelCliente(plan, { completo = false } = {}) {
+// con completo: otras apps que usan este núcleo los mandan porque una app instalada con una versión anterior abre el
+// primer enlace con su código viejo, que los necesita (ADR 0052, 0078).
+export function planParaEnviar(plan, { completo = false } = {}) {
   const { nom, ape, notas, ...resto } = plan;
   if (!completo && esObjeto(resto.fichas)) resto.fichas = sinBase(resto.fichas);
   if (!notas) return resto;
@@ -60,6 +60,15 @@ export function planDelCliente(plan, { completo = false } = {}) {
     return nota ? { ...r, nota } : r;
   };
   return { ...resto, dias: plan.dias.map(d => ({ ...d, bloques: d.bloques.map(b => ({ ...b, ej: b.ej.map(ej) })) })) };
+}
+
+// Si los dos planes dicen lo mismo a quien entrena, aunque uno haya pasado por el enlace y el otro no: sin contar la
+// revisión, la fecha ni la revisión de los pesos, y sin depender del orden de las claves.
+export const mismoPlan = (a, b) => contenido(a) === contenido(b);
+function contenido(plan) {
+  const { rev, fecha, ...p } = completarBase(planParaEnviar(plan));
+  const pesos = Object.fromEntries(Object.entries(p.pesos).map(([id, x]) => [id, x.kg]));
+  return JSON.stringify({ ...p, pesos }, (_, x) => (esObjeto(x) ? Object.fromEntries(Object.entries(x).sort(([m], [n]) => (m < n ? -1 : 1))) : x));
 }
 
 function sinBase(fichas) {

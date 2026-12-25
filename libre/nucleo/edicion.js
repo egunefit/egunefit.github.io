@@ -1,14 +1,14 @@
 // Edición del plan, sin pantallas: pesos, orden de los ejercicios, vídeos, topes y generar el plan que se envía.
-import { TOPES, ErrorPlan, tiene, validarPlan, numeroLargo } from "./formato.js?v=0.5.0";
-import { largo } from "../comun/texto.js?v=0.5.0";
-import { esFecha } from "../comun/fechas.js?v=0.5.0";
+import { TOPES, ErrorPlan, tiene, validarPlan, numeroLargo } from "./formato.js?v=0.9.2";
+import { largo } from "../comun/texto.js?v=0.9.2";
+import { esFecha } from "../comun/fechas.js?v=0.9.2";
 
-// Id al azar de 12 caracteres (clientes, pautas).
+// Id al azar de 12 caracteres (personas, pautas).
 export function nuevoId() {
   return Array.from(crypto.getRandomValues(new Uint8Array(6)), b => b.toString(36).padStart(2, "0")).join("");
 }
 
-// Peso que pone la fisio: vacío = sin peso (se queda el del cliente); otro valor = cuenta desde esta revisión.
+// Peso que pone quien prepara el plan: vacío = sin peso (se queda el del móvil); otro valor = cuenta desde esta revisión.
 export function fijarPeso(borrador, id, kg) {
   const pesos = { ...borrador.pesos };
   if (kg == null || kg === "") delete pesos[id];
@@ -24,7 +24,7 @@ export function moverEjercicio(bloques, de, a) {
   return bloques;
 }
 // Adónde va con ↑ (d = −1) o ↓ (d = 1): un puesto; en el borde del bloque, al final del anterior o al principio del
-// siguiente (Iris). null en los extremos del día.
+// siguiente. null en los extremos del día.
 export function pasoEjercicio(bloques, b, j, d) {
   if (j + d >= 0 && j + d < bloques[b].ej.length) return { b, j: j + d };
   const o = b + d;
@@ -33,7 +33,7 @@ export function pasoEjercicio(bloques, b, j, d) {
 }
 
 // Alternativas de una ficha que pueden viajar: existen, no están archivadas y tienen nombre. Lo usan generarPlan y
-// la fila de F2, para que el editor enseñe las mismas que recibirá el cliente.
+// la fila de alternativas del editor, para que enseñe las mismas que recibirá el móvil.
 export const alternativas = (bib, f) => (f.alt ?? []).filter(a => tiene(bib, a) && !bib[a].archivada && bib[a].n.trim());
 
 // Id de vídeo de YouTube de un enlace (la app lo usa para el reproductor; el editor, para avisar si no lo es).
@@ -124,7 +124,7 @@ export function fueraDeTopes(plan) {
 
 // «Revisar» y «Volver a editar»: borrador de la revisión siguiente. Los pesos conservan la revisión en que se pusieron;
 // nombre y notas siguen separados. Un plan de antes de los apellidos: nom = cli.
-// `ultimo`: el último plan del cliente. Si se parte de uno antiguo, la nueva revisión va detrás de la última, con la
+// `ultimo`: el último plan de esa persona. Si se parte de uno antiguo, la nueva revisión va detrás de la última, con la
 // fecha de revisión del último (la del antiguo suele estar vencida), y sus pesos cuentan como nuevos: si no, la app
 // (que solo aplica rev mayores) se queda con los del último.
 export function revisarDesde(plan, ultimo = plan) {
@@ -142,14 +142,14 @@ export function sinFechaRara(b) {
   return resto;
 }
 
-// Nombre completo del cliente («cli»): nombre y apellidos, sin espacios de más en los extremos.
+// Nombre completo de la persona («cli»): nombre y apellidos, sin espacios de más en los extremos.
 export const nombreCompleto = (nom, ape) => [nom.trim(), ape?.trim()].filter(Boolean).join(" ");
 
-// Borrador o cliente con nombre y apellidos nuevos (apellidos en blanco = sin la clave) y cli rehecho. No muta.
+// Borrador o ficha de una persona con nombre y apellidos nuevos (apellidos en blanco = sin la clave) y cli rehecho. No muta.
 export function cambiarNombre(x, nom, ape) {
   const { ape: _, ...r } = x;
   return { ...r, nom, ...(ape?.trim() && { ape }), cli: nombreCompleto(nom, ape) };
 }
 
-// Nombre del cliente o del borrador para enseñarlo.
+// Nombre de la persona o del borrador para enseñarlo.
 export const nombreDe = c => c.cli.trim() || "Sin nombre";

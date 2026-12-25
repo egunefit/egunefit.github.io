@@ -1,7 +1,7 @@
 // Lo que habla con Supabase: tabla `datos` y funciones de supabase/esquema.sql. `sb` es el cliente de supabase-js
 // (en el navegador, el de vendor/supabase.js). Cada función lanza el error de Supabase si falla (sin conexión, sesión
 // caducada, regla que no deja); qué hacer con él lo decide el editor. La lógica sin red está en nube.js.
-import { clave } from "./nube.js?v=0.5.0";
+import { clave } from "./nube.js?v=0.6.0";
 
 const POR_PAGINA = 1000;   // lo más que devuelve Supabase en una consulta
 

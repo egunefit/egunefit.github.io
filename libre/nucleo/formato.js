@@ -1,14 +1,14 @@
-// Formato del plan y del estado del cliente: versiones, migración y validación de lo que entra (enlace, archivo,
+// Formato del plan y del estado de la app: versiones, migración y validación de lo que entra (enlace, archivo,
 // copia, almacenamiento). Sin pantallas: funciona igual en el navegador y en Node.
-import { deBase } from "./biblioteca.js?v=0.5.0";
-import { esFecha } from "../comun/fechas.js?v=0.5.0";
+import { deBase } from "./biblioteca.js?v=0.9.2";
+import { esFecha } from "../comun/fechas.js?v=0.9.2";
 
-// Topes del editor (decisión de Basti, 2026-11-18): que el enlace no crezca sin control.
+// Topes del editor: que el enlace no crezca sin control.
 // ejercicios: por día; pautas: por plan; pauta: caracteres de su texto. Con todo lleno, el enlace cifrado cabe con un 13 %
-// de margen en lo que guarda Supabase (Basti, 2026-12-08: 30 ejercicios, pautas de 1000 y notas de 280).
+// de margen en lo que admite el servidor donde se guarde (30 ejercicios, pautas de 1000 y notas de 280).
 export const TOPES = { nombre: 40, nota: 280, dias: 7, ejercicios: 30, series: 10, pautas: 15, pauta: 1000 };
 
-// Descanso entre series si la fisio no pone otro (Basti, 2026-11-18: campo `des` por ejercicio).
+// Descanso entre series si el plan no pone otro (campo `des` por ejercicio).
 export const DESCANSO = 60;
 
 // Cómo se registra un ejercicio: series × reps + peso, tiempo o casilla.
@@ -20,10 +20,10 @@ export const REGISTROS = ["srp", "t", "chk"];
      fichas: { [idEjercicio]: { n, reg: "srp" | "t" | "chk", nota?, vid?, alt?: [idEjercicio] } },
      pesos: { [idEjercicio]: { kg, rev } },
      dias: [{ n, bloques: [{ n, elegir?: true, ej: [{ id, series?, reps?, desc?, des?, esf?, nota? }] }] }] }
-   id: el del cliente (fijo para todas sus revisiones). Las fichas y los pesos van una vez por ejercicio.
+   id: el de la persona (fijo para todas sus revisiones). Las fichas y los pesos van una vez por ejercicio.
    desc: duración escrita («8 min»). des: descanso entre series en segundos (sin él, DESCANSO).
-   reg: series × reps + peso, tiempo o casilla. pesos[id].rev = revisión en la que la fisio puso ese peso: el editor
-   la conserva al revisar si no lo toca. Sin peso = se mantiene el que lleve el cliente.
+   reg: series × reps + peso, tiempo o casilla. pesos[id].rev = revisión en la que se puso ese peso: el editor
+   la conserva al revisar si no se toca. Sin peso = se mantiene el que haya en el móvil.
    Una ficha de base (id b…) sin n ni reg se completa al leerla (completarBase). */
 
 export class ErrorPlan extends Error {}
@@ -57,8 +57,8 @@ export function migrarEstado(e) {
   return esObjeto(e) && e.plan ? { ...e, plan: migrarPlan(e.plan) } : e;
 }
 
-// Una ficha de base sin nombre o sin registro los toma de la base. Hoy el editor siempre los manda; esto deja la app
-// lista para un enlace más corto (solo lo cambiado) cuando ya no queden apps sin ello. No muta.
+// Una ficha de base sin nombre o sin registro los toma de la base: el enlace va sin ellos para ser más
+// corto (planParaEnviar, ADR 0078). No muta.
 export function completarBase(plan) {
   if (!esObjeto(plan?.fichas)) return plan;
   const fichas = Object.fromEntries(Object.entries(plan.fichas).map(([id, f]) => {
@@ -94,7 +94,7 @@ const registroValido = r => esObjeto(r) && esFecha(r.fecha) && typeof r.id === "
   && NUMEROS.every(k => r[k] === undefined || Number.isFinite(r[k]));
 const propioValido = p => esObjeto(p) && typeof p.n === "string" && REGISTROS.includes(p.reg) && typeof p.o === "string";
 
-// Estado del cliente (formato en estado.js).
+// Estado de la app (formato en estado.js).
 export function validarEstado(e) {
   futura(e, V_ESTADO, MSG_DATOS);
   const ok = esObjeto(e) && e.v === V_ESTADO && esObjeto(e.pesos) && esObjeto(e.cambios) && Array.isArray(e.registros)
@@ -107,7 +107,7 @@ export function validarEstado(e) {
 
 // ---------- Ids de lo que llega de fuera ----------
 // Los ids acaban en atributos, selectores y claves de objetos. Se miran solo al leer un enlace o un archivo, después de
-// validar: en validar* no, que sirven también para lo ya guardado y dejarían a un cliente sin su historial.
+// validar: en validar* no, que sirven también para lo ya guardado y dejarían a alguien sin su historial.
 
 const RESERVADOS = ["prototype", ...Object.getOwnPropertyNames(Object.prototype)];   // toString, __proto__…
 const idBueno = id => typeof id === "string" && /^[A-Za-z0-9_-]+$/.test(id) && !RESERVADOS.includes(id);
@@ -160,7 +160,7 @@ export const tiposDeBorrador = b => cabecera(b)
 export const tiposDeFichas = fichas => valores(fichas).every(f => textos(f, ["n", "nota", "vid"])
   && (f.alt == null || Array.isArray(f.alt)) && (f.def == null || ejBueno(f.def)));
 
-// Historial del cliente (copia del móvil e historial importado en el editor de Libre). tot: series de un ejercicio en
+// Historial de entrenos (copia del móvil e historial importado en el editor de Libre). tot: series de un ejercicio en
 // un día, un círculo por cada una (la app deja TOPES.series). Fechas: el historial pinta una celda por día desde la primera.
 const DESDE = "2000-01-01";
 export const tiposDeRegistros = (registros, nombres) => valores(nombres).every(texto)

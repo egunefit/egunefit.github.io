@@ -1,32 +1,32 @@
-// ---------- F3 · Generar ----------
+// ---------- Generar ----------
 // El plan del borrador, su enlace (corto si el almacén sabe hacerlo: almacen.corto) y la vista previa. «Volver a
 // editar» (data-a="volverEditar") lo define quien monta el editor.
-import { ErrorPlan } from "../nucleo/formato.js?v=0.5.0";
-import { generarPlan } from "../nucleo/edicion.js?v=0.5.0";
-import { aEnlace } from "../nucleo/enlace.js?v=0.5.0";
-import { exportarPlan } from "../nucleo/archivo.js?v=0.5.0";
-import { slug, coma } from "../comun/texto.js?v=0.5.0";
-import { html } from "../comun/html.js?v=0.5.0";
-import { hoy, fecha, pintar, aviso, abrirDialogo, A, descargar } from "./armazon.js?v=0.5.0";
-import { v, almacen, bib, borrador, textos } from "./estado.js?v=0.5.0";
+import { ErrorPlan } from "../nucleo/formato.js?v=0.9.2";
+import { generarPlan } from "../nucleo/edicion.js?v=0.9.2";
+import { aEnlace } from "../nucleo/enlace.js?v=0.9.2";
+import { exportarPlan } from "../nucleo/archivo.js?v=0.9.2";
+import { slug, coma } from "../comun/texto.js?v=0.9.2";
+import { html } from "../comun/html.js?v=0.9.2";
+import { hoy, fecha, pintar, aviso, abrirDialogo, A, descargar } from "./armazon.js?v=0.9.2";
+import { v, almacen, bib, borrador, textos } from "./estado.js?v=0.9.2";
 
-export const MAX_ENLACE =7 * 1024;   // lo que cabe con holgura en WhatsApp y correo (maqueta de Iris)
-// La app del cliente se publica junto al editor, en carpetas hermanas: así se instalan por separado en el mismo
-// móvil (con la app en la raíz, el editor quedaba dentro de su ámbito y Android lo abría en ella; Basti, 2026-11-29).
+export const MAX_ENLACE =7 * 1024;   // lo que cabe con holgura en WhatsApp y correo
+// La app de entrenar se publica junto al editor, en carpetas hermanas: así se instalan por separado en el mismo
+// móvil (con la app en la raíz, el editor quedaba dentro de su ámbito y Android lo abría en ella).
 export const APP_URL =new URL("../app/", location.href).href;
 const enlace = plan => aEnlace(plan, { completo: !!almacen.enlaceCompleto });
 export const urlDe =async plan => `${APP_URL}#${await enlace(plan)}`;
 const kb = n => `${coma((n / 1024).toFixed(1))} KB`;
 const entradas = plan => plan.dias.flatMap(d => d.bloques.flatMap(b => b.ej));
 
-// Del borrador al plan; si no se puede, diálogo con lo que falta y null.
-function planDelBorrador() {
+// Del borrador al plan; si no se puede, diálogo con lo que falta (titulo: el suyo) y null.
+function planDelBorrador(titulo = "Aún no se puede generar") {
   try {
     const b = borrador();
     return generarPlan(almacen.paraGenerar?.(b) ?? b, bib(), hoy());
   } catch (e) {
     if (!(e instanceof ErrorPlan)) throw e;
-    abrirDialogo(html`<h3>Aún no se puede generar</h3><ul>${e.message.split("\n").map(m => html`<li>${m}</li>`)}</ul>
+    abrirDialogo(html`<h3>${titulo}</h3><ul>${e.message.split("\n").map(m => html`<li>${m}</li>`)}</ul>
       <div class="btns"><button class="btn" data-a="cerrar">Volver al plan</button></div>`);
     return null;
   }
@@ -42,12 +42,12 @@ export async function abrirVista(plan) {
 export const NO_VISTA ="No se ha podido preparar la vista previa de este plan.";
 A.vistaPrevia = () => { const p = planDelBorrador(); if (p) abrirVista(p); };
 
-// Lo más que guarda Supabase de un enlace corto: 100 000 caracteres cifrados (esquema.sql, tabla enlaces), unos 73 KB
-// del enlace sin cifrar. Con los topes no se llega ni con todo lleno (Basti, 2026-12-08); si un plan se pasa, no se
-// genera: se dice cuánto ocupa y qué acortar.
+// Lo más que ocupa un plan: 100 000 caracteres cifrados en el servidor donde se guarde un enlace corto, unos 73 KB del
+// enlace sin cifrar. Con los topes no se llega ni con todo lleno; si un plan se pasa, no se genera: se dice cuánto
+// ocupa y qué acortar.
 const MAX_PLAN = 73 * 1024;
-export async function planParaGenerar() {
-  const plan = planDelBorrador();
+export async function planParaGenerar(titulo) {
+  const plan = planDelBorrador(titulo);
   if (!plan) return null;
   const n = (await enlace(plan)).length;
   if (n <= MAX_PLAN) return plan;
@@ -66,7 +66,7 @@ A.generar = async b => {
   } finally { b.disabled = false; }
 };
 
-// v.gen: el plan generado que enseña F3 y su enlace (también para «Reenviar» desde Mis planes).
+// v.gen: el plan generado que se enseña y su enlace (también para volver a enviar uno ya generado).
 export async function mostrarGenerado(plan) {
   const url = await urlDe(plan), corto = (await almacen.corto?.(url, plan.id)) ?? null;
   if (corto === false) return pintar();   // el plan generado ya no tiene borrador: fuera su formulario
@@ -86,7 +86,7 @@ export function pantGenerar() {
     <div class="gen">
       <div class="form">
         <div class="f"><span class="lbl">Enlace del plan</span><div class="link" title="${enviar}">${visto}</div></div>
-        ${corto ? html`<p class="note">Caduca en 30 días. Si no lo abre a tiempo, reenvíalo desde Mis planes. Ocupa ${kb(n)} de ${kb(MAX_PLAN)}.</p>`
+        ${corto ? html`<p class="note">Caduca en 30 días. Si no lo abre a tiempo, ${textos.caducado}. Ocupa ${kb(n)} de ${kb(MAX_PLAN)}.</p>`
         : html`<div><div class="meter${cabe ? "" : " over"}" role="meter" aria-valuemin="0" aria-valuemax="${MAX_ENLACE}" aria-valuenow="${n}" aria-label="Tamaño del enlace">
           <i style="width:${Math.min(100, (n / MAX_ENLACE) * 100)}%"></i></div>
           <p class="note">${kb(n)} de ${kb(MAX_ENLACE)} · ${cabe ? "cabe en WhatsApp y correo." : html`<span class="warn">demasiado largo para enviarlo como enlace. Envía el archivo .plan o quita ejercicios o pautas.</span>`}</p>

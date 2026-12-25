@@ -1,12 +1,12 @@
-// Archivos que se guardan y se abren: copia del cliente, tabla CSV y archivo .plan. Sin pantallas.
+// Archivos que se guardan y se abren: copia de la app, tabla CSV y archivo .plan. Sin pantallas.
 import { ErrorPlan, REGISTROS, futura, esObjeto, migrarPlan, migrarEstado, completarBase, validarPlan, validarEstado,
   exigirIds, idsDeFichas, idsDePlan, idsDeRegistros, idsDeEstado, exigirTipos, tiposDePlan, tiposDePlanGuardado,
-  tiposDeBorrador, tiposDeFichas, tiposDeEstado, tiposDeRegistros } from "./formato.js?v=0.5.0";
-import { esBase } from "./biblioteca.js?v=0.5.0";
-import { planDelCliente } from "./enlace.js?v=0.5.0";
-import { cuenta } from "./estado.js?v=0.5.0";
-import { coma } from "../comun/texto.js?v=0.5.0";
-import { esFecha } from "../comun/fechas.js?v=0.5.0";
+  tiposDeBorrador, tiposDeFichas, tiposDeEstado, tiposDeRegistros } from "./formato.js?v=0.9.2";
+import { esBase } from "./biblioteca.js?v=0.9.2";
+import { planParaEnviar } from "./enlace.js?v=0.9.2";
+import { cuenta } from "./estado.js?v=0.9.2";
+import { coma } from "../comun/texto.js?v=0.9.2";
+import { esFecha } from "../comun/fechas.js?v=0.9.2";
 
 export const APP = "plan-entreno";   // marca de los archivos de EguneFit
 
@@ -17,7 +17,7 @@ export function exportarCopia(estado, fecha) {
 // Tabla de entrenos en CSV para Excel o Sheets en español (solo lectura; para restaurar está la copia):
 // `;`, coma decimal y BOM UTF-8. Una fila por ejercicio y día (el registro no guarda cada serie).
 // nombre(id) da el nombre de un ejercicio. Mismos registros que el historial: los entrenados y los que llevan nota.
-// «Revisión del plan»: la que tenía el cliente ese día, para ver dónde cambió la pauta (Basti, 2026-11-30).
+// «Revisión del plan»: la que había en el móvil ese día, para ver dónde cambió la pauta.
 export function exportarTabla(estado, nombre) {
   const campo = v => {
     let s = v == null ? "" : String(v);
@@ -35,13 +35,14 @@ export function exportarTabla(estado, nombre) {
 
 // Completo (con n y reg de las fichas de base): en un archivo el tamaño no importa y lo abre cualquier app.
 export function exportarPlan(plan) {
-  return JSON.stringify({ app: APP, tipo: "plan", plan: planDelCliente(plan, { completo: true }) });
+  return JSON.stringify({ app: APP, tipo: "plan", plan: planParaEnviar(plan, { completo: true }) });
 }
 
 // Copia del editor de Libre: todo lo que guarda en el navegador (editor/almacen.js: { id, biblioteca, borrador,
-// enviado, movil? }), para restaurarlo. v: versión de la copia (al subirla, migrar en leerPersonal).
+// enviado, movil? }), para restaurarlo, menos enApp, que solo vale en ese navegador. v: versión de la copia (al subirla,
+// migrar en leerPersonal).
 export const V_PERSONAL = 1;
-export function exportarPersonal(datos, fecha) {
+export function exportarPersonal({ enApp, ...datos }, fecha) {
   return JSON.stringify({ app: APP, tipo: "personal", v: V_PERSONAL, fecha, datos });
 }
 // El borrador como lo guarda el editor: un plan sin fichas ni fecha.
@@ -72,10 +73,10 @@ export function leerPersonal(d) {
 
 // Lee un archivo elegido: { tipo: "copia", estado, fecha } o { tipo: "plan", plan }; otro tipo, con su lector:
 // lectores[tipo](d) da lo que va junto a { tipo } (d: el archivo ya leído como JSON).
-// tipos: los que acepta quien lo abre (la app: plan y copia; el editor de Pro: editor; el de Libre: plan y personal).
+// tipos: los que acepta quien lo abre (la app: plan y copia; el editor de Libre: plan y personal; otros, los suyos).
 // Uno conocido que no acepta cuenta como archivo ajeno; uno desconocido, como dañado o de otra versión. Si no sirve,
 // ErrorPlan (E4).
-const TIPOS = ["plan", "copia", "editor", "personal"];   // editor: la copia del editor de la fisio; personal: la de Libre
+const TIPOS = ["plan", "copia", "editor", "personal"];   // editor: copia de otro editor que usa este núcleo; personal: la de Libre
 export function leerArchivo(texto, tipos = TIPOS, lectores = {}) {
   let d;
   try { d = JSON.parse(texto); } catch {}

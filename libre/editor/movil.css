@@ -1,0 +1,192 @@
+/* Editor en el móvil (movil.js): las piezas, con prefijo m-;
+   reutiliza .inp .btn .lbl .note .chip .dim y los tokens de editor.css. Objetivos de 44 px y campos a 16 px. Las hojas
+   son el diálogo del editor (#capa .dlg.m-sh). */
+
+/* Como una app: sin destello al tocar, sin «tirar para recargar», sin seleccionar el texto de los controles */
+html:has(#ed.m){-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%;overscroll-behavior:none}
+html:has(#ed.m) body{overscroll-behavior:none}
+:is(.m,.m-sh,.m-menu) :where(button,label.m-op,.chip){user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:manipulation}
+:is(.chip,.m-tb button,.m-op,.m-li,.m-tabs button,.m-anadir,.m-atras,.m-flecha):active:not(:disabled){background:color-mix(in srgb,var(--accent) 14%,transparent)}
+:is(.m,.m-sh) .btn:active:not(:disabled){filter:brightness(.92)}
+
+/* Armazón: pantalla de alto completo, contenido con scroll y barra abajo */
+.m{display:flex;flex-direction:column;height:100dvh;max-width:480px;margin:0 auto;background:var(--bg);position:relative;overflow:hidden}
+.m-sc{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:12px 14px 20px;display:flex;flex-direction:column;gap:10px;margin:0}
+.m-res{display:contents}   /* agrupa los resultados del buscador, que se rehacen sin tocar el campo */
+.m-sc>*,.m-sc>.m-res>*{flex-shrink:0}
+.m-hd{display:flex;align-items:center;gap:8px;min-height:56px;padding:max(6px,env(safe-area-inset-top)) 14px 6px;background:var(--card);border-bottom:1px solid var(--line);flex:none}
+.m-hd h1{flex:1;min-width:0;margin:0;font:700 26px/1 var(--head);text-transform:uppercase;letter-spacing:.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.m-hd h1.s{font-size:21px}
+.m-sync{flex:none;max-width:46%;margin:0;font-size:12px;line-height:1.15;text-align:right}
+.m-hd h1.difu{text-overflow:clip}
+.m-hd h1.difu.corta{-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 40px),transparent);mask-image:linear-gradient(to right,#000 calc(100% - 40px),transparent)}
+.m-atras{border:0;background:none;color:var(--accent);min-width:44px;min-height:44px;padding:0 4px 0 0;font:600 30px/1 var(--body)}
+.m-mas{border:0;background:none;color:var(--ink);font:700 22px/1 var(--body);min-width:44px;min-height:44px;border-radius:8px}
+.m-mas:active{background:color-mix(in srgb,var(--accent) 14%,transparent)}
+
+/* Barra de secciones abajo */
+.m-tb{display:flex;flex:none;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+.m-tb button{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;min-height:58px;padding:8px 0 6px;border:0;background:none;color:var(--mute);font:600 12px var(--body);position:relative}
+.m-tb svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.m-tb [aria-current="page"]{color:var(--accent)}
+.m-tb [aria-current="page"] svg{stroke-width:2.4}
+
+/* Con el teclado abierto (interactive-widget encoge la pantalla) las barras de abajo se apartan y dejan sitio */
+@media (pointer:coarse){.m:has(input:not([type=checkbox]):focus,textarea:focus) :is(.m-tb,.m-bar){display:none}}
+/* Apaisado (unos 360 px de alto): con el teclado tampoco caben las pestañas de días */
+@media (pointer:coarse) and (orientation:landscape){.m:has(input:not([type=checkbox]):focus,textarea:focus) .m-tabs{display:none}}
+
+/* Tarjetas de lista: la tarjeta cerrada es un botón */
+.m-card{display:flex;flex-direction:column;gap:4px;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:11px 12px;color:var(--ink)}
+button.m-card:active{background:color-mix(in srgb,var(--accent) 8%,var(--card))}
+.m-exh{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.m-exh>div{min-width:0}
+.m-exn{font:700 19px/1.1 var(--head);text-transform:uppercase;margin:0;overflow-wrap:anywhere}
+.m-rx{font-size:14px;color:var(--mute)}
+.m-vacio{padding:24px 8px;text-align:center;color:var(--mute)}
+.m-error{margin:2px 0 0;color:var(--warn);font-size:14px;font-weight:600}
+.m-error:empty{display:none}
+.m .btn,.m-sh .btn{min-height:48px}
+.m .inp,.m-sh .inp{min-height:44px;font-size:16px}
+.m-tit{border:0;background:none;padding:0;text-align:left;min-height:32px;color:inherit}
+
+/* Formularios */
+.m-f{display:flex;flex-direction:column;gap:3px;min-width:0}
+.m-form{display:flex;flex-direction:column;gap:10px}
+:is(.m,.m-sh) .inp[aria-invalid="true"]{border-color:var(--warn)}
+
+/* Barra fija de acciones (dentro del plan, en vez de la de secciones) */
+.m-bar{display:flex;gap:8px;flex:none;padding:10px 14px calc(12px + env(safe-area-inset-bottom));background:var(--card);border-top:1px solid var(--line)}
+.m-bar .btn{flex:1}
+
+/* Pestañas: «Pautas N», los días y «+»; tocar el día elegido (▾) abre sus opciones */
+.m-tabs{display:flex;gap:4px;overflow-x:auto;overscroll-behavior-x:contain;padding:10px 14px 4px;flex:none;scrollbar-width:none}
+.m-tabs button{flex:1 0 auto;min-width:64px;max-width:10em;font:600 15px var(--head);text-transform:uppercase;border:1.5px solid var(--ctl);background:var(--card);color:var(--ink);border-radius:7px;min-height:44px;padding:0 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.m-tabs [aria-selected="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+/* El nombre largo se corta; el ▾, no */
+.m-tabs [aria-selected="true"]:not(.paut){display:flex;align-items:center;justify-content:center}
+.m-tabs [aria-selected="true"]:not(.paut)>span{overflow:hidden;text-overflow:ellipsis}
+.m-tabs [aria-selected="true"]:not(.paut)::after{content:"▾";flex:none;margin-left:.25em}
+.m-tabs .paut{flex:0 0 auto;border-color:var(--accent);color:var(--accent);background:none}
+.m-tabs .paut[aria-selected="true"]{background:var(--accent);color:var(--accent-ink)}
+.m-tabs .dnuevo{flex:0 0 48px;padding:0;font-size:22px;border-style:dashed;color:var(--mute);background:none}
+.m-tl,.m-main{display:contents}
+.m-num{font-weight:400;opacity:.7;margin-left:2px}
+:is([aria-pressed="true"],[aria-selected="true"]) .m-num{opacity:1}
+
+/* Bloque: nombre, línea y su ⋯ */
+.m-blq,.m-ejs{display:flex;flex-direction:column;gap:8px}
+.m-bh{display:flex;align-items:center;gap:8px;min-height:44px;margin-top:4px;font:700 16px var(--head);text-transform:uppercase;letter-spacing:.05em;color:var(--accent)}
+.m-bh::after{content:"";order:1;flex:1;height:1px;background:var(--line)}
+.m-bh .m-mas{order:2;color:var(--mute);font-size:20px}
+.m-bh .elige{order:1;white-space:nowrap;font:600 11px var(--body);letter-spacing:.05em;color:var(--mute)}
+.m-anadir{min-height:48px;border:1.5px dashed var(--ctl);border-radius:10px;background:none;color:var(--accent);font-weight:600;font-size:16px}
+.m-anadir:disabled{color:var(--mute);border-color:var(--line)}
+
+/* Ejercicio: cerrado = tarjeta de la app; abierto = campos en su sitio */
+.m-pill{font:700 17px var(--head);background:var(--hot);color:var(--hot-ink);border-radius:7px;padding:3px 9px;white-space:nowrap}
+.m-ej{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.m-ej.abierta{border:2px solid var(--accent);padding:10px 11px;gap:10px;user-select:auto;-webkit-user-select:auto}
+.m-ej .m-exh>.m-mas{margin:-10px -8px -6px 0;color:var(--mute)}
+.m-campos{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.m-campos.d2{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr)}
+.m-f .inp{padding:8px 10px}
+.m-f .inp.kg{border-color:var(--hot);background:color-mix(in srgb,var(--hot) 16%,var(--bg))}
+.m-f .inp.kg:not(:placeholder-shown){font-weight:600}
+.m-mins{display:flex;align-items:center;gap:4px}
+.m-mins .inp{text-align:center;padding:8px 4px}
+.m-mins span{font-size:14px;color:var(--mute)}
+.m-nota textarea.inp{min-height:64px;field-sizing:content;max-height:12lh}
+.m-cont{text-align:right}
+.m-cont:empty{display:none}
+.m-mas-nota{align-self:flex-start;min-height:44px;margin:-8px 0 -6px;padding:0;border:0;background:none;color:var(--accent);font:600 15px var(--body)}
+.m-alt{font-size:13px;color:var(--mute)}
+
+/* Mover: Ordenar (asa ⠿ y flechas) y arrastre de las tarjetas */
+.m-pista{text-align:center}
+.m-listo{border:0;background:none;color:var(--accent);min-height:44px;padding:0 4px;font:600 16px var(--body)}
+.m-ord{display:flex;align-items:center;gap:6px;min-height:52px;padding:0 4px;background:var(--card);border:1px solid var(--line);border-radius:10px}
+.m-asa-ord{width:44px;align-self:stretch;display:grid;place-items:center;font-size:22px;color:var(--mute);cursor:grab;touch-action:none}
+.m-ord b{flex:1;min-width:0;font:700 17px/1.1 var(--head);text-transform:uppercase;padding:6px 0;overflow-wrap:anywhere}
+.m-flecha{flex:none;width:44px;min-height:44px;border:0;border-radius:8px;background:none;color:var(--accent);font-size:20px}
+.m-flecha:disabled{color:var(--line)}
+.m-fin{display:block;height:6px}
+.m-ej.alzada{position:fixed;z-index:30;margin:0;box-shadow:0 12px 28px rgba(0,0,0,.25);transform:rotate(-1.2deg) scale(1.02);border:2px solid var(--accent);pointer-events:none}
+.m-hueco{border:2px dashed var(--accent);border-radius:10px;background:color-mix(in srgb,var(--accent) 7%,transparent)}
+
+/* Listas con filas (pautas del plan, Añadir) */
+.m-lista{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:0 12px}
+.m-li{display:flex;align-items:center;gap:10px;width:100%;min-height:54px;padding:6px 0;border:0;border-bottom:1px solid var(--line);background:none;text-align:left;font-size:16px;color:var(--ink)}
+.m-li:last-child{border-bottom:0}
+.m-li:disabled{color:var(--mute)}
+.m-li .g,.m-op .g{flex:1;min-width:0}
+.m-li b{font-weight:600}
+.m-li small{display:block;font-size:13px;color:var(--mute)}
+.m-2l{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.m-li .ch{color:var(--mute);font-size:20px}
+.m-chk{width:22px;height:22px;flex:none;accent-color:var(--accent)}
+.m-thumb{width:40px;height:32px;border-radius:6px;background:var(--line);flex:none}
+.m-thumb.v{background:linear-gradient(135deg,#9fb3aa,#53665e)}
+
+/* Filtros por zona (Biblioteca y Añadir): fila que se desliza de lado; con ratón, baja de línea */
+.m-filtros{display:flex;gap:6px;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;margin:0 -14px;padding:0 14px}
+.m-filtros .chip{flex:none;min-height:44px;padding:0 14px;font-size:14px}
+@media (pointer:fine){.m-filtros{flex-wrap:wrap}}
+.m .chips .chip{min-height:44px;padding:0 14px;font-size:14px}
+.m-sh .btn.peligro{background:var(--warn);color:#fff;border:0}
+
+/* Hoja inferior: el diálogo del editor en el móvil */
+#capa:has(.m-sh){place-items:end center;padding:0}
+.dlg.m-sh{width:100%;max-width:480px;max-height:88dvh;overflow-y:auto;overscroll-behavior:contain;contain:content;border:0;border-radius:18px 18px 0 0;padding:8px 16px calc(18px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:10px;box-shadow:0 -8px 30px rgba(0,0,0,.2)}
+/* Asa: franja de arriba para tirar de la hoja hacia abajo y cerrarla */
+.m-asa{flex:none;align-self:stretch;height:28px;margin:-8px -16px -8px;display:flex;justify-content:center;align-items:center;touch-action:none;cursor:grab}
+.m-asa::before{content:"";width:40px;height:5px;border-radius:3px;background:var(--line)}
+.m-sh h3{font:700 22px/1.1 var(--head);text-transform:uppercase;margin:0}
+.m-sh .btn{width:100%;flex:none;padding-block:8px;white-space:normal;overflow-wrap:anywhere}   /* un nombre largo baja de línea */
+.m-sh .btns{flex-direction:column}
+.m-op{display:flex;align-items:center;gap:12px;width:100%;min-height:52px;border:0;border-bottom:1px solid var(--line);background:none;text-align:left;font-size:16px;padding:4px 0;color:var(--ink)}
+.m-op:last-child{border-bottom:0}
+.m-op:disabled{color:var(--mute);opacity:.5}
+.m-op small{display:block;font-size:13px;color:var(--mute)}
+.m-op.peligro{color:var(--warn);font-weight:600}
+.m-op[role="radio"]::before{content:"";flex:none;box-sizing:border-box;width:20px;height:20px;border-radius:50%;border:2px solid var(--ctl)}
+.m-op[aria-checked="true"]::before{border:6px solid var(--accent)}
+.m-op .ch{margin-left:auto;color:var(--mute);font-size:20px}
+.m-enlace{flex:none;max-height:calc(4lh + 20px);overflow-y:auto;font:15px ui-monospace,Consolas,monospace;overflow-wrap:anywhere;background:var(--bg);border-radius:8px;padding:10px;user-select:all;-webkit-user-select:all}
+
+/* Aviso: por encima de la barra de secciones o de la del plan */
+body:has(.m-tb) #aviso{bottom:calc(72px + env(safe-area-inset-bottom))}
+body:has(.m-bar) #aviso{bottom:calc(84px + env(safe-area-inset-bottom))}
+
+/* Las dos barras a la vez, como una sola pieza: la del plan (dentro de su main) y, debajo, la de secciones */
+.m-main:has(+.m-tb)>.m-bar{padding-bottom:6px}
+.m-main+.m-tb{border-top:0}
+body:has(.m-main+.m-tb) #aviso{bottom:calc(142px + env(safe-area-inset-bottom))}
+
+/* Con una hoja abierta, arriba: abajo taparía sus botones */
+body:has(#capa:not([hidden]) .m-sh) #aviso{top:calc(12px + env(safe-area-inset-top));bottom:auto}
+
+/* Pantalla sin plan */
+.l-ini{justify-content:safe center;gap:12px;padding:20px 16px}
+.l-ini>svg{width:58px;height:58px}
+.l-ini h2{font:700 34px/1 var(--head);text-transform:uppercase;margin:0;text-wrap:balance}
+.l-ini p{margin:0}
+.l-ini .note{font-size:14px}
+.l-ini a.btn{text-decoration:none}
+.l-c{text-align:center}
+
+/* Biblioteca de base: ocultos al final, con «Mostrar», y la nota del pie */
+.m-oc summary{min-height:48px;padding:0 4px;font-size:15px}
+.m-oc .m-li,.m-oc .m-li b{color:var(--mute)}
+.m .mostrar{min-height:44px;padding:0 12px;font-size:14px}
+.m-pie{font-size:13px;color:var(--mute);text-align:center;padding:4px 12px 8px}
+
+/* Vídeo y pautas editables */
+.m-vid{margin-left:6px;font-size:12px;color:var(--accent);text-decoration:none}
+a.m-vid{display:inline-grid;place-items:center;min-width:32px;min-height:32px;margin-left:0}
+.m-thumb{display:grid;place-items:center;font-size:12px;color:var(--mute)}
+.m-thumb.v{color:#fff}
+.m-pa{padding:0}
+.m-lab{display:flex;align-items:center;gap:10px;flex:1;min-width:0;min-height:54px;padding:6px 0}
+.m-ed{flex:none;min-width:44px;min-height:44px;border:0;background:none;color:var(--accent);font:600 14px var(--body)}
+.m-ada{display:inline;font-size:12px;color:var(--accent);margin-left:6px}

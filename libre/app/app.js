@@ -1,25 +1,35 @@
-// App del cliente. Pantallas de la maqueta de Iris: C1-C8 y E1-E5. La lógica sin pantallas está en web/libre/nucleo/.
-import { ErrorPlan, ErrorVersion, migrarEstado, DESCANSO, TOPES, validarEstado } from "../nucleo/formato.js?v=0.5.0";
-import { deEnlace } from "../nucleo/enlace.js?v=0.5.0";
-import { leerArchivo, exportarCopia, exportarTabla } from "../nucleo/archivo.js?v=0.5.0";
-import { comparar, diferencias, aplicarPlan, estadoVacio, registrar, idPropio, cuenta, recientes, registroDe, fichaDe,
-  actualDe, seriesDe, cambiaSeries, segDe, repsDe, rellenoDe, estaHecho, diaQueToca, textoSesion } from "../nucleo/estado.js?v=0.5.0";
-import { idYouTube, urlVideo } from "../nucleo/edicion.js?v=0.5.0";
-import { ZONAS, BIBLIOTECA, buscarEjercicio, sinonimoDe, zonaDe, entradaDe, palabras } from "../nucleo/biblioteca.js?v=0.5.0";
-import { normal, unir, plural, coma } from "../comun/texto.js?v=0.5.0";
-import { isoDe, deIso, esFecha, formatear, minSeg, duracion } from "../comun/fechas.js?v=0.5.0";
-import { esc, html, pon } from "../comun/html.js?v=0.5.0";
+// App de entrenar. La lógica sin pantallas está en nucleo/. Códigos de pantalla que citan los comentarios:
+//   C1 abrir el enlace · C1b plan guardado, con botón de instalar · C1c igual, con los pasos a mano
+//   C2 instalar en iPhone · C3 entreno del día · C3b recordatorio de instalar · C4 ejercicio abierto
+//   C5 historial · C7 llega un plan nuevo · C8 ajustes
+//   E1 sin plan · E2 enlace incompleto · E3 llega un plan anterior · E4 archivo que no sirve · E5 historial vacío
+import { ErrorPlan, ErrorVersion, migrarEstado, DESCANSO, TOPES, validarEstado } from "../nucleo/formato.js?v=0.9.2";
+import { deEnlace, mismoPlan } from "../nucleo/enlace.js?v=0.9.2";
+import { leerArchivo, exportarCopia, exportarTabla } from "../nucleo/archivo.js?v=0.9.2";
+import { comparar, diferencias, aplicarPlan, volverAPlan, estadoVacio, registrar, idPropio, cuenta, recientes, registroDe, fichaDe,
+  actualDe, seriesDe, cambiaSeries, segDe, repsDe, rellenoDe, estaHecho, diaQueToca, textoSesion } from "../nucleo/estado.js?v=0.9.2";
+import { idYouTube, urlVideo } from "../nucleo/edicion.js?v=0.9.2";
+import { ZONAS, BIBLIOTECA, buscarEjercicio, sinonimoDe, zonaDe, entradaDe, palabras } from "../nucleo/biblioteca.js?v=0.9.2";
+import { normal, unir, plural, coma } from "../comun/texto.js?v=0.9.2";
+import { isoDe, deIso, esFecha, formatear, minSeg, duracion } from "../comun/fechas.js?v=0.9.2";
+import { esc, html, pon } from "../comun/html.js?v=0.9.2";
 
-// Lo propio de cada app (Go: app/go.js; Libre: libre.js), que llega por arrancar (ADR 0074). Su HTML llega marcado
-// (html`…` de comun/html.js). nombre: el del icono;
+// Lo propio de cada app (su rama; en Libre, libre.js), que llega por arrancar (ADR 0074). Su HTML llega marcado
+// (html`…` de comun/html.js). nombre: el del icono; sw: ruta de su service worker desde la página;
 // logo: HTML de las pantallas de llegada; contacto: HTML de la tarjeta de Ajustes; privacidad(sec): las secciones de
 // su pantalla; llegada: HTML de E1 que dice cómo llega el plan; reenviar: HTML de la línea de E2 para pedirlo otra
-// vez (líneas de «Qué puedes hacer»). Opcionales: aviso, HTML de una línea fija en E1 y C1; corto(texto) da el enlace largo de uno corto (null si no es corto) y noAbre(error, otra)
-// pinta su pantalla si el error es suyo (true) o no (false).
+// vez (líneas de «Qué puedes hacer»). Opcionales: aviso, HTML de una línea fija en E1 y C1; corto(texto) da el enlace
+// largo de uno corto (null si no es corto); noAbre(error, otra) pinta su pantalla si el error es suyo (true) o no
+// (false); delEditor(plan) dice si lo acaba de mandar el editor de este mismo móvil, que ya lo ha confirmado;
+// versiones: true si avisa de una versión del plan igual o anterior con otro contenido, aunque llegue sola, y quita el
+// enlace de la dirección al decidir; version: la que enseña Ajustes, si la app lleva la suya (si no, VERSION). Con editor propio en el mismo móvil (ADR 0101): cabecera(plan), HTML junto a la rueda de Ajustes en la pantalla del plan; finPlan(plan), HTML del final de cada
+// día y de Pautas, y de Ajustes; crear(), HTML de E1 sin plan, delante de llegada; otros, lo que guarda aparte de la app:
+// que(conPlan) da los textos de lo que hay y borrar() lo borra; alCambiar, frase de «Cambiar de móvil»; enSafari (ADR 0103):
+// pide() dice si, en un iPhone sin instalar y sin plan, se enseñan antes los pasos; seguir() anota «Seguir en Safari» y sigue() dice si está anotado: con o sin plan, no se repiten.
 let rama = {};
 
-const CLAVE = document.documentElement.dataset.claves;   // el prefijo lo pone cada index.html (Go: plan-entreno)
-// Zona de esfuerzo buscada y tope (Basti, 2026-11-18: fijos en la v1; que los decida la fisio, en otra revisión).
+const CLAVE = document.documentElement.dataset.claves;   // el prefijo lo pone el index.html de cada app
+// Zona de esfuerzo buscada y tope: fijos en la v1; que los decida quien prepara el plan queda para otra revisión.
 const ESFUERZO = { zona: [6, 7], tope: 7 };
 const $ = id => document.getElementById(id);
 const app = $("app"), capa = $("capa"), hoja = capa.querySelector(".sheet");
@@ -27,17 +37,14 @@ const app = $("app"), capa = $("capa"), hoja = capa.querySelector(".sheet");
 // En iPhone, Safari y la app instalada no comparten datos: en Safari no se guarda nada antes de instalar (C2).
 const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1;
 const instalada = navigator.standalone === true || matchMedia("(display-mode: standalone)").matches;
-// Vista previa desde el editor (?vista, Basti 2026-11-19): ni lee ni guarda en este navegador.
+// Vista previa desde el editor (?vista): ni lee ni guarda en este navegador.
 const vista = new URLSearchParams(location.search).has("vista");
 
 // Manifiesto solo fuera de iOS: Android lo necesita (con start_url) para instalar la app; en iPhone, sin él, el icono
-// abre la dirección con la que se instaló, con el plan en el # (pruebas/egunefit, prueba 2).
+// abre la dirección con la que se instaló, con el plan en el #.
 if (!ios) pon(document.head, html`<link rel="manifest" href="manifest.webmanifest">`, "beforeend");
-// abrir sin cobertura (sw.js); sin él, la app va igual. updateViaCache "none": sw.js solo importa archivos.js y
-// sw-base.js, y un cambio en ellos debe verse aunque Pages los tenga en su caché de 10 min
-navigator.serviceWorker?.register("sw.js", { updateViaCache: "none" }).catch(() => {});
 
-// Aviso de instalar en Android (Iris: C1b, C1c y C3b; en iPhone es C2). Chrome y la app instalada comparten
+// Aviso de instalar en Android (C1b, C1c y C3b; en iPhone es C2). Chrome y la app instalada comparten
 // localStorage: la app instalada deja la marca y la pestaña de Chrome ya no avisa.
 const android = /Android/.test(navigator.userAgent);
 const INSTALAR = CLAVE + "-instalar";   // { instalada: true } o { cerrado: hito } (recordatorio de C3 cerrado)
@@ -65,14 +72,14 @@ const leerAjustes = () => {
 let ajustes = leerAjustes();
 const ponerAjuste = (k, v) => { ajustes = { ...ajustes, [k]: v }; try { if (!vista) localStorage.setItem(AJUSTES, JSON.stringify(ajustes)); } catch { /* vale hasta cerrar */ } };
 const ponerTema = t => globalThis.aplicarTema?.(t);
-const VERSION = "0.5.0";   // SemVer: cambiarla al publicar (README, «Estado»)
-// Rueda de Ajustes (Iris): forma de Lucide «settings» (ISC), 24 px en un toque de 44.
+const VERSION = "0.9.2";   // SemVer: cambiarla al publicar
+// Rueda de Ajustes: forma de Lucide «settings» (ISC), 24 px en un toque de 44.
 const RUEDA = html`<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
   <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/>
   <circle cx="12" cy="12" r="3"/></svg>`;
 
 let avisoCarga;
-let datosMasNuevos = false;   // cargar() vio datos de una versión más nueva: guardar() no los pisa (Basti, 2026-12-15)
+let datosMasNuevos = false;   // cargar() vio datos de una versión más nueva: guardar() no los pisa
 let textoVisto = null;   // lo último que se leyó de o se escribió en CLAVE: si cambia, otra ventana (Chrome / la app instalada) ha guardado
 let estado = vista ? estadoVacio() : cargar();   // la vista previa ni lee ni guarda
 let dia = 0;   // pestaña abierta en el plan: índice del día, o "pautas"
@@ -80,10 +87,11 @@ let dia = 0;   // pestaña abierta en el plan: índice del día, o "pautas"
 // ---------- Utilidades ----------
 
 const fecha = iso => formatear(deIso(iso));
-// «mar 22 dic» (Próxima revisión, Iris 3b): sin año, la revisión cae en las semanas siguientes.
+const fechaCorta = iso => fecha(iso).replace(` ${hoy().slice(0, 4)}`, "");   // sin el año, si es este
+// «mar 22 dic» (Próxima revisión): sin año, la revisión cae en las semanas siguientes.
 const formatoRevision = new Intl.DateTimeFormat("es-ES", { weekday: "short", day: "numeric", month: "short" });
 const diaRevision = iso => formatoRevision.format(deIso(iso)).replace(",", "").replaceAll(".", "");
-// «2/5», y con el año si no es este («2/5/25»), para no confundirlas (Iris).
+// «2/5», y con el año si no es este («2/5/25»), para no confundirlas.
 const diaMes = iso => {
   const f = deIso(iso), dm = `${f.getDate()}/${f.getMonth() + 1}`;
   return f.getFullYear() === new Date().getFullYear() ? dm : `${dm}/${String(f.getFullYear()).slice(-2)}`;
@@ -112,7 +120,7 @@ function cargar() {
         ? "Tus datos son de una versión más nueva: cierra y vuelve a abrir la app para actualizarla."
         : "No se pudieron leer tus datos guardados; se han apartado sin borrar.";
     }
-    return estadoVacio();   // vacío o ilegible: no se escribe nada hasta que el cliente guarde algo
+    return estadoVacio();   // vacío o ilegible: no se escribe nada hasta que se guarde algo
   }
 }
 
@@ -148,13 +156,14 @@ function releer() {
 
 // Al volver a la app o al guardar la otra ventana: si hay datos nuevos, se repinta con ellos.
 function alCambiarFuera() {
-  if (!releer()) return;
+  if (!releer()) return actualizarFin();
+  if (pendiente) return llega(pendiente, false);   // repintar cerraría su hoja sin haber decidido
   estado.plan ? pantallaPlan() : pantallaPegar();
 }
 
 // arriba = false: repintar sin mover el scroll (al marcar una serie).
 export function pintar(h, acciones = {}, arriba = true) {
-  cerrarHoja();
+  ocultarHoja();
   pon(app, h);
   conectar(app, acciones);
   if (arriba) scrollTo(0, 0);
@@ -180,7 +189,13 @@ let volverA = null;   // lo que tenía el foco al abrir la hoja
 // Con la hoja o el temporizador abiertos, la pantalla y la barra de descanso, fuera del teclado y del lector.
 const fondo = () => { app.inert = barra.inert = !capa.hidden || !crono.hidden; };
 
+// La cierra quien entrena (botón, fondo o Escape): si era la de un plan que ha llegado solo, es que no lo quiere.
 function cerrarHoja() {
+  if (capa.hidden) return;
+  ocultarHoja();
+  if (pendiente) decidido();
+}
+function ocultarHoja() {
   if (capa.hidden) return;
   capa.hidden = true;
   fondo();
@@ -197,7 +212,16 @@ function aviso(texto) {
 
 // ---------- Llegada del plan ----------
 
+let pendiente = null;   // con rama.versiones, el plan que ha llegado solo y sigue sin decidirse
+// Usado o rechazado: fuera el #, para que recargar no pregunte otra vez. En iPhone se queda: con él se instala.
+function decidido() {
+  pendiente = null;
+  if (rama.versiones && !ios && !vista && location.hash) quitarEnlace();
+}
+const quitarEnlace = () => history.replaceState(null, "", location.pathname + location.search);
+
 async function inicio() {
+  pendiente = null;
   // En la vista previa, cada # del editor es un plan desde cero (el mismo rev ya visto no se ignora).
   if (vista) estado = estadoVacio();
   if (avisoCarga) { aviso(avisoCarga); avisoCarga = null; }   // una sola vez, no en cada hashchange
@@ -214,31 +238,50 @@ async function inicio() {
       if (rama.noAbre?.(e, inicio)) return;
       throw e;
     }
-    // El corto, cambiado por el largo: el icono del iPhone y las recargas ya no dependen de Supabase.
+    // El corto, cambiado por el largo: el icono del iPhone y las recargas ya no dependen del servidor del corto.
     if (largo) history.replaceState(null, "", "#" + largo);
-    if (ios && !instalada && !vista) return pantallaInstalar(plan);
+    if (ios && !instalada && !vista && !rama.enSafari?.sigue()) return pantallaInstalar(plan);
     return llega(plan, false);
   }
+  if (ios && !instalada && !vista && rama.enSafari?.pide()) return pantallaInstalarSinPlan();
   estado.plan ? pantallaPlan() : pantallaPegar();
 }
 
-// aMano: el cliente lo ha pegado o ha abierto un .plan. Si llega solo (el # del icono de iPhone o un enlace en
-// Android), un plan igual o anterior se ignora en silencio.
+// aMano: quien entrena lo ha pegado o ha abierto un .plan. Si llega solo (el # del icono de iPhone o un enlace en
+// Android), un plan igual o anterior se ignora en silencio; con rama.versiones, solo si dice lo mismo o en el iPhone
+// instalado, que reabre siempre el mismo #. Del editor de este móvil (rama.delEditor), ya viene
+// confirmado: solo se pregunta si es otro plan.
 function llega(plan, aMano) {
+  const delEditor = !aMano && !!rama.delEditor?.(plan);
   const caso = comparar(estado.plan, plan);
-  if (caso === "primero") return aMano ? usar(plan) : pantallaGuardar(plan);
+  // Sin el #, recargar no lo trae otra vez. En iPhone se queda: con él se instala. El primero, hasta «Empezar» (usar).
+  if (delEditor && !ios && caso !== "primero") quitarEnlace();
+  pendiente = rama.versiones && !aMano && !delEditor && !vista ? plan : null;
+  if (caso === "primero") {
+    if (aMano) return usar(plan);
+    pantallaGuardar(plan);   // también del editor: es lo que queda si no se puede guardar
+    return delEditor ? usar(plan) : undefined;
+  }
   pantallaPlan();
-  if (caso === "nuevo") hojaNuevo(plan);
-  else if (caso === "otro") hojaOtro(plan);
-  else if (aMano && caso === "anterior") hojaAnterior(plan);
-  else if (aMano) aviso("Ya tienes este plan");
+  if (caso === "nuevo") delEditor ? usar(plan) : hojaNuevo(plan);
+  else if (caso === "otro") delEditor ? hojaCambiar(plan) : hojaOtro(plan);
+  else {
+    const otraVersion = !!rama.versiones && !mismoPlan(estado.plan, plan);
+    if (!aMano && !delEditor && (!otraVersion || ios && instalada)) decidido();
+    else if (caso === "anterior") hojaAnterior(plan);
+    else if (otraVersion) hojaDistinto(plan);
+    else aviso("Ya tienes este plan");
+  }
 }
 
 function usar(plan) {
   const primero = !estado.plan;
-  if (!guardar(aplicarPlan(estado, plan, hoy()))) return;
+  const vuelve = ["igual", "anterior"].includes(comparar(estado.plan, plan));
+  if (!guardar((vuelve ? volverAPlan : aplicarPlan)(estado, plan, hoy()))) return;
   dia = 0;
-  if (primero && avisarInstalar()) return pantallaGuardado();
+  pendiente = null;
+  if (primero && avisarInstalar()) return pantallaGuardado();   // con el # hasta «Empezar»: lo pide «Abrir en Chrome»
+  decidido();
   pantallaPlan();
   if (!vista) aviso(primero ? "Plan guardado en este móvil" : "Plan actualizado. Tu historial sigue.");   // en la vista previa ya lo dice la franja
 }
@@ -261,11 +304,11 @@ async function abrirEnlace(texto) {
   return { plan: await deEnlace(largo ?? texto), largo };
 }
 
-// Para las pantallas de las ramas (E6 de Go): si hay plan guardado y volver a él quitando el enlace del #.
+// Para las pantallas propias de cada rama: si hay plan guardado y volver a él quitando el enlace del #.
 export const hayPlan = () => !!estado.plan;
-export function volverAlPlan() { history.replaceState(null, "", location.pathname + location.search); pantallaPlan(); }
+export function volverAlPlan() { quitarEnlace(); pantallaPlan(); }
 
-// .plan o copia elegidos por el cliente. Si no sirve, E4 (no se toca nada).
+// .plan o copia elegidos a mano. Si no sirve, E4 (no se toca nada).
 $("archivo").onchange = async ev => {
   const f = ev.target.files[0];
   ev.target.value = "";
@@ -340,7 +383,7 @@ function pantallaGuardado() {
         : html`<div class="note">Un icono en tu pantalla de inicio. Tu plan ya está dentro.</div>${pasosAndroid()}`}
       <button class="lnk ahora" data-a="ahora">Ahora no</button>
     </div>` : ""}`, {
-    empezar: () => pantallaPlan(),
+    empezar: () => { decidido(); pantallaPlan(); },
     instalar: () => instalar(pantallaGuardado),
     ahora: () => app.querySelector(".instalar").remove(),
   });
@@ -385,38 +428,52 @@ const franjaCopia = () => avisarCopia
       <button class="x" data-a="cerrarCopia" aria-label="Cerrar">✕</button></div>`
   : "";
 
+// Pasos de C2; abrir: qué hacer en el último, tras «Abre la app desde el icono».
+const pasosIphone = abrir => html`<div class="steps">
+      <div><span>Toca <span class="ico" aria-hidden="true">⬆</span> <b>Compartir</b>. Si no lo ves, está en el menú de la barra de direcciones (⋯ o ≡).</span></div>
+      <div><span>Elige <b>Añadir a pantalla de inicio</b>.</span></div>
+      <div><span>Abre <b>${rama.nombre}</b> desde el icono${abrir}.</span></div>
+    </div>`;
+
+// C2 sin plan (rama.enSafari)
+function pantallaInstalarSinPlan() {
+  pintar(html`<div class="center">
+    ${rama.logo}
+    <h1 class="big">Instala ${rama.nombre}</h1>
+    ${pasosIphone(html` y toca <b>Crear mi plan</b>`)}
+    <button class="mbtn alt" data-a="seguir">Seguir en Safari</button>
+    <p class="note c">Funciona, pero tu plan y tu historial pueden borrarse.</p>
+  </div>`, { seguir: () => { rama.enSafari.seguir(); pantallaPegar(); } });
+}
+
 // C2 · Instalar en iPhone (Safari sin instalar: no se guarda nada aquí)
 function pantallaInstalar(plan) {
   pintar(html`<div class="center">
     <div class="note">${planDe(plan)} · ${fecha(plan.fecha)} · ${plural(plan.dias.length, "día", "días")}</div>
     <h1 class="big">Tu plan está listo. Primero, instálala</h1>
     <p>En iPhone, si no la añades a la pantalla de inicio, Safari puede borrar tu plan y tu historial tras unos días sin abrirla.</p>
-    <div class="steps">
-      <div><span>Toca <span class="ico" aria-hidden="true">⬆</span> Compartir, abajo en Safari.</span></div>
-      <div><span>Elige <b>Añadir a pantalla de inicio</b>.</span></div>
-      <div><span>Abre <b>${rama.nombre}</b> desde el icono. Tu plan ya estará dentro.</span></div>
-    </div>
+    ${pasosIphone(". Tu plan ya estará dentro")}
     <button class="mbtn alt" data-a="seguir">Seguir en Safari</button>
     <p class="note c">Funciona, pero tu historial puede borrarse.</p>
     <p class="note c">¿Ya la tienes instalada? <button class="lnk" data-a="copiar">Copia este enlace</button> y pégalo dentro de la app.</p>
   </div>`, {
-    seguir: () => llega(plan, false),
+    seguir: () => { rama.enSafari?.seguir(); llega(plan, false); },
     copiar: () => navigator.clipboard.writeText(location.href).then(
       () => aviso("Enlace copiado. Ahora ábrela desde el icono y pégalo."),
       () => aviso("No se ha podido copiar: mantén pulsada la barra de direcciones y copia")),
   });
 }
 
-// E1 · Sin plan, o «Abrir un plan nuevo» con plan (desde E2 y, más adelante, C8)
+// E1 · Sin plan, o «Abrir un plan nuevo» con plan (desde E2 y C8)
 function pantallaPegar() {
   const conPlan = !!estado.plan;
   pintar(html`<div class="center">
     ${conPlan ? "" : rama.logo}
     <h1 class="big">${conPlan ? "Abrir un plan nuevo" : "Aún no tienes plan"}</h1>
-    ${rama.llegada}
+    ${conPlan ? "" : rama.crear?.() ?? ""}${rama.llegada}
     <div><label class="lbl" for="enlace">Enlace de tu plan</label>
       <input class="inp" id="enlace" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://…/#p1…"></div>
-    <button class="mbtn" data-a="abrir">Abrir mi plan</button>
+    <button class="mbtn${!conPlan && rama.crear ? " alt" : ""}" data-a="abrir">Abrir mi plan</button>
     <button class="mbtn alt" data-a="archivo">Abrir archivo .plan</button>
     ${conPlan ? html`<button class="mbtn alt" data-a="volver">Volver a mi plan</button>`
       : html`<p class="note c">¿Cambias de móvil? <button class="lnk" data-a="archivo">Importar copia</button></p>${rama.aviso ?? ""}`}
@@ -445,32 +502,52 @@ function pantallaIncompleto(error) {
   </div>`, { pegar: pantallaPegar, archivo: elegirArchivo });
 }
 
-// C7 · Llega un plan nuevo
-function hojaNuevo(plan) {
-  const d = diferencias(estado.plan, plan);
+// Qué cambia al usar el plan que llega. d: sus diferencias(); peso: cómo se dice el de un ejercicio.
+function recuadro(d, peso) {
   const lineas = [
     d.entran.length && html`<div><b class="okc">+</b><span>${esc(d.entran.join(", "))}</span></div>`,
     d.salen.length && html`<div><b class="warn">−</b><span>${esc(d.salen.join(", "))}</span></div>`,
-    d.pesos.length && html`<div><b>~</b><span>${esc(d.pesos.map(p => `${p.n}: empieza en ${p.peso} kg`).join(" · "))}</span></div>`,
+    d.pesos.length && html`<div><b>~</b><span>${esc(d.pesos.map(p => `${p.n}: ${peso(p)}`).join(" · "))}</span></div>`,
   ].filter(Boolean);
+  return html`<div class="diff">${lineas.length ? lineas : html`<div>Mismos ejercicios: cambian indicaciones o pautas.</div>`}</div>`;
+}
+const pesoQueLlega = p => `${p.estrena ? "empieza en" : "pasa a"} ${kg(p.peso)}`;
+// El de una revisión igual o anterior (volverAPlan).
+const recuadroVuelve = plan => html`${recuadro(diferencias(estado.plan, plan, true), pesoQueLlega)}
+    <div class="presc">Si la usas, tu historial se conserva.</div>`;
+
+// C7 · Llega un plan nuevo
+function hojaNuevo(plan) {
+  const d = diferencias(estado.plan, plan);
   abrirHoja(html`<h2 class="big">Plan nuevo</h2>
     <div class="note">Revisión ${plan.rev} · ${fecha(plan.fecha)} (tienes la del ${fecha(estado.plan.fecha)})</div>
-    <div class="diff">${lineas.length ? lineas : html`<div>Mismos ejercicios: cambian indicaciones o pautas.</div>`}</div>
-    <div class="presc">Tu historial y tus pesos se conservan.</div>
+    ${recuadro(d, pesoQueLlega)}
+    <div class="presc">${d.pesos.length ? "Tu historial se conserva." : "Tu historial y tus pesos se conservan."}</div>
     <button class="mbtn" data-a="usar">Usar el plan nuevo</button>
     <button class="mbtn alt" data-a="no">Ahora no</button>`, { usar: () => usar(plan), no: cerrarHoja });
 }
 
-// E3 · Llega un plan anterior (solo pegado o abierto a propósito)
+// E3 · Llega un plan anterior (pegado o abierto a propósito; con rama.versiones, también solo)
 function hojaAnterior(plan) {
   abrirHoja(html`<h2 class="big">Este plan es anterior al tuyo</h2>
     <div class="note">Este enlace es la revisión ${plan.rev} (${fecha(plan.fecha)}). Tú ya tienes la revisión ${estado.plan.rev} (${fecha(estado.plan.fecha)}).</div>
-    <div class="presc">Seguramente has abierto un mensaje viejo. Tu plan actual sigue igual.</div>
+    ${rama.versiones ? "" : html`<div class="presc">Seguramente has abierto un mensaje viejo. Tu plan actual sigue igual.</div>`}
+    ${recuadroVuelve(plan)}
     <button class="mbtn" data-a="no">Quedarme con el mío</button>
     <button class="mbtn alt" data-a="usar">Usar el anterior</button>`, { no: cerrarHoja, usar: () => usar(plan) });
 }
 
-// Plan de otro cliente: se pide confirmación; si se usa, el historial se conserva (no se borra nada).
+// La misma revisión con otro contenido: el plan se ha cambiado en dos sitios (solo con rama.versiones).
+function hojaDistinto(plan) {
+  abrirHoja(html`<h2 class="big">Hay otra versión de tu plan</h2>
+    <div class="note">${plan.fecha === estado.plan.fecha ? `Las dos son del ${fechaCorta(plan.fecha)}.`
+      : `La que has abierto es del ${fechaCorta(plan.fecha)}; la tuya, del ${fechaCorta(estado.plan.fecha)}.`}</div>
+    ${recuadroVuelve(plan)}
+    <button class="mbtn" data-a="no">Quedarme con la mía</button>
+    <button class="mbtn alt" data-a="usar">Usar esta versión</button>`, { no: cerrarHoja, usar: () => usar(plan) });
+}
+
+// Plan de otra persona: se pide confirmación; si se usa, el historial se conserva (no se borra nada).
 function hojaOtro(plan) {
   const de = p => (p.cli.trim() ? html`de ${esc(p.cli)}` : "otro");
   abrirHoja(html`<h2 class="big">${plan.cli.trim() ? html`Este plan es para ${esc(plan.cli)}` : "Este es otro plan"}</h2>
@@ -478,6 +555,17 @@ function hojaOtro(plan) {
     <div class="presc">Si no es tuyo, no lo uses. Si lo usas, sustituye al plan actual; el historial se conserva.</div>
     <button class="mbtn" data-a="no">Quedarme con el mío</button>
     <button class="mbtn alt" data-a="usar">Usar este plan</button>`, { no: cerrarHoja, usar: () => usar(plan) });
+}
+
+// Otro plan, del editor de este móvil: es de quien entrena, así que solo se confirma el cambio.
+function hojaCambiar(plan) {
+  const nombre = p => p.cli.trim() || "Mi plan", de = nombre(estado.plan), a = nombre(plan), iguales = de === a;
+  const cual = p => `del ${fechaCorta(p.fecha)} (${plural(p.dias.length, "día", "días")})`;
+  abrirHoja(html`<h2 class="big">¿Cambiar de plan?</h2>
+    <div class="note">${iguales ? `${plan.cli.trim() ? `Los dos se llaman «${a}». ` : ""}Ahora entrenas con el ${cual(estado.plan)}; el del editor es ${cual(plan)}.` : `Ahora entrenas con «${de}». Vas a pasar a «${a}».`}</div>
+    <div class="presc">Se ponen los pesos que trae. Tu historial se conserva.</div>
+    <button class="mbtn" data-a="usar">${iguales ? "Entrenar con el del editor" : `Entrenar con «${a}»`}</button>
+    <button class="mbtn alt" data-a="no">${iguales ? "Seguir con el de ahora" : `Seguir con «${de}»`}</button>`, { usar: () => usar(plan), no: cerrarHoja });
 }
 
 // ---------- C8 · Ajustes: copia, datos, temporizador y tema (y E4) ----------
@@ -488,6 +576,7 @@ const diasDesde = iso => Math.round((deIso(hoy()) - deIso(iso)) / 864e5);
 
 // error: { archivo, ajeno } si el último archivo elegido no sirve (E4).
 function pantallaAjustes(error) {
+  const editable = !!estado.plan && !!rama.finPlan && !vista;
   const n = sesiones(estado), dias = esFecha(estado.ultimaCopia) ? diasDesde(estado.ultimaCopia) : null;
   const ultima = dias == null
     ? (n ? html`<div class="note warn">Aún no has hecho ninguna copia</div>` : "")
@@ -497,7 +586,7 @@ function pantallaAjustes(error) {
       Busca la copia que exportaste desde «Exportar copia» o el archivo <code>.plan</code> que te enviaron.</div>
     <div class="note">Tu plan y tu historial actuales no se han tocado.</div>
     <button class="mbtn alt" data-a="archivo">Elegir otro archivo</button></div>`;
-  // Orden (Iris): lo que protege los datos, lo del día a día y lo informativo.
+  // Orden: lo que protege los datos, lo del día a día y lo informativo.
   const opcion = (v, t) => html`<button aria-pressed="${ajustes.tema === v}" data-a="tema" data-v="${v}">${t}</button>`;
   const inter = (k, t) => html`<button class="sw" role="switch" aria-checked="${ajustes[k]}" data-a="inter" data-k="${k}"><span>${t}</span><i aria-hidden="true"></i></button>`;
   pintar(html`<button class="atras" data-a="volver">← ${estado.plan ? "Mi plan" : "Volver"}</button>
@@ -512,10 +601,11 @@ function pantallaAjustes(error) {
       <div class="note">Para verla en Excel o Google Sheets. No sirve para recuperar tus datos: para eso, la copia.</div>
       <button class="mbtn alt" data-a="tabla">Exportar tabla</button></div>` : ""}
     <div class="card grid"><b>Cambiar de móvil</b>
-      <div class="note">En el móvil nuevo, instala la app y abre el archivo de copia.</div>
+      <div class="note">En el móvil nuevo, instala la app y abre el archivo de copia.${rama.alCambiar ? ` ${rama.alCambiar}` : ""}</div>
       <button class="mbtn alt" data-a="archivo">Importar copia</button></div>
-    <div class="card grid"><b>Abrir un plan nuevo</b>
-      <div class="note">Copia el enlace que te han enviado y pégalo aquí, o abre el archivo <code>.plan</code>.</div>
+    <div class="card grid"><b>${editable ? "Tu plan" : "Abrir un plan nuevo"}</b>
+      ${editable ? html`${finPlan()}<div class="note">¿Tienes otro? Pega su enlace o abre el archivo <code>.plan</code>.</div>`
+        : html`<div class="note">Copia el enlace que te han enviado y pégalo aquí, o abre el archivo <code>.plan</code>.</div>`}
       <button class="mbtn alt" data-a="pegar">Pegar enlace de un plan</button>
       <button class="mbtn alt" data-a="archivo">Abrir archivo .plan</button></div>
     <div class="card grid"><b>Temporizador</b>
@@ -532,7 +622,7 @@ function pantallaAjustes(error) {
       <div class="row"><span>Sin conexión</span><span class="r"><span class="okc">Plan, registro y notas</span><br><span class="note">Los vídeos necesitan conexión</span></span></div>
       <div class="row" id="persistente" hidden><span>Datos protegidos del borrado</span><span></span></div>
       <div class="row"><span>Instalada</span><span class="${instalada ? "okc" : "warn"}">${instalada ? "Sí" : "No"}</span></div>
-      <div class="row"><span>Versión</span><span class="note">${VERSION}</span></div>
+      <div class="row"><span>Versión</span><span class="note">${rama.version ?? VERSION}</span></div>
     </div>`, {
     volver: () => (estado.plan ? alHistorial(0, ".aj") : pantallaPegar()),
     exportar: () => exportar(), tabla: exportarCsv, archivo: elegirArchivo, pegar: pantallaPegar,
@@ -555,7 +645,7 @@ function pantallaAjustes(error) {
   }, () => {});
 }
 
-// Texto de privacidad por capas: resumen y «En detalle» (Mentor, 2026-12-01; genérico, sin datos de la clínica).
+// Texto de privacidad por capas: resumen y «En detalle» (genérico, sin datos de quien prepara el plan).
 function pantallaPrivacidad() {
   const sec = (t, cuerpo) => html`<section class="card priv"><h2 class="h5">${t}</h2>${cuerpo}</section>`;
   pintar(html`<button class="atras" data-a="volver">← Ajustes</button>
@@ -595,7 +685,7 @@ async function exportar(despues = pantallaAjustes) {
   if (!guardar({ ...estado, ultimaCopia: hoy() })) return;
   avisarCopia = false;
   despues();
-  // Sin el menú de compartir, que se sepa dónde ha ido (Basti, 2026-12-16; texto para Iris).
+  // Sin el menú de compartir, que se sepa dónde ha ido.
   if (hecho === "descargado") aviso("Copia guardada en Descargas");
 }
 
@@ -615,15 +705,17 @@ function hojaCopia({ estado: copia, fecha: f }) {
     <button class="mbtn alt" data-a="usar">Usar la copia</button>`, { no: cerrarHoja, usar: () => usarCopia(copia) });
 }
 
-// Confirmación del borrado (Iris): lo seguro es el botón principal (la copia, o «No borrar» si ya hay una de hoy).
+// Confirmación del borrado: lo seguro es el botón principal (la copia, o «No borrar» si ya hay una de hoy).
 function hojaBorrar() {
   const n = sesiones(estado), copiaHoy = estado.ultimaCopia === hoy();
-  const que = [estado.plan && "tu plan", n && plural(n, "sesión", "sesiones"), conNota().length && "tus notas"].filter(Boolean);
-  const uno = que.length < 2 && (!que.length || estado.plan || n === 1);   // «Se borra» (tu plan, 1 sesión) o «Se borran»
+  const otros = rama.otros?.que(!!estado.plan) ?? [];
+  const que = [estado.plan && "tu plan", ...otros, n && plural(n, "sesión", "sesiones"), conNota().length && "tus notas"].filter(Boolean);
+  const uno = que.length < 2 && /^(tu |el |1 |$)/.test(que[0] ?? "");   // «Se borra» (tu plan, 1 sesión) o «Se borran»
+  const aparte = otros.length ? " Esa copia no lleva lo del editor: ábrelo antes y guarda también la suya." : "";
   abrirHoja(html`<h2 class="big">¿Borrar tus datos de este móvil?</h2>
     <div class="note">Se borra${uno ? "" : "n"} ${unir(que) || "todo lo guardado"}. No se puede deshacer.</div>
-    ${copiaHoy ? html`<div class="presc">Tienes una copia de hoy: con ella puedes recuperarlo todo.</div>`
-      : html`<div class="presc">Antes, exporta una copia: es la única forma de recuperarlo.</div><button class="mbtn" data-a="copia">Exportar copia</button>`}
+    ${copiaHoy ? html`<div class="presc">Tienes una copia de hoy: con ella puedes recuperar${aparte ? " tu plan y tu historial" : "lo todo"}.${aparte}</div>`
+      : html`<div class="presc">Antes, exporta una copia: es la única forma de recuperarlo.${aparte}</div><button class="mbtn" data-a="copia">Exportar copia</button>`}
     <button class="mbtn ${copiaHoy ? "" : "alt"}" data-a="no">No borrar</button>
     <button class="mbtn peligro" data-a="si">Borrar</button>`, {
     // exportar() repinta Ajustes: el foco, al «Borrar» nuevo, para que la hoja vuelva a él al cerrarse.
@@ -633,12 +725,12 @@ function hojaBorrar() {
     },
     no: cerrarHoja,
     si: () => {
-      // Se queda la marca de instalada (CLAVE-instalar): es del móvil, no del cliente. En la vista previa no
+      // Se queda la marca de instalada (CLAVE-instalar): es del móvil, no de la persona. En la vista previa no
       // se toca nada guardado.
-      if (!vista) try { localStorage.removeItem(CLAVE); localStorage.removeItem(AJUSTES); } catch { /* sin almacenamiento, nada que borrar */ }
+      if (!vista) try { localStorage.removeItem(CLAVE); localStorage.removeItem(AJUSTES); rama.otros?.borrar(); } catch { /* sin almacenamiento, nada que borrar */ }
       quitarDescanso();
       estado = estadoVacio();
-      datosMasNuevos = false;   // los ha borrado el cliente: ya no hay nada que proteger
+      datosMasNuevos = false;   // se han borrado a propósito: ya no hay nada que proteger
       dia = 0;
       ajustes = leerAjustes();
       ponerTema("");
@@ -668,7 +760,7 @@ const hoy = () => {
   return s?.fecha < d && Date.now() - s.t < SIGUE ? s.fecha : d;
 };
 
-// Lo de rellenar y contar está en libre/nucleo/estado.js; aquí, con el estado y el día de hoy.
+// Lo de rellenar y contar está en nucleo/estado.js; aquí, con el estado y el día de hoy.
 const regHoy = id => registroDe(estado, hoy(), id);
 const actual = id => actualDe(estado, hoy(), id);
 const ficha = id => fichaDe(estado, id);
@@ -677,7 +769,7 @@ const tiempo = e => segDe(estado, hoy(), e);
 const deLaPauta = (e, id) => rellenoDe(estado, hoy(), e, id);
 const hecho = e => estaHecho(estado, hoy(), e);
 const diaSugerido = () => diaQueToca(estado, hoy());
-const kg = n => `${coma(n)} kg`;   // espacio que no corta: «20 / kg» no se parte (Iris, 2026-11-29)
+const kg = n => `${coma(n)} kg`;   // espacio que no corta: «20 / kg» no se parte
 // Vacío: undefined (Number("") daría 0: vaciar el peso lo dejaba en 0 kg).
 // Tope de 999 (kg, reps, series): «9e99» pasaba como número.
 const numero = v => { const n = String(v).trim() && Number(String(v).replace(",", ".")); return Number.isFinite(n) && n >= 0 ? Math.min(n, 999) : undefined; };
@@ -692,7 +784,7 @@ const extra = s => (s >= 120 ? 60 : 10);
 function anotar(e, cambios, base) {
   if (!base) { releer(); base = estado; }
   const { fecha: _f, rev: _r, ...previo } = base.registros.find(r => r.fecha === hoy() && r.id === e.id) ?? { id: e.id, ...deLaPauta(e) };
-  // dia: la pestaña del plan desde la que se anota por primera vez (C5 la enseña en cada fila; Basti, 2026-11-26).
+  // dia: la pestaña del plan desde la que se anota por primera vez (C5 la enseña en cada fila).
   // No cambia si luego se toca desde otra pestaña que también lleva el ejercicio.
   const entrada = { ...previo, ...cambios, dia: previo.dia ?? (typeof dia === "number" ? nombreDia(base.plan.dias[dia]) : undefined) };
   for (const k of Object.keys(entrada)) if (entrada[k] === undefined) delete entrada[k];
@@ -703,7 +795,7 @@ function anotar(e, cambios, base) {
 }
 
 
-// ---------- Sonido, vibración, pantalla encendida (como Entreno Sebas) ----------
+// ---------- Sonido, vibración, pantalla encendida ----------
 
 let audio;
 // El AudioContext se crea o se reanuda con un toque: iOS no deja sonar uno creado fuera de un gesto.
@@ -728,7 +820,7 @@ const barra = $("descanso");
 let descanso = { fin: 0, iv: 0 };
 
 // Con la pantalla apagada el fin del descanso no suena (el navegador para la página): se pide tenerla encendida,
-// como en el temporizador. Si el cliente la apaga a mano, no hay nada que hacer (límite de la plataforma).
+// como en el temporizador. Si se apaga a mano, no hay nada que hacer (límite de la plataforma).
 function empezarDescanso(seg) {
   prepararSonido();
   pantallaEncendida();
@@ -779,7 +871,7 @@ function empezarCrono(e) {
     <div class="fila"><button class="mbtn" data-a="mas">+${duracion(mas)}</button></div>
     <div class="fila"><button class="mbtn" data-a="pausa">Pausa</button><button class="mbtn" data-a="parar">Parar</button></div>`);
   conectar(crono, {
-    // Sumar tiempo en marcha (Basti, 2026-11-24): cuenta en lo que se guarda como hecho.
+    // Sumar tiempo en marcha: cuenta en lo que se guarda como hecho.
     mas: () => {
       tm.total += mas;
       if (tm.pausa) tm.pausa += mas; else tm.fin += mas * 1000;
@@ -831,7 +923,7 @@ function terminarCrono() {
 
 function marcarSerie(e, i) {
   prepararSonido();
-  // Tocar la última hecha la desmarca; una anterior no hace nada (Basti, 2026-12-15).
+  // Tocar la última hecha la desmarca; una anterior no hace nada.
   const antes = regHoy(e.id)?.series ?? 0, ahora = i === antes ? i - 1 : i;
   if (i < antes) return;
   if (!anotar(e, { series: ahora })) return;
@@ -843,18 +935,18 @@ function alternarHecho(e, valor = !regHoy(e.id)?.hecho) {
   if (anotar(e, { hecho: valor || undefined })) pantallaPlan(false);
 }
 
-// Reps del cliente con el texto de la pauta (Basti, 2026-12-15: si sube de 3 × 10 a 3 × 12, la tarjeta dice 3 × 12;
+// Reps propias con el texto de la pauta (si se sube de 3 × 10 a 3 × 12, la tarjeta dice 3 × 12;
 // con rango, su número): las de hoy o las que trae C4, en lugar del número o rango del principio («10 por lado» →
 // «12 por lado»).
-function repsCliente(e) {
+function repsPropias(e) {
   const n = regHoy(e.id)?.reps ?? repsDe(estado, e, actual(e.id));
   return n == null || !e.reps ? e.reps : String(e.reps).replace(/^\d+(?:\s*(?:-|–|a)\s*\d+)?/, n);
 }
 
-// delCliente: series y reps del cliente (C3); sin él, las de la fisio (cabecera y pauta de C4: ADR 0039).
-function pauta(e, ficha, conDescanso = true, delCliente = false) {
-  const cli = delCliente && ficha.reg === "srp";
-  const series = cli && e.series ? nSeries(e) : e.series, reps = cli ? repsCliente(e) : e.reps;
+// propias: series y reps de quien entrena (C3); si no, las del plan (cabecera y pauta de C4: ADR 0039).
+function pauta(e, ficha, conDescanso = true, propias = false) {
+  const cli = propias && ficha.reg === "srp";
+  const series = cli && e.series ? nSeries(e) : e.series, reps = cli ? repsPropias(e) : e.reps;
   const partes = [];
   if (series && reps) partes.push(`${series} × ${reps}`);
   else if (series) partes.push(plural(series, "serie", "series"));
@@ -864,7 +956,7 @@ function pauta(e, ficha, conDescanso = true, delCliente = false) {
   return partes.join(" · ");
 }
 
-// Vídeo en la lista del día, como en Entreno Sebas (Basti, 2026-11-24): se abre fuera (en el móvil, la app de YouTube).
+// Vídeo en la lista del día: se abre fuera (en el móvil, la app de YouTube).
 function enlaceVideo(f) {
   const url = urlVideo(f.vid);
   return url ? html`<div class="links"><a href="${esc(url)}" target="_blank" rel="noopener">▶ Vídeo</a></div>` : "";
@@ -881,13 +973,13 @@ function tarjeta(e, d, j) {
       <span class="tx">${esc(f.n)}${nota ? html` <span class="note">${esc(nota)}</span>` : ""}</span></button>${via}${enlaceVideo(f)}</div>`;
   }
   const peso = estado.pesos[id], seg = f.reg === "t" ? tiempo(e) : 0, n = nSeries(e);
-  // Sin peso (Basti, 2026-11-18), la píldora lleva la pauta; en los de tiempo, el tiempo de hoy. Va dentro del botón
-  // de la cabecera (Iris, 2026-11-30: un solo destino de 44 px), que abre el ejercicio con su campo a la vista. Para el
-  // lector solo cuenta el peso: la pauta y el tiempo ya están en .rx.
+  // Sin peso, la píldora lleva la pauta; en los de tiempo, el tiempo de hoy. Va dentro del botón de la cabecera (un
+  // solo destino de 44 px), que abre el ejercicio con su campo a la vista. Para el lector solo cuenta el peso: la pauta
+  // y el tiempo ya están en .rx.
   const [foco, pill] = f.reg === "t" ? ["tiempo", seg ? duracion(seg) : "Tiempo"]
     : f.reg !== "srp" ? []
     : peso != null ? ["peso", kg(peso)]
-      : ["tot", esc(e.reps ? `${n} × ${repsCliente(e)}` : plural(n, "serie", "series"))];
+      : ["tot", esc(e.reps ? `${n} × ${repsPropias(e)}` : plural(n, "serie", "series"))];
   const hechas = r?.series ?? 0;
   const series = f.reg === "t" && !e.series
     ? html`<div class="acts"><button data-a="hecho" ${ref} aria-pressed="${!!r?.hecho}">${r?.hecho ? "✓ Hecho" : "Marcar hecho"}</button></div>`
@@ -895,11 +987,22 @@ function tarjeta(e, d, j) {
       html`<button class="set" data-a="serie" data-i="${k + 1}" ${ref} aria-pressed="${k < hechas}" aria-label="Serie ${k + 1}">${k + 1}</button>`)}</div>`;
   const botones = [
     seg ? html`<button data-a="crono" ${ref}>Temporizador ${duracion(seg)}</button>` : "",
-    html`<button data-a="ver" ${ref}>Editar</button>`,   // peso, series, cambiar… todo en C4 (Basti, 2026-11-30)
+    html`<button data-a="ver" ${ref}>Editar</button>`,   // peso, series, cambiar… todo en C4
   ].filter(Boolean);
   return html`<div class="card"><button class="exh" data-a="ver" ${foco ? html`data-foco="${foco}"` : ""} ${ref}><div><div class="exn">${esc(f.n)}</div>${via}
     <div class="rx">${esc(pauta(e, f, true, true))}</div></div>${pill ? html`<span class="pill"${foco === "peso" ? "" : html` aria-hidden="true"`}>${pill}</span>` : ""}</button>${enlaceVideo(f)}${series}
     <div class="acts">${botones}</div></div>`;
+}
+
+// Final de cada día, de Pautas y tarjeta de Ajustes: lo que ponga la rama para cambiar el plan. Al volver del editor o al
+// guardar él en otra ventana, puede decir otra cosa.
+const finPlan = () => { const h = vista ? "" : rama.finPlan?.(estado.plan); return h ? html`<div class="fin-plan">${h}</div>` : ""; };
+// Lo mismo, en la cabecera.
+const alEditor = () => { const h = vista ? "" : rama.cabecera?.(estado.plan); return h ? html`<div class="al-editor">${h}</div>` : ""; };
+function actualizarFin() {
+  const f = app.querySelector(".fin-plan"), c = app.querySelector(".al-editor");
+  if (f && estado.plan) pon(f, rama.finPlan(estado.plan));
+  if (c && estado.plan) pon(c, rama.cabecera(estado.plan));
 }
 
 function pantallaPlan(arriba = true) {
@@ -910,7 +1013,7 @@ function pantallaPlan(arriba = true) {
   if (dia === "hist") {
     ({ cuerpo, sub } = historial());
   } else if (dia === "pautas") {
-    // Próxima revisión (la pone la fisio en el editor); vencida no se enseña: ya no dice nada al cliente.
+    // Próxima revisión (se pone en el editor); vencida no se enseña: ya no dice nada a quien entrena.
     cuerpo = [esFecha(plan.revisar) && plan.revisar >= hoy() ? html`<div class="card row"><b>Próxima revisión</b><span>${diaRevision(plan.revisar)}</span></div>` : "",
       plan.nota ? html`<div class="card presc">${esc(plan.nota)}</div>` : "",
       plan.pautas.map(p => html`<div class="card pauta"><b>${esc(p.t)}</b><span>${esc(p.x)}</span></div>`)];
@@ -923,10 +1026,11 @@ function pantallaPlan(arriba = true) {
     cuerpo = [html`<div class="prog"><div class="bar"><i style="width:${total ? Math.round((100 * hechos) / total) : 0}%"></i></div><span>${hechos} de ${total} hechos</span></div>`,
       bloques.map(b => html`<h2 class="h5">${esc(b.n)}${b.elegir ? html` <span class="note">· elige uno</span>` : ""}</h2>${b.ej.map(e => tarjeta(e, dia, j++))}`)];
   }
+  if (dia !== "hist") cuerpo.push(finPlan());
   const entrada = b => plan.dias[b.dataset.d].bloques.flatMap(x => x.ej)[b.dataset.j];
   pintar(html`<div class="ah"><h1>${esc(titulo)}</h1>
       <small>${sub ?? (navigator.onLine ? `Plan del ${fecha(plan.fecha)}` : html`<span class="off">Sin conexión · todo guardado</span>`)}</small>
-      <button class="aj" data-a="datos" aria-label="Ajustes">${RUEDA}</button></div>
+      ${alEditor()}<button class="aj" data-a="datos" aria-label="Ajustes">${RUEDA}</button></div>
     ${franjaInstalar() || franjaCopia()}
     <div class="tabs" role="tablist">${pestanas.map(([i, n]) =>
       html`<button class="tab" role="tab" id="tab-${i}" aria-controls="panel" aria-selected="${i === dia}" tabindex="${i === dia ? 0 : -1}" data-a="tab" data-i="${i}">${esc(n)}</button>`)}</div>
@@ -985,7 +1089,7 @@ function historial() {
 }
 const nota = (r, fecha = diaMes) =>
   html`<li${r.dolor ? html` class="pain"` : ""}><span class="note"><b>${fecha(r.fecha)}</b> · ${esc(nombreDe(r.por ?? r.id))}${r.dolor ? html` · <b class="warn">Paró por dolor</b>` : ""}</span>${r.nota ? html`«${esc(r.nota)}»` : ""}</li>`;
-// Filas con d/m y, encima de la primera de cada año anterior, una con su año (Iris, 2026-11-30: «31/12/25» no cabía).
+// Filas con d/m y, encima de la primera de cada año anterior, una con su año («31/12/25» no cabía).
 const dm = iso => `${Number(iso.slice(8))}/${Number(iso.slice(5, 7))}`;
 function conAnio(filas, fila) {
   const anio = String(new Date().getFullYear());
@@ -1027,12 +1131,10 @@ function cuadricula(fechas) {
     html`<div class="hcal-m" aria-hidden="true">${meses.map(m => html`<span>${m}</span>`)}</div><div>${celdas}</div></div></div>`];
 }
 
-// Evolución por ejercicio (Basti, 2026-11-26; antes la «Tabla» de Entreno Sebas, que mezclaba los días): cada
-// ejercicio hecho una vez (`por ?? id`: el mismo ejercicio comparte id en todos los días), en el orden del plan, y
-// una fila por sesión, lo último arriba: las 3 últimas; el ejercicio entero, en su pantalla (C5 para un año de
-// datos, Iris, 2026-11-30). Lo hecho en lugar de otro, aparte por cada
-// ejercicio al que sustituyó («X en lugar de A»), detrás de él. Con su título y su leyenda; nada si no hay filas
-// (solo movilidad).
+// Evolución por ejercicio: cada ejercicio hecho una vez (`por ?? id`: el mismo ejercicio comparte id en todos los
+// días), en el orden del plan, y una fila por sesión, lo último arriba: las 3 últimas; el ejercicio entero, en su
+// pantalla (para que C5 aguante un año de datos). Lo hecho en lugar de otro, aparte por cada ejercicio al que sustituyó
+// («X en lugar de A»), detrás de él. Con su título y su leyenda; nada si no hay filas (solo movilidad).
 function evolucion(regs) {
   const plan = estado.plan, grupos = new Map(), pos = new Map(), series = new Map();
   for (const e of entradas(plan)) { if (!pos.has(e.id)) pos.set(e.id, pos.size); if (!series.has(e.id)) series.set(e.id, e.series); }
@@ -1068,7 +1170,7 @@ function evolucion(regs) {
     <div class="note"><span class="dotm"></span> con anotación (toca el ejercicio para leerla)</div>`;
 }
 
-// Historial completo de un ejercicio en su propia pantalla (Iris, 2026-11-30): por meses, con cada nota bajo su
+// Historial completo de un ejercicio en su propia pantalla: por meses, con cada nota bajo su
 // sesión. `y`: el scroll de C5 al que se vuelve.
 let ultimaEvolucion = null;
 const MESES_L = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
@@ -1093,8 +1195,8 @@ function pantallaEjHist(clave, y) {
 
 // Mejora del ejercicio en una línea en escalón (peso; si no hay, reps; si no, segundos). Eje de tiempo real (se ven
 // los parones), primer y último valor rotulados, «paró por dolor» como punto de aviso. Tocar o pasar por encima
-// enseña la sesión más cercana. Solo una gráfica (Basti, 2026-11-30): la de reps bajaba a 8 en cada subida de peso
-// y se leía como ir a peor; las reps van en el aviso y en la lista. Nunca dos ejes en una gráfica.
+// enseña la sesión más cercana. Solo una gráfica: una de reps bajaría en cada subida de peso y se leería como ir a
+// peor; las reps van en el aviso y en la lista. Nunca dos ejes en una gráfica.
 const SVG_W = 320, M = { l: 6, r: 6, t: 22, b: 10 }, H_GRAF = 112;
 let puntosGrafica = [];
 function grafica(filas) {
@@ -1154,7 +1256,7 @@ function video(url) {
   const enlace = urlVideo(url);
   if (!enlace) return "";
   if (!navigator.onLine) return html`<div class="vid sin">▶ El vídeo necesita conexión</div>`;
-  // El reproductor de YouTube solo se carga si el cliente lo pide.
+  // El reproductor de YouTube solo se carga si se pide.
   if (idYouTube(url)) return html`<button class="vid" data-a="video">▶ Ver vídeo</button>`;
   return html`<a class="vid" href="${esc(enlace)}" target="_blank" rel="noopener">▶ Ver vídeo</a>`;
 }
@@ -1166,18 +1268,18 @@ function lineaHistorial(r, e) {
 function pantallaEjercicio(e, foco) {
   const plan = estado.plan, id = actual(e.id), f = ficha(id), orig = plan.fichas[e.id];
   const r = regHoy(e.id) ?? deLaPauta(e);
-  // Pauta de la fisio, solo lectura (Basti, 2026-11-29): su peso es el de empezar (plan.pesos), no el último del cliente.
-  const pesoFisio = f.reg === "srp" ? plan.pesos?.[id]?.kg : undefined;
-  const presc = [pauta(e, f, false), e.esf && `esfuerzo ${e.esf}`, pesoFisio != null && `empieza con ${kg(pesoFisio)}`].filter(Boolean).join(", ");
+  // Pauta del plan, solo lectura: su peso es el de empezar (plan.pesos), no el último que se haya usado.
+  const pesoPlan = f.reg === "srp" ? plan.pesos?.[id]?.kg : undefined;
+  const presc = [pauta(e, f, false), e.esf && `esfuerzo ${e.esf}`, pesoPlan != null && `empieza con ${kg(pesoPlan)}`].filter(Boolean).join(", ");
   const paso = (campo, etiqueta, valor) => html`<div><label class="lbl" for="c-${campo}">${etiqueta}</label><div class="step">
     <button data-a="menos" data-c="${campo}" aria-label="Menos">−</button>
     <input id="c-${campo}" inputmode="decimal" autocomplete="off" placeholder="—" value="${valor == null ? "" : coma(valor)}">
     <button data-a="mas" data-c="${campo}" aria-label="Más">+</button></div></div>`;
-  // Las alternativas de la fisio y los propios que el cliente ya ha usado en lugar de este ejercicio.
-  // Un propio con el nombre de una de ellas (la fisio la añadió después) no sale dos veces, salvo si es el de hoy.
-  const deFisio = [e.id, ...(orig.alt ?? []).filter(x => plan.fichas[x])], nombres = new Set(deFisio.map(x => normal(plan.fichas[x].n)));
+  // Las alternativas del plan y los propios ya usados en lugar de este ejercicio.
+  // Un propio con el nombre de una de ellas (añadida al plan después) no sale dos veces, salvo si es el de hoy.
+  const opcionesPlan = [e.id, ...(orig.alt ?? []).filter(x => plan.fichas[x])], nombres = new Set(opcionesPlan.map(x => normal(plan.fichas[x].n)));
   const propios = Object.entries(estado.propios ?? {}).filter(([, p]) => p.o === e.id && !nombres.has(normal(p.n))).map(([x]) => x);
-  const opciones = [...deFisio, ...propios];
+  const opciones = [...opcionesPlan, ...propios];
   if (!opciones.includes(id)) opciones.push(id);   // otra ficha del plan elegida en la biblioteca («en tu plan»)
   const seg = f.reg === "t" ? tiempo(e) : 0;
   const t = f.reg === "t" ? html`<div><span class="lbl">${e.series ? "Tiempo de cada serie" : "Tiempo"}</span><div class="step">
@@ -1274,7 +1376,7 @@ function pantallaEjercicio(e, foco) {
     };
   }
   $("c-nota").oninput = ev => anotar(e, { nota: ev.target.value.trim() || undefined });
-  // Biblioteca de referencia (Basti, 2026-12-08; maqueta de Iris, «C4 · Cambiar por»): sugerencias al escribir y lista
+  // Biblioteca de referencia (C4, «Cambiar por»): sugerencias al escribir y lista
   // por zona. Elegir una entrada crea un propio con su id fijo (b…): mismo ejercicio, mismo historial.
   const enPlan = new Map(Object.entries(plan.fichas).map(([x, fx]) => [normal(fx.n), x]));
   // Ficha del plan que es esta entrada: por su nombre o un sinónimo («Sentadilla a caja» del plan = «Sentadilla a cajón»),
@@ -1344,7 +1446,7 @@ function pantallaEjercicio(e, foco) {
 
   if (inp) {
     inp.oninput = () => { inp.setCustomValidity(""); pintarSugs(); };
-    // Arriba de la pantalla, para que las sugerencias quepan sobre el teclado (Iris: 300 ms, lo que tarda en salir).
+    // Arriba de la pantalla, para que las sugerencias quepan sobre el teclado (300 ms: lo que tarda en salir).
     inp.onfocus = () => setTimeout(() => inp.scrollIntoView({ block: "start" }), 300);
     inp.onkeydown = ev => {
       const ops = [...sugs.querySelectorAll("[role=option]")], i = ops.findIndex(o => o.getAttribute("aria-selected") === "true");
@@ -1366,9 +1468,9 @@ function pantallaEjercicio(e, foco) {
     sugs.onmousedown = ev => ev.preventDefault();
   }
 
-  // Lo elegido o escrito: una ficha del plan con ese nombre (o el de un sinónimo) se usa tal cual (su peso e historial); si no, la entrada
-  // de la biblioteca con ese nombre o sinónimo («press banca» → Press de banca, con su registro); si no, un propio con el
-  // registro del ejercicio del plan.
+  // Lo elegido o escrito: una ficha del plan con ese nombre (o el de un sinónimo) se usa tal cual (su peso e
+  // historial); si no, la entrada de la biblioteca con ese nombre o sinónimo («press banca» → Press de banca, con su
+  // registro); si no, un propio con el registro del ejercicio del plan.
   function elegir(texto) {
     const n = texto.trim(), dada = entradaDe(n), b = dada && sirve(dada) ? dada : undefined;
     const x = enPlan.get(normal(n)) ?? (b && fichaDe(b));
@@ -1376,7 +1478,7 @@ function pantallaEjercicio(e, foco) {
     usarPropio(b?.n ?? n, b?.reg ?? orig.reg, b?.id);
   }
 
-  // Ejercicio propio (Basti, 2026-11-24): las alternativas de la fisio son ejemplos; el cliente puede poner el suyo.
+  // Ejercicio propio: las alternativas del plan son ejemplos; quien entrena puede poner el suyo.
   // Lleva su propio peso e historial, y el registro y el id de la biblioteca (bib) o, escrito a mano, el registro del
   // ejercicio del plan y el id sacado del nombre.
   function usarPropio(n, reg, bib) {
@@ -1421,11 +1523,18 @@ capa.querySelector(".dim").onclick = cerrarHoja;
 addEventListener("keydown", e => { if (e.key === "Escape") cerrarHoja(); });
 // Pantalla encendida mientras se entrena: se pide con el primer toque y al volver a la app (se pierde al salir).
 addEventListener("click", pantallaEncendida, { once: true });
-addEventListener("storage", ev => { if (ev.key === CLAVE) alCambiarFuera(); });
+addEventListener("storage", ev => { if ([CLAVE, `${CLAVE}-editor`].includes(ev.key)) alCambiarFuera(); });
 document.addEventListener("visibilitychange", () => { if (!document.hidden) { alCambiarFuera(); pantallaEncendida(); if (descanso.fin) tickDescanso(); } });
+addEventListener("pageshow", ev => { if (ev.persisted) alCambiarFuera(); });   // con «atrás» puede volver con el plan de antes
 addEventListener("hashchange", inicio);   // un enlace abierto en la misma pestaña solo cambia el #: no recarga
-// ?vista=enviado: un plan ya enviado, desde Mis planes del editor (Iris, 2026-12-09).
+// ?vista=enviado: un plan ya enviado, visto desde el editor.
 if (vista) pon(app, html`<div class="vista" role="note">${new URLSearchParams(location.search).get("vista") === "enviado"
   ? "Plan enviado · solo lectura" : "Vista previa: no se guarda nada"}</div>`, "beforebegin");
 // Arranca la app con la rama de cada marca.
-export function arrancar(r) { rama = r; inicio(); }
+export function arrancar(r) {
+  rama = r;
+  // abrir sin cobertura; sin él, la app va igual. updateViaCache "none": sw.js solo importa archivos.js y sw-base.js, y
+  // un cambio en ellos debe verse aunque Pages los tenga en su caché de 10 min
+  navigator.serviceWorker?.register(rama.sw, { updateViaCache: "none" }).catch(() => {});
+  inicio();
+}

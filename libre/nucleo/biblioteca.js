@@ -1,13 +1,13 @@
-// Biblioteca de base (Basti, 2026-12-08): para cambiar un ejercicio en C4 y, en el editor, los ejercicios con que
-// empieza cada clínica. Ejercicios estándar de gimnasio y de casa, sin rehabilitación. Elegir uno crea un propio con su id. id: fijo y escrito aquí (Basti, 2026-12-08), no sale
-// del nombre ni de la posición: se puede renombrar o mover sin partir el historial. Nunca se reutiliza; una entrada
-// nueva toma el siguiente número (hoy, b115). zona: índice en ZONAS (Basti, 2026-12-08: por zona, no por patrón de
-// movimiento, que es jerga para el cliente); reg: "srp" (series × reps + peso), "t" (tiempo) o "chk" (casilla);
+// Biblioteca de base: para cambiar un ejercicio en C4 y, en el editor, los ejercicios con que se empieza.
+// Ejercicios estándar de gimnasio y de casa, sin rehabilitación. Elegir uno crea un propio con su id. id: fijo y
+// escrito aquí, no sale del nombre ni de la posición: se puede renombrar o mover sin partir el historial. Nunca se
+// reutiliza; una entrada nueva toma el siguiente número (hoy, b115). zona: índice en ZONAS (por zona, no por patrón de
+// movimiento, que es jerga para quien entrena); reg: "srp" (series × reps + peso), "t" (tiempo) o "chk" (casilla);
 // sin: sinónimos para buscar. Dentro de cada zona, C4 las enseña en el orden de esta lista.
-import { normal } from "../comun/texto.js?v=0.5.0";
+import { normal } from "../comun/texto.js?v=0.9.2";
 
 export const ZONAS = ["Pecho", "Espalda", "Hombros", "Brazos", "Piernas", "Glúteos e isquios", "Core", "Cardio", "Movilidad"];
-// Grupo de los propios sin zona (Basti, 2026-12-09): en las listas, en el desplegable y en el Excel.
+// Grupo de los propios sin zona: en las listas, en el desplegable y en el Excel.
 export const SIN_ZONA = "Sin zona";
 export const esZona =x => Number.isInteger(x) && x >= 0 && x < ZONAS.length;
 // Registro de un ejercicio nuevo del editor según su zona: Cardio, tiempo; Movilidad, casilla; el resto, series × reps.
@@ -140,7 +140,7 @@ export const BIBLIOTECA = [
   { id: "b114", n: "Estiramiento de gemelo en pared", zona: 8, reg: "chk", sin: ["soleo", "estiramiento de gemelos"] },
 ];
 
-// Búsqueda por palabras (propuesta de Iris, 2026-12-08): cada palabra escrita es el principio de alguna palabra del
+// Búsqueda por palabras: cada palabra escrita es el principio de alguna palabra del
 // texto («press ban» → «Press de banca»). Sin acentos ni mayúsculas; los guiones separan palabras («Gato-camello»).
 export const palabras = s => normal(s).split(/[\s-]+/).filter(Boolean);
 const coincide = (texto, ps) => { const ws = palabras(texto); return ps.every(p => ws.some(w => w.startsWith(p))); };
@@ -176,8 +176,8 @@ export function porSinonimo(id, texto) {
 // Zona de un ejercicio por su nombre (o un sinónimo) exacto; -1 si no está.
 export const zonaDe = nombre => entradaDe(nombre)?.zona ?? -1;
 
-// ---------- La base en el editor (Basti, 2026-12-08) ----------
-// La clínica no copia la base: en editor.biblioteca, un id de base guarda solo lo que la clínica le cambia
+// ---------- La base en el editor ----------
+// El editor no copia la base: en editor.biblioteca, un id de base guarda solo lo que se le cambia
 // ({ n?, vid?, nota?, alt?, def?, oculta? }); zona y registro son siempre los de la base.
 
 const POR_ID = new Map(BIBLIOTECA.map(b => [b.id, b]));

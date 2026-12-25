@@ -1,8 +1,8 @@
 // Enlace corto (Basti, 2026-11-30): el largo, cifrado en Supabase; la clave solo va en el #. Lo usan la app (abrir)
 // y el editor (generar). Sin pantallas: funciona igual en el navegador y en Node (crypto es global en ambos).
 // c1.<id de 10>.<clave de 22>. AES-GCM de 128 bits: una clave nueva por enlace, y el IV delante de lo cifrado.
-import { ErrorPlan } from "../libre/nucleo/formato.js?v=0.5.0";
-import { aBase64url, deBase64url, fragmento } from "../libre/nucleo/enlace.js?v=0.5.0";
+import { ErrorPlan } from "../libre/nucleo/formato.js?v=0.9.2";
+import { aBase64url, deBase64url, fragmento } from "../libre/nucleo/enlace.js?v=0.9.2";
 
 const CORTO = "c1.";
 export const aCorto = (id, clave) => `${CORTO}${id}.${clave}`;

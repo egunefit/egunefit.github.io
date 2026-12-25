@@ -1,26 +1,48 @@
 // Editor en el móvil, lo de Pro: Mis planes, Nuevo plan, ⋯ del cliente, Reenviar, Pautas guardadas, Ajustes y
-// Equipo. Se suma al de libre/editor/movil.js (sus m, PANT, PADRE, SECCIONES, acc y cam); lo carga inicio.js.
-import { TOPES } from "../libre/nucleo/formato.js?v=0.5.0";
-import { nuevoId, nombreCompleto, nombreDe } from "../libre/nucleo/edicion.js?v=0.5.0";
-import { normal, largo } from "../libre/comun/texto.js?v=0.5.0";
-import { html, pon } from "../libre/comun/html.js?v=0.5.0";
-import { enSemanas, fechaTs } from "../libre/comun/fechas.js?v=0.5.0";
-import { borradorGuardado, ed, nube } from "./sesion.js?v=0.5.0";
-import { textoCopia } from "./copia.js?v=0.5.0";
+// Equipo. Se suma al de libre/editor/movil.js (sus m, PANT, PADRE, SECCIONES, acc, cam y extra); lo carga inicio.js.
+import { TOPES } from "../libre/nucleo/formato.js?v=0.9.2";
+import { nuevoId, nombreCompleto, nombreDe } from "../libre/nucleo/edicion.js?v=0.9.2";
+import { normal, largo } from "../libre/comun/texto.js?v=0.9.2";
+import { html, pon } from "../libre/comun/html.js?v=0.9.2";
+import { enSemanas, fechaTs } from "../libre/comun/fechas.js?v=0.9.2";
+import { borradorGuardado, ed, nube } from "./sesion.js?v=0.6.0";
+import { textoCopia } from "./copia.js?v=0.6.0";
 import { segVerPro, clientesConocidos, abrirCliente, empezar, conPautas, mando, otrasPro, nombreDePro, susCosas,
-  borradorDe, clientes, porApellido, porFecha, fichaDe, renombrar, ponerRevisar, pendientesMios, noSeReenvia } from "./planes.js?v=0.5.0";
-import { cargarClinica, tuCuenta, botonesMiembro } from "./equipo.js?v=0.5.0";
-import { $, diasDesde, aviso, abrirDialogo, cerrarDialogo, pintar, A, C, apilar } from "../libre/editor/armazon.js?v=0.5.0";
-import { v } from "../libre/editor/estado.js?v=0.5.0";
-import { SEMANAS } from "../libre/editor/plan.js?v=0.5.0";
-import { abrirVista } from "../libre/editor/generar.js?v=0.5.0";
-import { PANT, PADRE, SECCIONES, acc, cam, m, barra, cabecera, corta, buscable, alDia, obligatorio, hojaEnlace,
-  formPauta } from "../libre/editor/movil.js?v=0.5.0";
+  borradorDe, clientes, corta, porApellido, porFecha, fichaDe, renombrar, ponerRevisar, pendientesMios, noSeReenvia } from "./planes.js?v=0.6.0";
+import { cargarClinica, tuCuenta, botonesMiembro } from "./equipo.js?v=0.6.0";
+import { segTema } from "./apariencia.js?v=0.6.0";
+import { $, diasDesde, aviso, abrirDialogo, cerrarDialogo, pintar, A, C, apilar } from "../libre/editor/armazon.js?v=0.9.2";
+import { v } from "../libre/editor/estado.js?v=0.9.2";
+import { SEMANAS } from "../libre/editor/plan.js?v=0.9.2";
+import { abrirVista } from "../libre/editor/generar.js?v=0.9.2";
+import { PANT, PADRE, SECCIONES, acc, cam, extra, m, barra, cabecera, buscable, obligatorio, hojaEnlace,
+  formPauta } from "../libre/editor/movil.js?v=0.9.2";
 
 // Las pantallas, la barra y los «atrás» de Pro, sobre los del móvil de libre/editor/movil.js.
 Object.assign(PANT, { planes: pantPlanes, nuevo: pantNuevo, pautas: pantPautas, ajustes: pantAjustes, equipo: pantEquipo });
-Object.assign(PADRE, { nuevo: "planes", equipo: "ajustes" });
-SECCIONES.push(["planes", "Mis planes", pendientesMios], ["pautas", "Pautas"], ["ajustes", "Ajustes"]);
+Object.assign(PADRE, { dia: "planes", nuevo: "planes", equipo: "ajustes" });
+SECCIONES.push(
+  ["planes", "Mis planes", html`<svg viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M9 10h6M9 14h6M9 18h3"/></svg>`, pendientesMios],
+  ["pautas", "Pautas", html`<svg viewBox="0 0 24 24"><path d="M5 6h14M5 11h14M5 16h9"/></svg>`],
+  ["ajustes", "Ajustes", html`<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg>`]);
+// Pantallas de Pro: planes (la inicial) · nuevo · pautas · ajustes · equipo. orden: el de Mis planes; abierto: la tarjeta
+// de cliente abierta; busca: lo escrito en su buscador (se vacía al cambiar de sección, como los demás).
+Object.assign(m, { p: "planes", orden: "apellido", busca: "", abierto: null });
+const irSeccion = acc.mIr;
+acc.mIr = b => { m.busca = ""; irSeccion(b); };
+
+// Lo de Pro dentro del plan: el generado queda con su tarjeta abierta en Mis planes, y el ⋯ lleva nombre y fecha.
+extra.generado = plan => { m.abierto = plan.id; };
+extra.opcionesPlan = b => html`<button class="m-op" data-a="mNombre" data-id="${v.cli}"><span>Cambiar nombre y apellidos</span><span class="ch">›</span></button>
+    <button class="m-op" data-a="mFecha" data-id="${v.cli}" data-borr="1"><span>Revisar el plan<small>${b.revisar ? `El ${corta(b.revisar)}` : "Sin fecha"}</small></span><span class="ch">›</span></button>`;
+
+// Pantalla del día, para otro plan: sin lo abierto en el anterior.
+function alDia() {
+  m.p = "dia";
+  m.pautas = false;
+  m.ej = null;
+  m.especifica.clear();
+}
 
 // ---------- Mis planes ----------
 
@@ -302,6 +324,8 @@ function pantAjustes() {
       <button class="m-li" data-a="mEquipo"><span class="g"><b>Equipo</b><small>${admin ? "Quién está y códigos para invitar" : "Quién está"}</small></span><span class="ch" aria-hidden="true">›</span></button>
       <button class="m-li" data-a="copia"><span class="g"><b>Copia del equipo</b><small>${textoCopia()}</small></span><span class="ch" aria-hidden="true">›</span></button>
     </div>
+    <div class="m-card m-apar"><b id="tema-t">Apariencia</b>${segTema()}
+      <p class="note">«Sistema» sigue el modo claro u oscuro del dispositivo.</p></div>
     <div class="m-lista"><button class="m-li peligro" data-a="salir">Salir</button></div>
   </div>${barra()}`;
 }

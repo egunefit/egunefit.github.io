@@ -1,4 +1,4 @@
-/* App del cliente. Tokens y piezas de la maqueta de Iris (design/proyectos/008-pwa-entreno/web). */
+/* App de entrenar. Tokens y piezas. */
 @font-face{font-family:Barlow;font-weight:400;font-display:swap;src:url(../fuentes/barlow-400.woff2) format("woff2")}
 @font-face{font-family:Barlow;font-weight:500;font-display:swap;src:url(../fuentes/barlow-500.woff2) format("woff2")}
 @font-face{font-family:Barlow;font-weight:600;font-display:swap;src:url(../fuentes/barlow-600.woff2) format("woff2")}
@@ -28,10 +28,10 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 var(--body);-
   padding:calc(env(safe-area-inset-top,0px) + 12px) 16px calc(env(safe-area-inset-bottom,0px) + 24px)}
 #panel{display:flex;flex-direction:column;gap:10px}   /* lo de cada pestaña, separado como en #app */
 button{font:inherit;color:inherit;cursor:pointer}
-/* Toques (Iris, 2026-11-30): sin espera del doble toque y con respuesta al pulsar */
+/* Toques: sin espera del doble toque y con respuesta al pulsar */
 button,a{touch-action:manipulation}
 button:active:not(:disabled),a:active{opacity:.7}
-:focus-visible{outline:2px solid var(--accent);outline-offset:2px}   /* foco con teclado (Iris, 2026-11-30) */
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}   /* foco con teclado */
 .step :focus-visible{outline-offset:-2px}   /* .step recorta lo que sale (overflow:hidden) */
 p{margin:0}
 code{font-size:.9em}
@@ -57,6 +57,12 @@ button.exh{width:100%;min-height:44px;background:none;border:0;padding:0;text-al
 .inp{width:100%;border:1.5px solid var(--ctl);border-radius:8px;padding:10px;background:var(--bg);color:var(--ink);font:16px var(--body);min-height:44px}
 .mbtn{min-height:48px;width:100%;border-radius:9px;border:0;background:var(--accent);color:var(--accent-ink);font:700 18px var(--head);letter-spacing:.05em;text-transform:uppercase;display:grid;place-items:center;text-align:center;padding:0 12px}
 .mbtn.alt{background:transparent;color:var(--ink);border:1.5px solid var(--ctl)}
+a.mbtn{text-decoration:none}
+/* Al editor del mismo móvil (finPlan y crear, de la rama) */
+.fin-plan{display:grid;gap:4px;margin-top:10px}
+.card .fin-plan{margin-top:0}
+.o{display:flex;align-items:center;gap:10px;color:var(--mute);font-size:14px;margin:4px 0}
+.o::before,.o::after{content:"";flex:1;height:1px;background:var(--line)}
 .lnk{background:none;border:0;padding:10px 0;min-height:44px;font-weight:700;text-decoration:underline;color:var(--ink)}
 .center{flex:1;display:flex;flex-direction:column;justify-content:center;gap:12px}
 .logo{width:58px;height:58px;border-radius:16px;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center}
@@ -73,7 +79,7 @@ button.exh{width:100%;min-height:44px;background:none;border:0;padding:0;text-al
 .steps{display:grid;gap:10px;counter-reset:s}
 .steps div{display:flex;gap:10px;align-items:flex-start;font-size:15px}
 .steps div::before{counter-increment:s;content:counter(s);flex:none;width:28px;height:28px;border-radius:50%;background:var(--ink);color:var(--bg);display:grid;place-items:center;font:700 16px var(--head)}
-.ico{display:inline-grid;place-items:center;width:22px;height:22px;border:1.5px solid currentColor;border-radius:5px;font-size:13px;vertical-align:-5px}
+.ico{display:inline-grid;place-items:center;width:22px;height:22px;border:1.5px solid currentColor;border-radius:5px;font-size:13px;vertical-align:0}
 .row{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:15px}
 .row b{text-align:right}
 .presc{border-left:4px solid var(--accent);padding:2px 0 2px 10px;font-size:15px}
@@ -86,7 +92,7 @@ button.exh{width:100%;min-height:44px;background:none;border:0;padding:0;text-al
 
 /* C3 · Entreno del día */
 .off{display:inline-flex;gap:6px;align-items:center;font-size:12px;font-weight:600;color:var(--ok-text)}
-.off::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--ok)}
+.off::before{content:"";flex:none;width:8px;height:8px;border-radius:50%;background:var(--ok)}
 .prog{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--mute)}
 .bar{flex:1;height:7px;border-radius:4px;background:var(--line);overflow:hidden}
 .bar i{display:block;height:100%;background:var(--accent)}
@@ -103,7 +109,7 @@ button.exh{width:100%;min-height:44px;background:none;border:0;padding:0;text-al
 .acts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
 .acts button{min-height:44px;border:1.5px solid var(--ctl);border-radius:8px;background:transparent;font:600 15px var(--body)}
 .acts button:only-child{grid-column:1/-1}
-/* Vídeo en la lista del día (como Entreno Sebas) */
+/* Vídeo en la lista del día */
 .links{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
 .links a{font-size:14px;font-weight:600;color:var(--accent);border:1.5px solid var(--accent);border-radius:22px;padding:0 14px;text-decoration:none;min-height:44px;display:inline-flex;align-items:center}
 
@@ -152,13 +158,13 @@ textarea.inp{min-height:72px;resize:vertical;line-height:1.4}
 .evl{display:grid;gap:10px;flex:none}
 .evx{border:1px solid var(--line);border-radius:10px;background:var(--card);padding:10px 12px 0}
 .evh b{display:block;font-weight:600;font-size:15px;overflow-wrap:anywhere}
-/* Cabecera del ejercicio: 44 px de toque que no se ven como hueco (Iris): se come el padding de arriba de la tarjeta
+/* Cabecera del ejercicio: 44 px de toque que no se ven como hueco: se come el padding de arriba de la tarjeta
    y el principio de la primera fila (no se pulsa); relative, para quedar encima de ella y recibir el toque */
 .evh{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:-10px 0 -9px;position:relative;width:100%;min-height:44px;background:none;border:0;padding:0;text-align:left;color:inherit;font:inherit}
 .evh>span{font-size:22px;line-height:18px;color:var(--mute);transform:translateY(-3px)}   /* la tinta del «›» cae baja */
 .evh b small{display:block;font-weight:400;font-size:13px;color:var(--mute)}
 .evp{padding-bottom:6px}
-/* C5 · Gráfica del ejercicio (Iris, 2026-11-30); arriba, el hueco del aviso de la sesión tocada */
+/* C5 · Gráfica del ejercicio; arriba, el hueco del aviso de la sesión tocada */
 .evg{position:relative;margin:40px 0 4px}
 .evg svg{display:block;width:100%;height:auto;overflow:visible;touch-action:pan-y}
 .evg .gxs{display:flex;justify-content:space-between;gap:8px;font:500 13px var(--body);color:var(--mute);margin-top:4px}
@@ -195,7 +201,7 @@ textarea.inp{min-height:72px;resize:vertical;line-height:1.4}
 .anot li:last-child{border:0;padding-bottom:0}
 .anot li.pain{color:var(--warn)}
 
-/* Descanso fijo abajo y temporizador a pantalla completa (como Entreno Sebas) */
+/* Descanso fijo abajo y temporizador a pantalla completa */
 .rest{position:fixed;left:0;right:0;bottom:0;z-index:15;background:var(--ink);color:var(--bg);display:flex;align-items:center;justify-content:space-between;gap:10px;
   padding:12px 16px calc(12px + env(safe-area-inset-bottom,0px))}
 .rest .t{font:700 44px/1 var(--head);font-variant-numeric:tabular-nums}
@@ -219,6 +225,8 @@ body.con-descanso #app{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 100
 .sheet .big{font-size:28px}
 #aviso{position:fixed;left:16px;right:16px;bottom:calc(env(safe-area-inset-bottom,0px) + 20px);z-index:20;max-width:448px;margin:0 auto;
   background:var(--ink);color:var(--bg);border-radius:10px;padding:12px 14px;font-weight:600;text-align:center}
+/* Con una hoja abierta, arriba: abajo taparía sus botones */
+body:has(#capa:not([hidden])) #aviso{top:calc(env(safe-area-inset-top,0px) + 12px);bottom:auto}
 /* Vacío en vez de hidden: la región role=status ya existe cuando llega el texto y el lector lo anuncia */
 #aviso:empty{opacity:0;pointer-events:none}
 /* Vista previa desde el editor (?vista): nada se guarda */
@@ -240,6 +248,17 @@ body.con-descanso #app{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 100
 .estado-app .r{text-align:right}
 .ah small{margin-left:auto}
 .ah .aj{flex:none;align-self:center;width:44px;height:44px;margin:-8px -10px -8px 0;display:grid;place-items:center;background:none;border:0;padding:0;color:var(--ink);border-radius:8px}
+/* Al editor del mismo móvil, en la cabecera (cabecera, de la rama): con él, la fecha baja debajo del título */
+.al-editor{display:contents}
+.ah:has(.edp){display:grid;grid-template-columns:minmax(0,1fr) auto auto;column-gap:6px;row-gap:2px;align-items:start}
+.ah:has(.edp) h1{grid-area:1/1;overflow-wrap:anywhere}
+.ah:has(.edp) small{grid-area:2/1;justify-self:start;margin:0;text-align:left}
+.ah .edp{grid-area:1/2/3/3;margin-top:3px}
+.ah:has(.edp) .aj{grid-area:1/3/3/4;align-self:start;margin:3px -10px 0 0}
+.edp{position:relative;display:flex;align-items:center;gap:6px;min-height:44px;padding:0 11px 0 9px;border:1.5px solid var(--ctl);border-radius:8px;
+  color:var(--ink);font:600 16px/1 var(--head);letter-spacing:.03em;text-transform:uppercase;text-decoration:none;white-space:nowrap}
+.edp svg{width:18px;height:18px;flex:none}
+.edp[data-medias]::after{content:"";position:absolute;top:-6px;right:-6px;width:12px;height:12px;border-radius:50%;background:var(--accent);border:2px solid var(--bg)}
 .seg.t3{grid-template-columns:repeat(3,1fr)}
 .sws{display:grid}
 .sw{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;min-height:48px;background:none;border:0;border-top:1px solid var(--line);padding:0;text-align:left;font-size:16px}
@@ -250,7 +269,7 @@ body.con-descanso #app{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 100
 .sw[aria-checked="true"] i::after{transform:translateX(20px);background:var(--accent-ink)}
 @media (prefers-reduced-motion:reduce){.sw i,.sw i::after{transition:none}}
 
-/* C4 · Cambiar por: buscador y biblioteca de referencia (Iris, 2026-12-08; maqueta c4-biblioteca, c4.css). */
+/* C4 · Cambiar por: buscador y biblioteca de referencia */
 
 /* Campo «U otro ejercicio»: al enfocarlo sube arriba de la pantalla para que las sugerencias quepan sobre el teclado */
 #c-propio{scroll-margin-top:12px}

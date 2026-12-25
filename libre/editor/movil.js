@@ -1,42 +1,42 @@
-// Editor en el móvil: maqueta de Iris (design 008, web/movil). Lo pinta el editor en lugar de sus pantallas con el
-// ancho de un móvil (también en horizontal: táctil y poco alto; Basti, 2026-12-08). Aquí, el armazón (barra,
+// Editor en el móvil. Lo pinta el editor en lugar de sus pantallas con el ancho de un móvil (también en horizontal:
+// táctil y poco alto). Aquí, el armazón (barra,
 // cabecera, hojas) y las pantallas del plan, del enlace y de la biblioteca. Quien monta el editor añade las suyas a
-// m, PANT, PADRE, SECCIONES, acc y cam antes de iniciarMovil, que pasa acc y cam a los A y C del armazón (botones
-// data-a="m…" y campos data-c="m…"), y define mNombre y mFecha (⋯ del plan).
-import { TOPES, DESCANSO } from "../nucleo/formato.js?v=0.5.0";
-import { ZONAS, REG_DE_ZONA, zonaDe, deBase, porSinonimo } from "../nucleo/biblioteca.js?v=0.5.0";
-import { fijarPeso, moverEjercicio, pasoEjercicio, alternativas, urlVideo, conTexto, nombreDe } from "../nucleo/edicion.js?v=0.5.0";
-import { normal, largo, coma } from "../comun/texto.js?v=0.5.0";
-import { html, pon } from "../comun/html.js?v=0.5.0";
-import { deIso, minSeg } from "../comun/fechas.js?v=0.5.0";
-import { REG_HOJA, MAX_REPS, MAX_VIDEO, segundosDe } from "../nucleo/biblioteca.js?v=0.5.0";
-import { $, MOVIL, hoy, fecha, nombreFicha as nombreEj, pintar, aviso, abrirDialogo, cerrarDialogo, A, C, ponerAlVolver,
-  apilar, desapilar } from "./armazon.js?v=0.5.0";
-import { v, almacen, bib, borrador as borr, pautasGuardadas } from "./estado.js?v=0.5.0";
+// m, PANT, PADRE, SECCIONES, acc, cam y extra antes de iniciarMovil, que pasa acc y cam a los A y C del armazón
+// (botones data-a="m…" y campos data-c="m…").
+import { TOPES, DESCANSO } from "../nucleo/formato.js?v=0.9.2";
+import { ZONAS, REG_DE_ZONA, zonaDe, deBase, porSinonimo } from "../nucleo/biblioteca.js?v=0.9.2";
+import { fijarPeso, moverEjercicio, pasoEjercicio, alternativas, urlVideo, conTexto } from "../nucleo/edicion.js?v=0.9.2";
+import { normal, largo, coma } from "../comun/texto.js?v=0.9.2";
+import { html, pon } from "../comun/html.js?v=0.9.2";
+import { minSeg } from "../comun/fechas.js?v=0.9.2";
+import { REG_HOJA, MAX_REPS, MAX_VIDEO, segundosDe } from "../nucleo/biblioteca.js?v=0.9.2";
+import { $, MOVIL, nombreFicha as nombreEj, pintar, aviso, abrirDialogo, cerrarDialogo, A, C, ponerAlVolver,
+  apilar, desapilar } from "./armazon.js?v=0.9.2";
+import { v, almacen, bib, borrador as borr, pautasGuardadas, textos } from "./estado.js?v=0.9.2";
 import { seVe, fichasOcultas, ocultar, notaBase, notaVideo, cambiarFicha, claveZona, nombreZona,
-  opcionesZona, miniatura } from "./biblioteca.js?v=0.5.0";
-import { quitadosDelEnviado, marcaCambio, diaNuevo, editar, hayIgual, entradaDe, pautasLlenas } from "./plan.js?v=0.5.0";
-import { urlDe, MAX_ENLACE, planParaGenerar } from "./generar.js?v=0.5.0";
+  opcionesZona, miniatura } from "./biblioteca.js?v=0.9.2";
+import { quitadosDelEnviado, marcaCambio, diaNuevo, editar, hayIgual, entradaDe, pautasLlenas } from "./plan.js?v=0.9.2";
+import { urlDe, MAX_ENLACE, planParaGenerar } from "./generar.js?v=0.9.2";
 
-// Pantalla: planes · nuevo · dia · ordenar · anadir · bib · ficha · pautas · ajustes · equipo. orden: el de Mis planes;
-// abierto: la tarjeta de cliente abierta; busca: lo escrito en su buscador. En el día (cliente y día: v.cli y v.dia del
+// p, la pantalla: dia (la inicial) · ordenar · anadir · bib · ficha. En el día (plan y día: v.cli y v.dia del
 // editor): pautas, la pestaña «Pautas» elegida; ej: el ejercicio abierto (su id: no se repite en un día); especifica:
 // «día:id» con «+ Nota específica» abierta; bloque: al que se añade en «anadir». En Añadir y Biblioteca: buscaEj, lo
 // escrito en el buscador; filtro, la zona elegida («» todas, «s» sin zona). La ficha abierta es v.sel (la del editor) y
 // desdeFicha, la pantalla a la que vuelve (bib o dia).
-export const m = { p: "planes", orden: "apellido", busca: "", abierto: null, pautas: false, ej: null, especifica: new Set(), bloque: 0, buscaEj: "",
-  filtro: "", desdeFicha: "bib" };
-// Las que se abren desde otra (con «‹» y el «atrás» del sistema) y a cuál vuelven.
-export const PADRE = { dia: "planes", ordenar: "dia", anadir: "dia", get ficha() { return m.desdeFicha; } };
+export const m = { p: "dia", pautas: false, ej: null, especifica: new Set(), bloque: 0, buscaEj: "", filtro: "", desdeFicha: "bib" };
+// Las que se abren desde otra (con «‹» y el «atrás» del sistema) y a cuál vuelven. Quien monta el editor puede poner
+// dia: la pantalla desde la que se abre el plan.
+export const PADRE = { ordenar: "dia", anadir: "dia", get ficha() { return m.desdeFicha; } };
 export const acc = {}, cam = {};
+// Opcional, de quien monta el editor: generado(plan), al generar, antes de volver a la pantalla de la que sale el plan;
+// opcionesPlan(b), botones del ⋯ del plan, antes de la nota; opcionesDespues(b), los de después; pie(), los botones de
+// abajo del plan, en lugar de «Vista previa» y «Generar enlace».
+export const extra = {};
 
 // ---------- Utilidades ----------
 
-// Buscar cliente: sin acentos ni mayúsculas, y «Ana-María» es «ana maría».
+// Para buscar: sin acentos ni mayúsculas, y «Ana-María» es «ana maría».
 export const buscable = s => normal(s.replace(/-/g, " "));
-const formatoCorto = new Intl.DateTimeFormat("es-ES", { day: "numeric", month: "short" });
-// «12 ene»; con el año si no es este.
-export const corta = iso => (iso.slice(0, 4) === hoy().slice(0, 4) ? formatoCorto.format(deIso(iso)).replace(".", "") : fecha(iso));
 
 // El «atrás» del sistema (el historial está en armazon.js): de una pantalla hija, a su padre.
 ponerAlVolver(() => { if (PADRE[m.p]) { m.p = PADRE[m.p]; pintar(); } });
@@ -51,22 +51,17 @@ addEventListener("resize", () => {
 
 // ---------- Armazón ----------
 
-const ICO = {
-  bib: html`<svg viewBox="0 0 24 24"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v16H5.5A1.5 1.5 0 0 1 4 18.5z"/><path d="M13 4h5.5A1.5 1.5 0 0 1 20 5.5v13a1.5 1.5 0 0 1-1.5 1.5H13z"/></svg>`,
-  planes: html`<svg viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M9 10h6M9 14h6M9 18h3"/></svg>`,
-  pautas: html`<svg viewBox="0 0 24 24"><path d="M5 6h14M5 11h14M5 16h9"/></svg>`,
-  ajustes: html`<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg>`,
-};
-// Barra de abajo: [pantalla, nombre, cuántos pendientes (función, opcional)]; quien monta añade las suyas.
-export const SECCIONES = [["bib", "Biblioteca"]];
+// Barra de abajo: [pantalla, nombre, icono, cuántos pendientes (función, opcional)]; quien monta añade las suyas.
+export const SECCIONES = [["bib", "Biblioteca",
+  html`<svg viewBox="0 0 24 24"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v16H5.5A1.5 1.5 0 0 1 4 18.5z"/><path d="M13 4h5.5A1.5 1.5 0 0 1 20 5.5v13a1.5 1.5 0 0 1-1.5 1.5H13z"/></svg>`]];
 
 // Barra de secciones, con cuántos pendientes si la sección los cuenta.
 export function barra() {
-  return html`<nav class="m-tb" aria-label="Secciones">${SECCIONES.map(([p, t, pendientes]) => { const n = pendientes?.() ?? 0;
+  return html`<nav class="m-tb" aria-label="Secciones">${SECCIONES.map(([p, t, icono, pendientes]) => { const n = pendientes?.() ?? 0;
     return html`<button data-a="mIr" data-p="${p}" ${m.p === p ? html`aria-current="page"` : ""}>
-    ${ICO[p]}${t}${n ? html`<span class="n" aria-label="${n}: toca revisar o terminar">${n}</span>` : ""}</button>`; })}</nav>`;
+    ${icono}${t}${n ? html`<span class="n" aria-label="${n}: toca revisar o terminar">${n}</span>` : ""}</button>`; })}</nav>`;
 }
-// mas: botón ⋯ a la derecha (HTML). Entre el título y «mas», el estado de la nube (el #guardado de la barra del PC), solo
+// mas: botón ⋯ a la derecha (HTML). Entre el título y «mas», el estado del servidor (el #guardado de la barra del PC), solo
 // sin conexión, con error o con choques, en corto: lo da almacen.estadoGuardado.
 export const cabecera = (titulo, atras, mas = "") => { const guardado = almacen.estadoGuardado?.(true) ?? "";
   return html`<header class="m-hd">${atras ? html`<button class="m-atras" data-a="mAtras" aria-label="${atras}">‹</button>` : ""}
@@ -90,7 +85,7 @@ function ponerDesliz(xs) {
 const posY = {};
 let pintada = null;
 export function pintarMovil(raiz) {
-  // Un repintado a mitad de arrastre (llega un cambio de la nube) se lleva la tarjeta y el hueco: el arrastre se anula.
+  // Un repintado a mitad de arrastre (llega un cambio del servidor) se lleva la tarjeta y el hueco: el arrastre se anula.
   if (drag) { drag = null; arrastrado = false; }
   if (pulsa) { clearTimeout(pulsa.t); pulsa = null; }
   const misma = pintada === m.p, xs = misma ? desliz() : [];
@@ -108,18 +103,11 @@ acc.mIr = b => {
   const p = b.dataset.p;
   if (PADRE[p] && !PADRE[m.p]) apilar();
   m.p = p;
-  m.busca = m.buscaEj = m.filtro = "";
+  m.buscaEj = m.filtro = "";
   pintar();
 };
-acc.mAtras = () => { m.p = PADRE[m.p] ?? "planes"; pintar(); desapilar(); };
-
-// Pantalla del día, para otro plan: sin lo abierto en el anterior.
-export function alDia() {
-  m.p = "dia";
-  m.pautas = false;
-  m.ej = null;
-  m.especifica.clear();
-}
+const delPlan = () => PADRE.dia ?? "dia";   // la pantalla de la que sale el plan; sin ella, el propio plan
+acc.mAtras = () => { m.p = PADRE[m.p] ?? delPlan(); pintar(); desapilar(); };
 
 // Campo obligatorio: su texto, o null con el error a la vista (id del error: el de aria-describedby).
 export function obligatorio(campo, error = "Escribe el nombre.") {
@@ -145,10 +133,10 @@ export async function hojaEnlace(plan, titulo, espera) {
   const cabe = !!corto || new TextEncoder().encode(url).length <= MAX_ENLACE;
   abrirDialogo(cabe ? html`<h3>${titulo}</h3>
     <p class="m-enlace">${enlace}</p>
-    <p class="note">${corto ? "Caduca en 30 días." : "Sin conexión no se ha podido hacer el enlace corto. Este es el largo: funciona igual."}</p>
+    ${almacen.corto ? html`<p class="note">${corto ? "Caduca en 30 días." : "Sin conexión no se ha podido hacer el enlace corto. Este es el largo: funciona igual."}</p>` : ""}
     ${navigator.share ? html`<button class="btn" data-a="mCompartir">Compartir…</button>` : ""}
     <button class="btn ${navigator.share ? "alt" : ""}" data-a="mCopiar">Copiar enlace</button><button class="btn alt" data-a="cerrar">Cerrar</button>`
-    : html`<h3>No se ha podido crear</h3><p>Sin conexión, el enlace de este plan es demasiado largo para enviarlo. Vuelve a intentarlo con conexión desde «Reenviar enlace».</p>
+    : html`<h3>No se ha podido crear</h3><p>${textos.enlaceLargo}</p>
     <button class="btn" data-a="cerrar">Entendido</button>`);
 }
 
@@ -169,7 +157,7 @@ acc.mCompartir = async () => {
 // Pestañas «Pautas N» · días · «+»; en cada día, sus bloques con las tarjetas de los ejercicios, que se abren en su
 // sitio con sus campos. Se guarda al escribir (sin repintar: el teclado sigue en su campo).
 
-const LARGO_NOMBRE = 30;   // nombres de día y de bloque (Iris)
+const LARGO_NOMBRE = 30;   // nombres de día y de bloque
 const AVISO_NOTA = 230;    // el contador de las notas sale a partir de aquí
 const nombreDia = (d, i) => d.n?.trim() || `Día ${i + 1}`;
 const fichaEj = id => bib()[id] ?? { n: "Ejercicio que ya no está", reg: "srp" };
@@ -179,9 +167,10 @@ const cuenta = t => (largo(t) >= AVISO_NOTA ? `${largo(t)} de ${TOPES.nota}` : "
 
 // Pantalla hija cuyo contenido ya no está (enviado, borrado o cambiado desde otro dispositivo).
 const yaNoEsta = (titulo, atras, texto) => html`${cabecera(titulo, atras)}<div class="m-sc" id="m-sc" role="main"><p class="m-vacio">${texto}</p></div>`;
+const nombrePlan = b => b.cli.trim() || textos.sinNombre;
 function pantDia() {
   const b = borr();
-  if (!b) return yaNoEsta("Plan", "Volver a Mis planes", "Este plan ya no está abierto: se ha enviado o borrado desde otro dispositivo.");
+  if (!b) return yaNoEsta("Plan", textos.volverDePlan, textos.planCerrado);
   v.dia = Math.max(0, Math.min(v.dia, b.dias.length - 1));   // -1 es la pestaña «Pautas» del PC
   const d = b.dias[v.dia];
   const pautas = b.pautas.filter(conTexto).length;
@@ -189,24 +178,24 @@ function pantDia() {
   const tabs = html`<div class="m-tabs"><div class="m-tl" role="tablist" aria-label="Pautas y días del plan">
     <button class="paut" role="tab" aria-selected="${m.pautas}" data-a="mPautas">Pautas${pautas ? html` <span class="m-num">${pautas}</span>` : ""}</button>
     ${b.dias.map((x, i) => { const sel = !m.pautas && i === v.dia;
-      return html`<button role="tab" aria-selected="${sel}" data-a="mDia" data-i="${i}" ${sel ? html`aria-haspopup="dialog" aria-description="Toca para cambiar el nombre o borrarlo"` : ""}>${nombreDia(x, i)}</button>`; })}</div>
+      return html`<button role="tab" aria-selected="${sel}" data-a="mDia" data-i="${i}" ${sel ? html`aria-haspopup="dialog" aria-description="Toca para cambiar el nombre o borrarlo"` : ""}><span>${nombreDia(x, i)}</span></button>`; })}</div>
     ${b.dias.length < TOPES.dias ? html`<button class="dnuevo" data-a="mDiaNuevo" aria-label="Añadir día">+</button>` : ""}</div>`;
   const fuera = quitadosDelEnviado(b);
   const cuerpo = m.pautas ? pautasPlan(b)
     : !d ? html`<p class="m-vacio">Añade el primer día con «+».</p>`
-    : html`${fuera.length ? html`<p class="note m-pista">Quitados del plan enviado: ${fuera.join(", ")}</p>` : ""}${d.bloques.map((x, bi) => bloque(b, d, x, bi))}
+    : html`${fuera.length ? html`<p class="note m-pista">Quitados del plan ${textos.enviado}: ${fuera.join(", ")}</p>` : ""}${d.bloques.map((x, bi) => bloque(b, d, x, bi))}
       <button class="btn alt" data-a="mBloqueNuevo">+ Bloque nuevo</button>
       ${totalDia(d) > 1 ? html`<p class="note m-pista">Mantén pulsado un ejercicio para moverlo.</p>` : ""}`;
-  return html`${cabecera(nombreDe(b), "Volver a Mis planes", html`<button class="m-mas" data-a="mPlanMas" aria-label="Opciones del plan">⋯</button>`)}
+  return html`${cabecera(nombrePlan(b), textos.volverDePlan,html`<button class="m-mas" data-a="mPlanMas" aria-label="Opciones del plan">⋯</button>`)}
     <main class="m-main">${tabs}
     <div class="m-sc" id="m-sc" role="tabpanel">${cuerpo}</div>
-    <div class="m-bar"><button class="btn alt" data-a="vistaPrevia">Vista previa</button><button class="btn" data-a="mGenerar">Generar enlace</button></div></main>`;
+    <div class="m-bar">${extra.pie?.() ?? html`<button class="btn alt" data-a="vistaPrevia">Vista previa</button><button class="btn" data-a="mGenerar">Generar enlace</button>`}</div></main>`;
 }
 
 function bloque(b, d, x, bi) {
   const lleno = totalDia(d) >= TOPES.ejercicios, nombre = x.n.trim() || "Bloque";
   return html`<section class="m-blq" data-b="${bi}" aria-label="Bloque ${nombre}">
-    <div class="m-bh"><span>${nombre}</span>${x.elegir ? html`<span class="elige">el cliente elige uno</span>` : ""}
+    <div class="m-bh"><span>${nombre}</span>${x.elegir ? html`<span class="elige">${textos.elige}</span>` : ""}
       <button class="m-mas" data-a="mBloqueMas" data-i="${bi}" aria-label="Opciones del bloque ${nombre}">⋯</button></div>
     <div class="m-ejs">${x.ej.map((e, j) => tarjetaEj(b, e, bi, j))}</div>
     ${lleno ? html`<button class="m-anadir" disabled>Día completo: ${TOPES.ejercicios} de ${TOPES.ejercicios} ejercicios</button>`
@@ -220,13 +209,13 @@ export function resumen(e, f, kg) {
     const p = [e.series || e.reps ? `${e.series ?? "—"} × ${e.reps || "—"}` : "", kg !== undefined ? `${coma(kg)} kg` : ""].filter(Boolean);
     return p.join(" · ") || "Casilla";
   }
-  const p = [`${e.series ?? "—"} × ${(f.reg === "t" ? e.desc : e.reps) || "—"}`];
+  const p = [f.reg === "t" && !e.series && e.desc ? e.desc : `${e.series ?? "—"} × ${(f.reg === "t" ? e.desc : e.reps) || "—"}`];
   if (e.des !== undefined && e.des !== DESCANSO) p.push(`descanso ${minSeg(e.des)}`);
-  if (e.esf !== undefined) p.push(`esfuerzo ${e.esf}`);
+  if (e.esf != null) p.push(`esfuerzo ${e.esf}`);
   return p.join(" · ");
 }
 
-// Campos del ejercicio abierto. Ids fijos (solo hay uno abierto): al repintar por un cambio de una compañera, el
+// Campos del ejercicio abierto. Ids fijos (solo hay uno abierto): al repintar por un cambio de otro dispositivo, el
 // editor devuelve el foco al mismo campo.
 const campo = (k, t, valor, extra = "", placeholder = "—") => html`<div class="m-f"><label class="lbl" for="m-c-${k}">${t}</label>
   <input class="inp${k === "kg" ? " kg" : ""}" id="m-c-${k}" data-c="mEj" data-k="${k}" value="${valor ?? ""}" placeholder="${placeholder}" autocomplete="off" aria-describedby="m-c-err" ${extra}></div>`;
@@ -257,7 +246,7 @@ function tarjetaEj(b, e, bi, j) {
     ? html`<div class="m-campos">${series}${campo("desc", "Duración", e.desc, html`maxlength="12"`, "30 s")}<span></span></div>
        <div class="m-campos d2">${descanso(e)}${esf}</div>`
     : html`<div class="m-campos">${series}${campo("reps", "Reps", e.reps, html`maxlength="12"`)}${campo("kg", "Peso kg", kg === undefined ? "" : coma(kg), html`inputmode="decimal" maxlength="6"`)}</div>`;
-  // Nota del ejercicio para este cliente (todos los días) + nota solo de este día, que casi no se usará: el cliente
+  // Nota del ejercicio en este plan (todos los días) + nota solo de este día, que casi no se usará: quien entrena
   // las ve seguidas en el mismo recuadro.
   const otros = otrosDias(b, e.id), general = b.notas?.[e.id] ?? "", conEspecifica = e.nota || m.especifica.has(`${v.dia}:${e.id}`);
   return html`<div class="m-card m-ej abierta">
@@ -290,7 +279,7 @@ acc.mEj = b => {
 };
 acc.mEspecifica = b => { m.especifica.add(`${v.dia}:${b.dataset.id}`); pintar(); $("m-c-notad")?.focus(); };
 
-// Números de los campos: vacío = sin valor; si no vale, no se guarda y se dice por qué (Iris: series ≤ 10, descanso
+// Números de los campos: vacío = sin valor; si no vale, no se guarda y se dice por qué (series ≤ 10, descanso
 // 0–59 en min y s, peso con coma decimal).
 const NUMEROS = { series: [1, TOPES.series, "Series"], esf: [1, 10, "Esfuerzo"] };
 function leerCampo(k, x) {
@@ -381,7 +370,7 @@ acc.mOrdMover = b => {
   const id = b.dataset.id, k = Number(b.dataset.d);
   let cambia = null;
   editar(x => {
-    // Si una compañera lo ha quitado o movido al extremo antes de repintar, no se mueve.
+    // Si se ha quitado o movido al extremo desde otro dispositivo antes de repintar, no se mueve.
     const xs = x.dias[v.dia].bloques, de = donde(xs, id), a = de && pasoEjercicio(xs, de.b, de.j, k);
     if (!a) return;
     if (a.b !== de.b) cambia = xs[a.b].n.trim() || "Bloque";
@@ -458,7 +447,7 @@ function escucharArrastre() {
   document.addEventListener("touchstart", () => {}, { passive: true });   // sin esto, Safari de iOS no pinta :active
 }
 // Durante el arrastre el dedo no desplaza la lista: touchmove no pasivo solo en las listas de ejercicios (lo pone
-// pintarMovil), para no frenar el resto de desplazamientos (Iris). Tiene que estar antes de tocar: uno puesto a
+// pintarMovil), para no frenar el resto de desplazamientos. Tiene que estar antes de tocar: uno puesto a
 // mitad del toque no puede pararlo (probado en Chrome).
 const frenar = ev => { if (drag) ev.preventDefault(); };
 
@@ -512,7 +501,7 @@ acc.mBloqueMas = b => {
   const i = Number(b.dataset.i), xs = borr().dias[v.dia].bloques, x = xs[i], n = x.n.trim() || "Bloque";
   abrirDialogo(html`<h3>Bloque «${n}»</h3>
     <button class="m-op" data-a="mRenombrar" data-que="bloque" data-i="${i}"><span>Cambiar el nombre</span><span class="ch">›</span></button>
-    <label class="m-op"><span class="g">El cliente elige uno<small>Hace solo uno de los ejercicios del bloque</small></span>
+    <label class="m-op"><span class="g">${textos.eligeOpcion}<small>${textos.eligeNota}</small></span>
       <input type="checkbox" class="m-chk" data-c="mElegir" data-i="${i}" ${x.elegir ? html`checked` : ""}></label>
     <button class="m-op" data-a="mBloqueMover" data-i="${i}" data-d="-1" ${i === 0 ? html`disabled` : ""}>Subir</button>
     <button class="m-op" data-a="mBloqueMover" data-i="${i}" data-d="1" ${i === xs.length - 1 ? html`disabled` : ""}>Bajar</button>
@@ -557,19 +546,18 @@ document.addEventListener("submit", ev => {
   cerrarDialogo();
 });
 
-// Lo general del plan (⋯ de la cabecera): cliente, revisión y nota para el cliente.
+// Lo general del plan (⋯ de la cabecera): lo que añade quien monta el editor y la nota del plan.
 acc.mPlanMas = () => {
   const b = borr();
-  abrirDialogo(html`<h3>${nombreDe(b)}</h3>
-    <button class="m-op" data-a="mNombre" data-id="${v.cli}"><span>Cambiar nombre y apellidos</span><span class="ch">›</span></button>
-    <button class="m-op" data-a="mFecha" data-id="${v.cli}" data-borr="1"><span>Revisar el plan<small>${b.revisar ? `El ${corta(b.revisar)}` : "Sin fecha"}</small></span><span class="ch">›</span></button>
-    <button class="m-op" data-a="mNotaPlan"><span class="g">Nota para el cliente<small class="m-2l">${b.nota?.trim() ? b.nota : "Sin nota"}</small></span><span class="ch">›</span></button>`);
+  abrirDialogo(html`<h3>${nombrePlan(b)}</h3>
+    ${extra.opcionesPlan?.(b) ?? ""}
+    <button class="m-op" data-a="mNotaPlan"><span class="g">${textos.nota}<small class="m-2l">${b.nota?.trim() ? b.nota : "Sin nota"}</small></span><span class="ch">›</span></button>${extra.opcionesDespues?.(b) ?? ""}`);
 };
 acc.mNotaPlan = () => {
   const t = borr().nota ?? "";
-  abrirDialogo(html`<h3>Nota para el cliente</h3>
-    <div class="m-f m-nota"><label class="lbl" for="m-np">La ve al principio del plan</label>
-      <textarea class="inp" id="m-np" data-c="mNotaPlan" maxlength="${TOPES.nota}" placeholder="Si algo duele, para y escríbeme." aria-describedby="m-np-cont">${t}</textarea>
+  abrirDialogo(html`<h3>${textos.nota}</h3>
+    <div class="m-f m-nota"><label class="lbl" for="m-np">${textos.notaDonde}</label>
+      <textarea class="inp" id="m-np" data-c="mNotaPlan" maxlength="${TOPES.nota}" placeholder="${textos.notaEjemplo}" aria-describedby="m-np-cont">${t}</textarea>
       <span class="note m-cont" id="m-np-cont">${cuenta(t)}</span></div>
     <p class="note">Se guarda sola. Dato de salud: va dentro del enlace.</p>
     <button class="btn" data-a="cerrar">Listo</button>`);
@@ -593,7 +581,7 @@ function pautasPlan(b) {
         puesta && puesta.x.trim() !== p.x.trim() ? html` <small class="m-ada">adaptada</small>` : ""); }),
     ...b.pautas.map((p, i) => [p, i]).filter(([p]) => !guardadas.has(normal(p.t)) && conTexto(p))
       .map(([p, i]) => fila(`m-pp-${i}`, p.t, p.x, html`data-c="mPautaPropia" data-i="${i}"`, i, "", !!almacen.guardarPautas))];
-  return html`<p class="note">El cliente las ve al principio del plan.</p>
+  return html`<p class="note">${textos.pautasDonde}</p>
     ${filas.length ? html`<div class="m-lista">${filas}</div>` : html`<p class="m-vacio">Aún no tienes pautas.</p>`}
     <button class="m-anadir" data-a="mPautaNueva">+ Pauta nueva</button>`;
 }
@@ -612,12 +600,12 @@ export const formPauta = (titulo, id, nota, boton, p) => abrirDialogo(html`<h3>$
     <div class="m-f m-nota"><label class="lbl" for="m-px">Texto</label><textarea class="inp" id="m-px" maxlength="${TOPES.pauta}">${p?.x ?? ""}</textarea></div>
     <p class="note">${nota}</p>
     <button class="btn">${boton}</button><button type="button" class="btn alt" data-a="cerrar">Cancelar</button></form>`);
-acc.mPautaNueva = () => pautasLlenas() || formPauta("Pauta para este plan", "m-form-pauta", "Solo para este plan. Para tenerla en otros, créala en «Pautas».", "Añadir al plan");
+acc.mPautaNueva = () => pautasLlenas() || formPauta("Pauta para este plan", "m-form-pauta", textos.pautaNueva, "Añadir al plan");
 // Retocar una pauta puesta: solo cambia la del plan (b.pautas[i]), no la guardada. Con otro título deja de ser la guardada y
 // pasa a ser propia; el título no puede ser el de otra pauta del plan (se emparejan por título y quedaría una oculta).
 acc.mPautaEd = b => {
   const i = Number(b.dataset.i), p = borr().pautas[i];
-  if (p) formPauta("Editar la pauta", "m-form-pautaEd", "Solo cambia en este plan, no en tus pautas guardadas.", "Guardar", { ...p, i });
+  if (p) formPauta("Editar la pauta", "m-form-pautaEd", textos.pautaRetocada, "Guardar", { ...p, i });
 };
 document.addEventListener("submit", ev => {
   const f = ev.target;
@@ -638,20 +626,25 @@ document.addEventListener("submit", ev => {
   cerrarDialogo();
 });
 
-// Generar: el plan pasa a Mis planes (como en el PC) y su enlace sale en una hoja allí. Si falta algo, lo dice el
-// diálogo del editor.
-acc.mGenerar = async b => {
-  b.disabled = true;   // doble toque: un solo enlace (como en el PC)
-  // Y el segundo toque no cierra la hoja, cuyo «Cerrar» sale en el mismo sitio (Android real, S2): 600 ms sin toques en ella.
+// El segundo toque de un doble toque no cierra la hoja que abre el primero, cuyo «Cerrar» sale en el mismo sitio (visto en
+// un Android): 600 ms sin toques en ella.
+export function sinDobleToque() {
   const tragar = e => { if (e.target.closest?.("#capa")) { e.stopImmediatePropagation(); e.preventDefault(); } };
   addEventListener("click", tragar, true);
   setTimeout(() => removeEventListener("click", tragar, true), 600);
+}
+
+// Generar: guarda el plan (como en el PC), vuelve a la pantalla de la que sale y allí enseña el enlace en una hoja. Si
+// falta algo, lo dice el diálogo del editor.
+acc.mGenerar = async b => {
+  b.disabled = true;   // doble toque: un solo enlace (como en el PC)
+  sinDobleToque();
   let plan;
   try { plan = await planParaGenerar(); } finally { b.disabled = false; }
   if (!plan) return;
   almacen.generado(plan);
-  m.p = "planes";
-  m.abierto = plan.id;
+  extra.generado?.(plan);
+  m.p = delPlan();
   m.ej = null;
   pintar();
   await desapilar();   // el paso del plan, antes de apilar el de la hoja
@@ -689,7 +682,7 @@ function resultados() {
   const q = buscable(t), halladas = todas.filter(([id, f]) => buscable(f.n).includes(q) || (anadir && porSinonimo(id, t)));
   const xs = halladas.filter(([, f]) => !m.filtro || claveZona(f) === m.filtro), fuera = halladas.length - xs.length;
   const mas = fuera ? html`<button class="m-anadir" data-a="mFiltro" data-f="">${fuera === 1 ? "1 más" : `${fuera} más`} en otras zonas ›</button>` : "";
-  // Sin nada hallado, sin filtros: todas las zonas a 0 no sirven y empujan «+ Crear» (Iris, 2026-12-08).
+  // Sin nada hallado, sin filtros: todas las zonas a 0 no sirven y empujan «+ Crear».
   const oc = ocultosHallados(ocultas, q, lleno);
   if (!xs.length) return html`${halladas.length ? filtros(todas, halladas) : ""}${oc ? "" : html`<p class="m-vacio">${fuera ? `No hay en ${nombreZona(m.filtro)}.` : "No está en la biblioteca."}</p>`}${mas}${oc}${crear}`;
   const en = new Set(anadir ? d.bloques.flatMap(x => x.ej.map(e => e.id)) : []);
@@ -702,7 +695,7 @@ function resultados() {
     ${lleno ? html`<p class="m-error">Día completo: ${TOPES.ejercicios} de ${TOPES.ejercicios} ejercicios.</p>` : ""}
     <div class="m-lista">${xs.map(fila)}</div>${t ? mas : ""}${oc}${crear}`;
 }
-// Al añadir, la búsqueda encuentra también los ocultos, apagados y con «Mostrar y añadir» (Iris).
+// Al añadir, la búsqueda encuentra también los ocultos, apagados y con «Mostrar y añadir».
 function ocultosHallados(ocultas, q, lleno) {
   if (m.p !== "anadir" || !q) return "";
   const xs = ocultas.filter(([, f]) => buscable(f.n).includes(q));
@@ -757,7 +750,7 @@ acc.mMostrarAnadir = b => {
   anadirEj(id, 1);
 };
 
-// Al final: «Ocultos (N)», con «Mostrar» (Iris), y dónde está el Excel, que solo va en el ordenador.
+// Al final: «Ocultos (N)», con «Mostrar», y la línea de textos.bibPie, si la hay.
 function pantBib() {
   const ocultas = fichasOcultas();
   const oc = ocultas.length ? html`<details class="m-oc"${v.ocAbiertos ? html` open` : ""}><summary>Ocultos (${ocultas.length})</summary>
@@ -765,12 +758,12 @@ function pantBib() {
       <button class="mostrar" data-a="fichaMostrar" data-id="${id}" aria-label="Mostrar ${nombreEj(f)}">Mostrar</button></div>`)}</div></details>` : "";
   return html`${cabecera("Biblioteca")}<div class="m-sc" id="m-sc" role="main">
     <button class="btn" data-a="mFichaNueva">+ Ejercicio nuevo</button>${buscador()}${oc}
-    <p class="m-pie">Para cambiar muchos a la vez, en el ordenador: Biblioteca ▸ Descargar en Excel.</p></div>${barra()}`;
+    ${textos.bibPie ? html`<p class="m-pie">${textos.bibPie}</p>` : ""}</div>${barra()}`;
 }
 
-// Ejercicio nuevo (Biblioteca o «+ Crear» de Añadir): nombre y zona, opcional (Basti, 2026-12-09: «Sin zona»). Cómo se
+// Ejercicio nuevo (Biblioteca o «+ Crear» de Añadir): nombre y zona, opcional («Sin zona»). Cómo se
 // registra sale de la zona (Cardio: tiempo; Movilidad: casilla; el resto, series y reps) y se cambia en la ficha. El
-// id lo da la clínica: pide conexión.
+// id lo da el almacén: si usa un servidor, pide conexión.
 function hojaNueva(n) {
   const x = m.p === "anadir" && borr().dias[v.dia].bloques[m.bloque];
   abrirDialogo(html`<h3>Ejercicio nuevo</h3><form class="m-form" id="m-form-ficha" novalidate>
@@ -812,11 +805,11 @@ acc.mFicha = b => { apilar(); abrirFicha(b.dataset.id, "bib"); };
 // Desde el ⋯ del ejercicio: la hoja deja su paso a la ficha, y «atrás» vuelve al día.
 acc.mVerFicha = b => { cerrarDialogo(true); abrirFicha(b.dataset.id, "dia"); };
 
-const REGS = Object.entries(REG_HOJA);   // los mismos nombres en el PC, el móvil y el Excel
+const REGS = Object.entries(REG_HOJA);   // los mismos nombres en el PC y en el móvil
 function pantFicha() {
   const f = bib()[v.sel], volver = m.desdeFicha === "dia" ? "Volver al día" : "Volver a la Biblioteca";
   if (!seVe(f)) return yaNoEsta("Ejercicio", volver, "Este ejercicio ya no está en la biblioteca.");
-  // De base (maqueta de Iris): el nombre de base como placeholder (vaciar = volver a él), zona y registro sin cambiar.
+  // De base: el nombre de base como placeholder (vaciar = volver a él), zona y registro sin cambiar.
   const b = f.base && deBase(v.sel), propio = b && f.n !== b.n;
   const alt = (f.alt ?? []).filter(a => bib()[a]), opciones = vivas().filter(([a]) => a !== v.sel && !alt.includes(a)), nota = f.nota ?? "";
   const def = f.def ?? {};
@@ -849,9 +842,9 @@ function pantFicha() {
           : html`<div class="m-f"><label class="lbl" for="f-dr">Reps</label><input class="inp" id="f-dr" data-c="fdef" data-k="reps" maxlength="${MAX_REPS}" value="${def.reps}" placeholder="${f.reg === "srp" ? 10 : ""}"></div>`}
         <div class="m-f"><label class="lbl" for="f-des">Descanso</label><input class="inp" id="f-des" data-c="mDes" value="${def.des != null ? minSeg(def.des) : ""}" placeholder="${minSeg(DESCANSO)}" aria-describedby="f-des-mal"></div>
       </div><p class="m-error" id="f-des-mal" hidden>Descanso en minutos y segundos (1:30) o en segundos (90).</p></div>
-      ${b ? html`<p class="note">Ejercicio de base. Se guarda solo; lo que dejes vacío sigue como en la base. Los cambios le llegan a cada cliente con el siguiente plan que le envíes.</p>
+      ${b ? html`<p class="note">Ejercicio de base. Se guarda solo; lo que dejes vacío sigue como en la base. Los cambios ${textos.cambiosFicha}.</p>
       ${f.oculta ? html`<button class="btn" data-a="fichaMostrar" data-id="${v.sel}">Volver a mostrar</button>` : html`<button class="btn alt" data-a="mOcultar">Ocultar de la biblioteca</button>`}`
-      : html`<p class="note">Se guarda sola. Los cambios le llegan a cada cliente con el siguiente plan que le envíes.</p>
+      : html`<p class="note">Se guarda sola. Los cambios ${textos.cambiosFicha}.</p>
       <button class="btn peligro" data-a="mFichaBorrar">Borrar de la biblioteca</button>`}
     </div>`;
 }
@@ -863,13 +856,13 @@ cam.mFn = c => {
   const b = deBase(v.sel);
   if (b) pon($("f-n-base"), notaBase(b, bib()[v.sel].n !== b.n));
 };
-// Ocultar (Iris): vuelve a donde se abrió la ficha, con «Deshacer» en el aviso (el del editor).
+// Ocultar: vuelve a donde se abrió la ficha, con «Deshacer» en el aviso (el del editor).
 acc.mOcultar = async () => {
   m.p = m.desdeFicha;
   A.fichaOcultar();
   await desapilar();
 };
-// Descanso por defecto en m:ss, como en el día y en el Excel (Iris): «1:30», «90» o «90 s»; vacío = quitarlo.
+// Descanso por defecto en m:ss, como en el día: «1:30», «90» o «90 s»; vacío = quitarlo.
 cam.mDes = c => {
   const s = segundosDe(c.value), mal = Number.isNaN(s) || s > 3600;
   $("f-des-mal").hidden = !mal;
@@ -886,7 +879,7 @@ acc.mReg = b => { cambiarFicha({ reg: b.dataset.v }, true); document.querySelect
 cam.mAlt = c => { C.falt(c); $("f-alt")?.focus(); };
 acc.mAltQuitar = b => { A.faltQuitar(b); $("f-alt")?.focus(); };
 acc.mFichaBorrar = () => abrirDialogo(html`<h3>¿Borrar «${nombreEj(bib()[v.sel])}»?</h3>
-  <p>Sale de la biblioteca y del buscador. Los planes ya enviados no cambian y su id no se vuelve a usar.</p>
+  <p>Sale de la biblioteca y del buscador. Los planes ya ${textos.enviados} no cambian y su id no se vuelve a usar.</p>
   <button class="btn peligro" data-a="mFichaBorrarSi">Borrar</button><button class="btn alt" data-a="cerrar">Cancelar</button>`);
 // Vuelve a donde se abrió, quitando los pasos de la hoja y de la ficha.
 acc.mFichaBorrarSi = async () => {
@@ -927,9 +920,12 @@ export function iniciarMovil() {
   });
   for (const t of ["pointerup", "pointercancel"]) document.addEventListener(t, ev => { if (tira) soltarHoja(ev); });
   escucharArrastre();
-  // Barra del navegador del color de la cabecera.
-  const tema = () => document.querySelectorAll('meta[name="theme-color"]').forEach((t, i) =>
-    t.setAttribute("content", MOVIL.matches ? ["#f8f9f5", "#18231f"][i] : ["#eceee8", "#0f1714"][i]));
+  // Barra del navegador del color de la cabecera. aplicarTema (../app/tema.js) parte de data-base: con ?. por si no cargó.
+  const tema = () => {
+    document.querySelectorAll('meta[name="theme-color"]').forEach((t, i) =>
+      t.content = t.dataset.base = MOVIL.matches ? ["#f8f9f5", "#18231f"][i] : ["#eceee8", "#0f1714"][i]);
+    globalThis.aplicarTema?.(document.documentElement.dataset.tema ?? "");
+  };
   tema();
   MOVIL.addEventListener("change", tema);
 }

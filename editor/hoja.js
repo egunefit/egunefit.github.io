@@ -1,13 +1,13 @@
 // La biblioteca en Excel (maqueta de Iris, aprobada por Basti el 2026-12-09), sin la librería: qué filas salen al
 // descargar, qué pasa con cada fila al subir y cómo queda la biblioteca. excel.js lee y escribe el .xlsx (ExcelJS).
 // Columnas A-I y el id en la J, oculta: empareja cada fila con su ejercicio aunque cambie el nombre.
-import { TOPES, tiene } from "../libre/nucleo/formato.js?v=0.5.0";
-import { urlVideo, alternativas } from "../libre/nucleo/edicion.js?v=0.5.0";
-import { nuevaFicha } from "./clientes.js?v=0.5.0";
+import { TOPES, tiene } from "../libre/nucleo/formato.js?v=0.9.2";
+import { urlVideo, alternativas } from "../libre/nucleo/edicion.js?v=0.9.2";
+import { nuevaFicha } from "./clientes.js?v=0.6.0";
 import { ZONAS, SIN_ZONA, REG_DE_ZONA, entradaDe, conBase, ponerFicha, REG_HOJA, MAX_REPS, MAX_VIDEO,
-  segundosDe } from "../libre/nucleo/biblioteca.js?v=0.5.0";
-import { largo, normal } from "../libre/comun/texto.js?v=0.5.0";
-import { minSeg } from "../libre/comun/fechas.js?v=0.5.0";
+  segundosDe } from "../libre/nucleo/biblioteca.js?v=0.9.2";
+import { largo, normal } from "../libre/comun/texto.js?v=0.9.2";
+import { minSeg } from "../libre/comun/fechas.js?v=0.9.2";
 
 // REG_HOJA, los topes y segundosDe son también de la ficha del editor: están en libre/nucleo/biblioteca.js.
 export { REG_HOJA, MAX_REPS, MAX_VIDEO, segundosDe };

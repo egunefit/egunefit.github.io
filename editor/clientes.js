@@ -1,12 +1,12 @@
 // Datos del editor de la fisio (Pro): su formato, clientes y borradores. Sin pantallas: lo usan el editor, la nube,
 // supabase/ y los tests.
 import { ErrorPlan, REGISTROS, futura, migrar, esObjeto, tiene, validarPlan, exigirIds, idsDeFichas, idsDePlan, exigirTipos,
-  tiposDePlanGuardado, tiposDeBorrador, tiposDeFichas } from "../libre/nucleo/formato.js?v=0.5.0";
-import { APP, leerArchivo, fechaDe } from "../libre/nucleo/archivo.js?v=0.5.0";
-import { zonaDe, esZona, esBase } from "../libre/nucleo/biblioteca.js?v=0.5.0";
-import { cambiarNombre, revisarDesde } from "../libre/nucleo/edicion.js?v=0.5.0";
-import { normal } from "../libre/comun/texto.js?v=0.5.0";
-import { esFecha } from "../libre/comun/fechas.js?v=0.5.0";
+  tiposDePlanGuardado, tiposDeBorrador, tiposDeFichas } from "../libre/nucleo/formato.js?v=0.9.2";
+import { APP, leerArchivo, fechaDe } from "../libre/nucleo/archivo.js?v=0.9.2";
+import { zonaDe, esZona, esBase } from "../libre/nucleo/biblioteca.js?v=0.9.2";
+import { cambiarNombre, revisarDesde } from "../libre/nucleo/edicion.js?v=0.9.2";
+import { normal } from "../libre/comun/texto.js?v=0.9.2";
+import { esFecha } from "../libre/comun/fechas.js?v=0.9.2";
 
 /* Estado del editor (localStorage "plan-entreno-editor", decisiones de Basti, 2026-11-19)
    { v: 1, sig,                                   // siguiente número de ejercicio: ids e1, e2… nunca reutilizados
@@ -16,7 +16,7 @@ import { esFecha } from "../libre/comun/fechas.js?v=0.5.0";
      borradores: { [idCliente]: borrador }, ultimaCopia? }
    Un borrador es un plan v1 sin fichas ni fecha: generarPlan las pone. Borradores y planes del editor llevan además
    nom, ape? y notas?: { [idEjercicio]: nota general } (Basti, 2026-12-08): ej.nota es la específica del día, y
-   solo al cliente le llegan juntas (planDelCliente). cli = nombreCompleto(nom, ape), rehecho al cambiarlos.
+   solo al cliente le llegan juntas (planParaEnviar). cli = nombreCompleto(nom, ape), rehecho al cambiarlos.
    zona: índice en ZONAS (sin ella, «Sin zona»); antes cat, que migrarEditor convierte.
    Un id de base (b1…, biblioteca.js) en biblioteca guarda solo lo cambiado: { n?, vid?, nota?, alt?, def?, oculta? };
    conBase da la biblioteca completa. */

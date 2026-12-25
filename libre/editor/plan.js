@@ -1,24 +1,24 @@
-// Plan del cliente en el PC (F2): días, bloques, ejercicios, panel de añadir y pautas del plan. Lee y guarda el
+// El plan en el PC: días, bloques, ejercicios, panel de añadir y pautas del plan. Lee y guarda el
 // borrador por el almacén (estado.js). «Descartar los cambios» (data-a="descartar") lo define quien monta el editor.
-import { TOPES, DESCANSO } from "../nucleo/formato.js?v=0.5.0";
-import { REG_DE_ZONA, zonaDe, porSinonimo, entradaDe as entradaBase } from "../nucleo/biblioteca.js?v=0.5.0";
+import { TOPES, DESCANSO } from "../nucleo/formato.js?v=0.9.2";
+import { REG_DE_ZONA, zonaDe, porSinonimo, entradaDe as entradaBase } from "../nucleo/biblioteca.js?v=0.9.2";
 import { nuevoId, fijarPeso, moverEjercicio, pasoEjercicio, alternativas, urlVideo, conTexto,
-  cambiarNombre } from "../nucleo/edicion.js?v=0.5.0";
-import { normal } from "../comun/texto.js?v=0.5.0";
-import { html, pon } from "../comun/html.js?v=0.5.0";
-import { enSemanas } from "../comun/fechas.js?v=0.5.0";
+  cambiarNombre } from "../nucleo/edicion.js?v=0.9.2";
+import { normal } from "../comun/texto.js?v=0.9.2";
+import { html, pon } from "../comun/html.js?v=0.9.2";
+import { enSemanas } from "../comun/fechas.js?v=0.9.2";
 import { $, tactil, hoy, fecha, entero, nombreFicha, pintar, aviso, abrirDialogo, cerrarDialogo, contador,
-  actualizarContador, A, C, capa, dlg } from "./armazon.js?v=0.5.0";
-import { v, almacen, bib, borrador, pautasGuardadas, textos } from "./estado.js?v=0.5.0";
+  actualizarContador, A, C, capa, dlg } from "./armazon.js?v=0.9.2";
+import { v, almacen, bib, borrador, pautasGuardadas, textos } from "./estado.js?v=0.9.2";
 import { seVe, formFicha, coincide, nombreZona, claveZona, ocultar, fichasVivas, fichasOcultas, miniatura,
-  chipsZona } from "./biblioteca.js?v=0.5.0";
+  chipsZona } from "./biblioteca.js?v=0.9.2";
 
-// Bloques con los que empieza un día nuevo (Basti, 2026-11-19: los de la maqueta).
+// Bloques con los que empieza un día nuevo.
 const BLOQUES = [{ n: "Movilidad" }, { n: "Cardio", elegir: true }, { n: "Fuerza" }, { n: "Core" }];
 // Zona de una ficha creada desde un bloque, si el nombre no está en la biblioteca de base (Fuerza no dice cuál).
 const ZONA_DE_BLOQUE = { movilidad: 8, cardio: 7, core: 6 };
 
-// M2: qué cambia en el borrador respecto al plan enviado. Un ejercicio que no estaba, «nuevo»; uno cuya pauta, notas
+// Qué cambia en el borrador respecto al plan enviado. Un ejercicio que no estaba, «nuevo»; uno cuya pauta, notas
 // o peso no son los del enviado (en ese día, o en el primero en que salía), «cambia». d: índice del día.
 const PAUTA = ["series", "reps", "desc", "des", "esf", "nota"];
 export function marcaCambio(b, e, d) {
@@ -43,7 +43,7 @@ export const notaPlan = b => {
   const anterior = almacen.enviado(v.cli), fuera = quitadosDelEnviado(b);
   return html`Plan ${b.rev}${anterior ? ` · parte del ${textos.enviado} el ${fecha(anterior.fecha)}` : ""}${fuera.length ? ` · quitados: ${fuera.join(", ")}` : ""}${anterior && almacen.descartable?.(v.cli) ? html` · <button class="lnk" data-a="descartar" data-id="${v.cli}">Descartar los cambios</button>` : ""}`;
 };
-// Con un borrador abierto (sin él, quien monta el editor pinta otra cosa: Pro, elegir cliente).
+// Con un borrador abierto (sin él, quien monta el editor pinta otra cosa).
 export function pantPlan() {
   const b = borrador();
   if (v.dia >= b.dias.length) v.dia = Math.max(0, b.dias.length - 1);
@@ -85,7 +85,7 @@ export function selectRevisar(revisar, id = "p-rev", accion = "previsar") {
 }
 
 // Nombre o apellidos: se guardan los dos como están escritos (cambiarNombre rehace el nombre completo). Sin nombre no
-// se guarda (como Nuevo plan), salvo en Libre, donde es opcional; el contador, del nombre completo, que es lo que
+// se guarda, salvo con textos.libre, donde es opcional; el contador, del nombre completo, que es lo que
 // tiene tope.
 C.pnom = () => {
   const vacio = !$("p-nom").value.trim();
@@ -117,7 +117,7 @@ export function editar(cambio, repintar) {
 }
 const bloquesDelDia = b => b.dias[v.dia].bloques;
 
-A.dia = b => { v.dia = Number(b.dataset.i); pintar(); };   // -1: pestaña fija «Pautas», como el móvil (Basti, 2026-12-13)
+A.dia = b => { v.dia = Number(b.dataset.i); pintar(); };   // -1: pestaña fija «Pautas», como el móvil
 A.diaNuevo = () => editar(b => { b.dias.push(diaNuevo(b.dias.length)); v.dia = b.dias.length - 1; }, true);
 C.diaNombre = c => {
   editar(b => { b.dias[v.dia].n = c.value; });
@@ -144,10 +144,10 @@ function pintarDia(b, d) {
     <div class="add"><button class="chip add" data-a="bloqueNuevo">+ Bloque</button></div>`;
 }
 
-// Columnas de la tabla de F2 con anchos comunes (revisión de Iris): las que usa algún ejercicio del día, iguales
+// Columnas de la tabla del plan con anchos comunes: las que usa algún ejercicio del día, iguales
 // en todos sus bloques para que cuadren; donde un ejercicio no usa una, «·». srp: series × reps + peso; t: series y
 // duración; chk: casilla con series, reps y peso opcionales (movilidad), sin descanso ni esfuerzo.
-// Anchos de la revisión táctil de Iris: la tabla cabe en una tablet en vertical (800 px).
+// Anchos pensados para el dedo: la tabla cabe en una tablet en vertical (800 px).
 const COLS = [
   ["series", "Series", 60, ["srp", "t", "chk"]], ["desc", "Duración", 80, ["t"]], ["reps", "Reps", 64, ["srp", "chk"]],
   ["peso", "Peso (kg)", 76, ["srp", "chk"]], ["des", "Descanso (s)", 100, ["srp", "t"]], ["esf", "Esfuerzo", 76, ["srp", "t"]],
@@ -217,7 +217,7 @@ C.ej = c => editar(b => {
   const valor = ENTEROS.includes(k) ? entero(c) : c.value.trim() || undefined;
   if (valor === undefined) delete e[k]; else e[k] = valor;
 });
-// Nota general del ejercicio (borrador.notas, la misma en todos los días): al cliente le llega junto a la del día.
+// Nota general del ejercicio (borrador.notas, la misma en todos los días): a quien entrena le llega junto a la del día.
 C.notaGen = c => editar(b => {
   const notas = { ...b.notas };
   if (c.value.trim()) notas[c.dataset.id] = c.value; else delete notas[c.dataset.id];
@@ -238,9 +238,9 @@ C.bloqueElegir = c => editar(b => {
 const mover = (lista, i, d) => lista.splice(i + d, 0, lista.splice(i, 1)[0]);
 A.bloqueMover = x => editar(b => mover(bloquesDelDia(b), Number(x.dataset.b), Number(x.dataset.d)), true);
 
-// Ordenar los ejercicios de un bloque arrastrando el asa ⠿ (Basti, 2026-11-24: las flechas no eran cómodas), con ratón
+// Ordenar los ejercicios de un bloque arrastrando el asa ⠿ (las flechas no eran cómodas), con ratón
 // o con el dedo (Pointer Events; el asa lleva touch-action:none para que el dedo no desplace la página). La fila sigue
-// al puntero, también a otro bloque (Iris, 2026-12-09: como en el móvil), que se resalta; el orden se guarda al soltar.
+// al puntero, también a otro bloque (como en el móvil), que se resalta; el orden se guarda al soltar.
 // Con el teclado, flechas sobre el asa, que en el borde del bloque pasan al vecino (pasoEjercicio, como Ordenar del
 // móvil). de y a: { b: bloque, j: puesto } (moverEjercicio).
 function moverEj(de, a) {
@@ -327,7 +327,7 @@ document.addEventListener("keydown", ev => {
   moverEj(de, a);
   document.querySelector(`.asa[data-b="${a.b}"][data-j="${a.j}"]`)?.focus();
 });
-// «Ver la ficha» desde el día: en el panel de al lado, para seguir viendo el día (Iris). Se edita como en la biblioteca.
+// «Ver la ficha» desde el día: en el panel de al lado, para seguir viendo el día. Se edita como en la biblioteca.
 A.fichaDia = b => {
   v.sel = b.dataset.id;
   v.fichaDia = true;
@@ -336,8 +336,8 @@ A.fichaDia = b => {
   document.querySelector(".fdia .lnk")?.focus();
 };
 A.fichaDiaCerrar = () => { v.fichaDia = false; pintar(); };
-// Quitar un ejercicio se deshace desde el aviso (con el dedo es fácil tocar ✕ sin querer; revisión de Iris): vuelve a
-// su sitio con sus valores, en el borrador en que estaba aunque la fisio haya cambiado de pantalla. Solo si el bloque
+// Quitar un ejercicio se deshace desde el aviso (con el dedo es fácil tocar ✕ sin querer): vuelve a
+// su sitio con sus valores, en el borrador en que estaba aunque se haya cambiado de pantalla. Solo si el bloque
 // sigue como quedó al quitarlo (mismos ejercicios): si no, los índices pueden ser de otro día o bloque (borrado o
 // movido), o el ejercicio estar ya otra vez en el día.
 let quitado = null;   // { cli, dia, bi, j, e, quedan: ids del bloque tras quitarlo }
@@ -370,8 +370,8 @@ A.bloqueBorrar = x => {
 A.bloqueBorrarSi = x => { cerrarDialogo(); editar(b => bloquesDelDia(b).splice(Number(x.dataset.b), 1), true); };
 
 // Buscador de un bloque: hasta 8 fichas de la biblioteca y «Crear» con el texto escrito (si no hay una que se
-// llame igual: crearla otra vez partiría el historial del cliente en dos ids).
-// Combobox (revisión de Iris): ↑ ↓ marcan una opción y Enter elige la marcada. Al abrir se marca el primer
+// llame igual: crearla otra vez partiría el historial de quien entrena en dos ids).
+// Combobox: ↑ ↓ marcan una opción y Enter elige la marcada. Al abrir se marca el primer
 // ejercicio libre, nunca «Crear»: Enter no crea fichas sin querer (solo con clic, Tab + Enter o marcándolo con ↑ ↓).
 const buscadorDe = sug => $(`buscar-${sug.id.slice(4)}`);
 const idsDelDia = d => new Set(d.bloques.flatMap(x => x.ej.map(e => e.id)));
@@ -400,7 +400,7 @@ C.buscarEj = c => {
   const bi = c.dataset.b, sug = $(`sug-${bi}`), texto = c.value.trim();
   if (!texto) return ocultarSug(sug);
   const enElDia = idsDelDia(borrador().dias[v.dia]), todas = [...fichasVivas(), ...fichasOcultas()];
-  // Los ocultos también salen (Iris), con «oculto»: al añadirlo vuelve a la biblioteca.
+  // Los ocultos también salen, con «oculto»: al añadirlo vuelve a la biblioteca.
   const hay = todas.filter(x => coincideAlAnadir(x, texto)).slice(0, 8);
   const igual = hayIgual(todas, texto);
   pon(sug, html`${hay.map(([id, f], k) => html`<button role="option" id="sug-${bi}-${k}" tabindex="-1" data-a="ejAnadir" data-b="${bi}" data-id="${id}" ${enElDia.has(id) ? html`disabled aria-disabled="true"` : ""}>
@@ -439,7 +439,7 @@ document.addEventListener("focusout", ev => {
 
 // Ejercicio del día con los valores por defecto de la ficha: series × reps (3 × 10 si no tiene), tiempo (duración)
 // o casilla; series y descanso valen para todos.
-// El descanso va como valor real (revisión de Iris: un placeholder «60» parecía un dato).
+// El descanso va como valor real (un placeholder «60» parecía un dato).
 const BASE = { srp: { series: 3, reps: "10", des: DESCANSO }, t: { des: DESCANSO }, chk: {} };
 const CAMPOS_DEF = { srp: ["series", "reps", "des"], t: ["series", "desc", "des"], chk: ["series", "reps", "des"] };
 export function entradaDe(id) {
@@ -468,7 +468,7 @@ A.ejCrear = async x => {
   if (id) anadir(bi, id);
 };
 
-// Añadir con el dedo (revisión táctil de Iris): con puntero grueso, «+ Añadir ejercicio» abre un panel con toda la
+// Añadir con el dedo: con puntero grueso, «+ Añadir ejercicio» abre un panel con toda la
 // biblioteca, sin teclado hasta que se busca. Tocar una fila la añade al final del bloque y otra vez la quita; las
 // que ya estaban en el día, desactivadas. En el ordenador sigue el buscador con sugerencias de arriba.
 // antes: ids del día al abrir. Uno que está en el bloque y no estaba antes se ha añadido desde el panel («hecho»).
@@ -487,7 +487,7 @@ A.pickAbrir = x => {
     <div class="pie"><span class="note" id="pick-n"></span><span class="note">¿No está? Escríbelo arriba y sale «+ Crear»</span></div>`, "pick");
   pintarPick();
 };
-// El bloque del panel (undefined si ya no está: lo ha quitado una compañera o se ha generado el plan).
+// El bloque del panel (undefined si ya no está: se ha quitado desde otro dispositivo o se ha generado el plan).
 const bloquePick = () => borrador()?.dias[v.dia]?.bloques[pick.bi];
 const hechoEn = (bloque, id) => !pick.antes.has(id) && bloque.ej.some(e => e.id === id);
 function pintarPick() {
@@ -523,8 +523,8 @@ A.pickTocar = x => {
   }, true);
   pintarPick();
 };
-// Pide el id a la clínica: si mientras se ha cerrado el panel (otro diálogo u otro panel lo ha sustituido) o el
-// bloque ya no está, la ficha queda en la biblioteca sin añadirse al plan.
+// El id puede tardar (si lo da un servidor): si mientras se ha cerrado el panel (otro diálogo u otro panel lo ha
+// sustituido) o el bloque ya no está, la ficha queda en la biblioteca sin añadirse al plan.
 A.pickCrear = async x => {
   if (!bloquePick()) return pintarPick();
   const p = pick, id = await crearEnBloque(p.bi, $("pick-q").value.trim(), x);
@@ -553,9 +553,9 @@ function pintarPautasPlan(b) {
       ? html`<button class="chip" disabled>✓ ${p.t}</button>`
       : html`<button class="chip" data-a="pautaCopiar" data-id="${p.id}">+ ${p.t}</button>`)}
       <button class="chip add" data-a="pautaPropia">+ Texto propio</button></div>
-    ${pautasGuardadas().length ? html`<p class="note">Bloques de texto guardados; cada uno se puede retocar para este cliente.</p>` : ""}</div>`;
+    ${pautasGuardadas().length ? html`<p class="note">Bloques de texto guardados; ${textos.pautasRetocar}.</p>` : ""}</div>`;
 }
-// Sin número con 0 (Iris 3b).
+// Sin número con 0.
 const etiquetaPautas = b => { const n = b.pautas.filter(conTexto).length; return n ? `Pautas (${n})` : "Pautas"; };
 // Sin repintar (perdería el foco): solo el número de la pestaña «Pautas (N)».
 C.pauta = c => {
