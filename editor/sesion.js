@@ -1,13 +1,13 @@
-import { editorVacio, validarEditor, nuevaFicha, migrarEditor } from "./clientes.js?v=0.6.1";
-import { plural } from "../libre/comun/texto.js?v=0.9.2";
-import { html } from "../libre/comun/html.js?v=0.9.2";
-import { esBase } from "../libre/nucleo/biblioteca.js?v=0.9.2";
-import { tiene } from "../libre/nucleo/formato.js?v=0.9.2";
-import { SUPABASE_URL, SUPABASE_CLAVE } from "./config.js?v=0.6.1";
-import { clave, filasCambiadas, aplicarFilas, encolar, quitarSubidas, porSubir, huerfanas, repartir, marcaLeida, desde, colaSinDatos, colaConDatos } from "./nube.js?v=0.6.1";
-import { clinicaDe, nombresDe, traer, subir, reservarFichas } from "./red.js?v=0.6.1";
-import { $, raiz, capa, dlg, nombreFicha, pintar, aviso, abrirDialogo, cerrarDialogo, A } from "../libre/editor/armazon.js?v=0.9.2";
-import { v, bib } from "../libre/editor/estado.js?v=0.9.2";
+import { editorVacio, validarEditor, nuevaFicha, migrarEditor } from "./clientes.js?v=0.6.2";
+import { plural } from "../libre/comun/texto.js?v=0.9.3";
+import { html } from "../libre/comun/html.js?v=0.9.3";
+import { esBase } from "../libre/nucleo/biblioteca.js?v=0.9.3";
+import { tiene } from "../libre/nucleo/formato.js?v=0.9.3";
+import { SUPABASE_URL, SUPABASE_CLAVE } from "./config.js?v=0.6.2";
+import { clave, filasCambiadas, aplicarFilas, encolar, quitarSubidas, porSubir, huerfanas, repartir, marcaLeida, desde, colaSinDatos, colaConDatos } from "./nube.js?v=0.6.2";
+import { clinicaDe, nombresDe, traer, subir, reservarFichas } from "./red.js?v=0.6.2";
+import { $, raiz, capa, dlg, nombreFicha, pintar, aviso, abrirDialogo, cerrarDialogo, A } from "../libre/editor/armazon.js?v=0.9.3";
+import { v, bib } from "../libre/editor/estado.js?v=0.9.3";
 
 // Lo que el editor guardaba en este navegador antes de las cuentas: ya solo se lee para subirlo a la clínica.
 export const CLAVE = "plan-entreno-editor";

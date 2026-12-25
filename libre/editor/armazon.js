@@ -1,8 +1,8 @@
 // Armazón del editor: lo que comparten las pantallas del PC y del móvil y no depende de dónde se guardan los datos
 // (eso está en estado.js). Solo importa de comun/ y nucleo/.
-import { largo } from "../comun/texto.js?v=0.9.2";
-import { html, pon } from "../comun/html.js?v=0.9.2";
-import { isoDe, deIso, formatear } from "../comun/fechas.js?v=0.9.2";
+import { largo } from "../comun/texto.js?v=0.9.3";
+import { html, pon } from "../comun/html.js?v=0.9.3";
+import { isoDe, deIso, formatear } from "../comun/fechas.js?v=0.9.3";
 
 export const $ = id => document.getElementById(id);
 export const raiz = $("ed"), capa = $("capa"), dlg = capa.querySelector(".dlg");

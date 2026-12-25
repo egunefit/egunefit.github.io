@@ -1,14 +1,14 @@
 // ---------- Generar ----------
 // El plan del borrador, su enlace (corto si el almacén sabe hacerlo: almacen.corto) y la vista previa. «Volver a
 // editar» (data-a="volverEditar") lo define quien monta el editor.
-import { ErrorPlan } from "../nucleo/formato.js?v=0.9.2";
-import { generarPlan } from "../nucleo/edicion.js?v=0.9.2";
-import { aEnlace } from "../nucleo/enlace.js?v=0.9.2";
-import { exportarPlan } from "../nucleo/archivo.js?v=0.9.2";
-import { slug, coma } from "../comun/texto.js?v=0.9.2";
-import { html } from "../comun/html.js?v=0.9.2";
-import { hoy, fecha, pintar, aviso, abrirDialogo, A, descargar } from "./armazon.js?v=0.9.2";
-import { v, almacen, bib, borrador, textos } from "./estado.js?v=0.9.2";
+import { ErrorPlan } from "../nucleo/formato.js?v=0.9.3";
+import { generarPlan } from "../nucleo/edicion.js?v=0.9.3";
+import { aEnlace } from "../nucleo/enlace.js?v=0.9.3";
+import { exportarPlan } from "../nucleo/archivo.js?v=0.9.3";
+import { slug, coma } from "../comun/texto.js?v=0.9.3";
+import { html } from "../comun/html.js?v=0.9.3";
+import { hoy, fecha, pintar, aviso, abrirDialogo, A, descargar } from "./armazon.js?v=0.9.3";
+import { v, almacen, bib, borrador, textos } from "./estado.js?v=0.9.3";
 
 export const MAX_ENLACE =7 * 1024;   // lo que cabe con holgura en WhatsApp y correo
 // La app de entrenar se publica junto al editor, en carpetas hermanas: así se instalan por separado en el mismo

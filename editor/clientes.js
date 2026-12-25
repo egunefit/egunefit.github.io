@@ -1,12 +1,12 @@
 // Datos del editor de la fisio (Pro): su formato, clientes y borradores. Sin pantallas: lo usan el editor, la nube,
 // supabase/ y los tests.
 import { ErrorPlan, REGISTROS, futura, migrar, esObjeto, tiene, validarPlan, exigirIds, idsDeFichas, idsDePlan, exigirTipos,
-  tiposDePlanGuardado, tiposDeBorrador, tiposDeFichas } from "../libre/nucleo/formato.js?v=0.9.2";
-import { APP, leerArchivo, fechaDe } from "../libre/nucleo/archivo.js?v=0.9.2";
-import { zonaDe, esZona, esBase } from "../libre/nucleo/biblioteca.js?v=0.9.2";
-import { cambiarNombre, revisarDesde } from "../libre/nucleo/edicion.js?v=0.9.2";
-import { normal } from "../libre/comun/texto.js?v=0.9.2";
-import { esFecha } from "../libre/comun/fechas.js?v=0.9.2";
+  tiposDePlanGuardado, tiposDeBorrador, tiposDeFichas } from "../libre/nucleo/formato.js?v=0.9.3";
+import { APP, leerArchivo, fechaDe } from "../libre/nucleo/archivo.js?v=0.9.3";
+import { zonaDe, esZona, esBase } from "../libre/nucleo/biblioteca.js?v=0.9.3";
+import { cambiarNombre, revisarDesde } from "../libre/nucleo/edicion.js?v=0.9.3";
+import { normal } from "../libre/comun/texto.js?v=0.9.3";
+import { esFecha } from "../libre/comun/fechas.js?v=0.9.3";
 
 /* Estado del editor (localStorage "plan-entreno-editor", decisiones de Basti, 2026-11-19)
    { v: 1, sig,                                   // siguiente número de ejercicio: ids e1, e2… nunca reutilizados

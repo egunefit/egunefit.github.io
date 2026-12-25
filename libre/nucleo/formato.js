@@ -1,7 +1,7 @@
 // Formato del plan y del estado de la app: versiones, migración y validación de lo que entra (enlace, archivo,
 // copia, almacenamiento). Sin pantallas: funciona igual en el navegador y en Node.
-import { deBase } from "./biblioteca.js?v=0.9.2";
-import { esFecha } from "../comun/fechas.js?v=0.9.2";
+import { deBase } from "./biblioteca.js?v=0.9.3";
+import { esFecha } from "../comun/fechas.js?v=0.9.3";
 
 // Topes del editor: que el enlace no crezca sin control.
 // ejercicios: por día; pautas: por plan; pauta: caracteres de su texto. Con todo lleno, el enlace cifrado cabe con un 13 %

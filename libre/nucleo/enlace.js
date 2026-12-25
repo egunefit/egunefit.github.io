@@ -1,7 +1,7 @@
 // Enlace del plan: deflate (zlib, con suma de comprobación) + base64url, detrás del #. Sin pantallas: funciona igual
 // en el navegador y en Node (CompressionStream, Response y btoa son globales en ambos).
-import { ErrorPlan, migrarPlan, completarBase, validarPlan, esObjeto, exigirIds, idsDePlan, exigirTipos, tiposDePlan } from "./formato.js?v=0.9.2";
-import { deBase } from "./biblioteca.js?v=0.9.2";
+import { ErrorPlan, migrarPlan, completarBase, validarPlan, esObjeto, exigirIds, idsDePlan, exigirTipos, tiposDePlan } from "./formato.js?v=0.9.3";
+import { deBase } from "./biblioteca.js?v=0.9.3";
 
 const PREFIJO = "p1.";   // versión del formato del enlace
 

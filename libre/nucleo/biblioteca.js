@@ -4,7 +4,7 @@
 // reutiliza; una entrada nueva toma el siguiente número (hoy, b115). zona: índice en ZONAS (por zona, no por patrón de
 // movimiento, que es jerga para quien entrena); reg: "srp" (series × reps + peso), "t" (tiempo) o "chk" (casilla);
 // sin: sinónimos para buscar. Dentro de cada zona, C4 las enseña en el orden de esta lista.
-import { normal } from "../comun/texto.js?v=0.9.2";
+import { normal } from "../comun/texto.js?v=0.9.3";
 
 export const ZONAS = ["Pecho", "Espalda", "Hombros", "Brazos", "Piernas", "Glúteos e isquios", "Core", "Cardio", "Movilidad"];
 // Grupo de los propios sin zona: en las listas, en el desplegable y en el Excel.

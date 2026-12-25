@@ -1,14 +1,14 @@
-import { clientesDePro, pasarClientes } from "./clientes.js?v=0.6.1";
-import { unir, plural } from "../libre/comun/texto.js?v=0.9.2";
-import { html } from "../libre/comun/html.js?v=0.9.2";
-import { formatear, fechaTs } from "../libre/comun/fechas.js?v=0.9.2";
-import { nombresDeMiembros, miembros, codigos, invitar, anular, quitar, hacerAdmin, eliminarMiCuenta } from "./red.js?v=0.6.1";
-import { $, aviso, abrirDialogo, cerrarDialogo, A } from "../libre/editor/armazon.js?v=0.9.2";
-import { v } from "../libre/editor/estado.js?v=0.9.2";
+import { clientesDePro, pasarClientes } from "./clientes.js?v=0.6.2";
+import { unir, plural } from "../libre/comun/texto.js?v=0.9.3";
+import { html } from "../libre/comun/html.js?v=0.9.3";
+import { formatear, fechaTs } from "../libre/comun/fechas.js?v=0.9.3";
+import { nombresDeMiembros, miembros, codigos, invitar, anular, quitar, hacerAdmin, eliminarMiCuenta } from "./red.js?v=0.6.2";
+import { $, aviso, abrirDialogo, cerrarDialogo, A } from "../libre/editor/armazon.js?v=0.9.3";
+import { v } from "../libre/editor/estado.js?v=0.9.3";
 import { ed, ejerciciosPropios, guardar, leerLocal, mostrarAcceso, nube, olvidarNube, repintar, resumenEditor, sb,
-  sincronizacion, sincronizar } from "./sesion.js?v=0.6.1";
-import { errorDeRed, ponerError } from "./entrar.js?v=0.6.1";
-import { clientesConocidos } from "./planes.js?v=0.6.1";
+  sincronizacion, sincronizar } from "./sesion.js?v=0.6.2";
+import { errorDeRed, ponerError } from "./entrar.js?v=0.6.2";
+import { clientesConocidos } from "./planes.js?v=0.6.2";
 
 // ---------- Clínica ----------
 // Compañeras y, para la admin, códigos de invitación y quitar a alguien. v.clin: { miembros, codigos } o { error };

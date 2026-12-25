@@ -1,13 +1,14 @@
 // Biblioteca del editor en el PC: lista, filtros por zona y ficha de cada ejercicio. Lee y guarda por el almacén
 // (estado.js).
-import { TOPES, DESCANSO } from "../nucleo/formato.js?v=0.9.2";
-import { ZONAS, SIN_ZONA, REG_DE_ZONA, deBase, REG_HOJA, MAX_REPS, MAX_VIDEO } from "../nucleo/biblioteca.js?v=0.9.2";
-import { idYouTube } from "../nucleo/edicion.js?v=0.9.2";
-import { normal, plural } from "../comun/texto.js?v=0.9.2";
-import { html, pon } from "../comun/html.js?v=0.9.2";
+import { TOPES, DESCANSO } from "../nucleo/formato.js?v=0.9.3";
+import { ZONAS, SIN_ZONA, REG_DE_ZONA, deBase, REG_HOJA, MAX_REPS, MAX_VIDEO } from "../nucleo/biblioteca.js?v=0.9.3";
+import { idYouTube } from "../nucleo/edicion.js?v=0.9.3";
+import { tiempoDe } from "../nucleo/estado.js?v=0.9.3";
+import { normal, plural } from "../comun/texto.js?v=0.9.3";
+import { html, pon } from "../comun/html.js?v=0.9.3";
 import { $, entero, porNombre, nombreFicha, pintar, aviso, abrirDialogo, cerrarDialogo, contador, actualizarContador, A,
-  C } from "./armazon.js?v=0.9.2";
-import { v, almacen, bib, textos } from "./estado.js?v=0.9.2";
+  C } from "./armazon.js?v=0.9.3";
+import { v, almacen, bib, textos } from "./estado.js?v=0.9.3";
 
 // ---------- Biblioteca ----------
 
@@ -133,10 +134,10 @@ export function formFicha(id) {
       <div class="f"><span class="lbl">Por defecto al añadirlo a un plan</span><div class="g3">
         <div class="f"><label for="f-ds">Series</label><input class="inp" id="f-ds" type="number" min="1" max="${TOPES.series}" data-c="fdef" data-k="series" value="${def.series ?? ""}" placeholder="${f.reg === "srp" ? 3 : ""}"></div>
         ${f.reg === "t"
-          ? html`<div class="f"><label for="f-dd">Duración</label><input class="inp" id="f-dd" data-c="fdef" data-k="desc" maxlength="${MAX_REPS}" value="${def.desc}" placeholder="8 min"></div>`
+          ? html`<div class="f"><label for="f-dd">Duración</label><input class="inp" id="f-dd" data-c="fdef" data-k="desc" maxlength="${MAX_REPS}" value="${def.desc}" placeholder="8 min" aria-describedby="f-dd-avisa"></div>`
           : html`<div class="f"><label for="f-dr">Reps</label><input class="inp" id="f-dr" data-c="fdef" data-k="reps" maxlength="${MAX_REPS}" value="${def.reps}" placeholder="${f.reg === "srp" ? 10 : ""}"></div>`}
         <div class="f"><label for="f-des">Descanso (s)</label><input class="inp" id="f-des" type="number" min="0" step="5" data-c="fdef" data-k="des" value="${def.des ?? ""}" placeholder="${DESCANSO}"></div>
-      </div></div>
+      </div>${f.reg === "t" ? cajaDuracion("f-dd", def.desc) : ""}</div>
       ${b ? html`<p class="note">Ejercicio de base. Se guarda solo; lo que dejes vacío sigue como en la base. Los cambios ${textos.cambiosFicha}.</p>
       ${v.fichaDia ? "" : html`<div class="btns">${f.oculta ? html`<button class="btn" data-a="fichaMostrar" data-id="${id}">Volver a mostrar</button>`
         : html`<button class="btn alt" data-a="fichaOcultar">Ocultar de la biblioteca</button>`}</div>`}`
@@ -195,7 +196,27 @@ A.faltQuitar = b => {
   const alt = bib()[v.sel].alt.filter(a => a !== b.dataset.v);
   cambiarFicha({ alt: alt.length ? alt : undefined }, true);
 };
+// Aviso de «Duración» si la app no va a encontrar el tiempo (y no pondrá temporizador). No es un error: se guarda y se
+// genera igual. Va en una caja con el id del campo y «-avisa», también en el día (plan.js y movil.js).
+const SIN_UNIDAD = /^\d+(?:[.,]\d+)?(?:\s*(?:-|–|a)\s*\d+(?:[.,]\d+)?)?$/;   // un número o un rango
+export function avisoDuracion(desc) {
+  const x = (desc ?? "").trim();
+  if (!x || tiempoDe(x)) return "";
+  if (!SIN_UNIDAD.test(x)) return html`<p>La app no encuentra el tiempo y no pondrá temporizador. Escríbelo como «10 min» o «30 s».</p>`;
+  return html`<p>¿Minutos o segundos? Sin eso, la app no pone temporizador.</p>
+    <div class="chips">${["min", "s"].map(u => html`<button class="chip" data-a="conUnidad" data-v="${x} ${u}">${x} ${u}</button>`)}</div>`;
+}
+export const cajaDuracion = (id, desc) => html`<div class="avisa" id="${id}-avisa" aria-live="polite">${avisoDuracion(desc)}</div>`;
+export const avisarDuracion = c => pon($(`${c.id}-avisa`), avisoDuracion(c.value));
+// Como si se hubiera escrito: lo guarda el campo, sea cual sea.
+A.conUnidad = b => {
+  const c = $(b.closest(".avisa").id.replace("-avisa", ""));
+  c.value = b.dataset.v;
+  c.dispatchEvent(new Event("input", { bubbles: true }));
+  c.focus();
+};
 C.fdef = c => {
+  if (c.dataset.k === "desc") avisarDuracion(c);
   const k = c.dataset.k, def = { ...bib()[v.sel].def };
   const valor = c.type === "number" ? entero(c) : c.value.trim() || undefined;
   if (valor === undefined) delete def[k]; else def[k] = valor;

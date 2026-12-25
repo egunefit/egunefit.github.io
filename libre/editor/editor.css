@@ -94,6 +94,10 @@ textarea.inp{min-height:76px;font-size:14px;resize:vertical}
 .chip[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
 .chip.add{border-style:dashed;border-color:var(--mute);color:var(--mute)}
 .chip .x{margin-left:6px;font-weight:700}
+/* Aviso de la duración sin tiempo: no es un error, ni rojo ni aria-invalid */
+.avisa{display:grid;gap:8px;font-size:14px;border-left:4px solid var(--hot);padding:2px 0 2px 10px;margin:4px 0}
+.avisa:empty{display:none}
+.avisa p{margin:0}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:42px;padding:0 16px;border-radius:9px;border:0;background:var(--accent);color:var(--accent-ink);font:700 17px var(--head);letter-spacing:.05em;text-transform:uppercase;white-space:nowrap}
 .btn.alt{background:transparent;color:var(--ink);border:1.5px solid var(--ctl)}
 .btn.peligro{background:transparent;color:var(--warn);border:1.5px solid var(--warn)}

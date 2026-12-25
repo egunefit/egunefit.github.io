@@ -1,12 +1,12 @@
 // App de los clientes de la clínica (Go). Aquí va lo que no es abierto (nombre, logo, contacto, enlace corto en
 // Supabase con su pantalla E6 y texto de privacidad; ADR 0074); el resto está en libre/app/. El prefijo de las claves
 // lo pone index.html (data-claves).
-import { arrancar, pintar, hayPlan, volverAlPlan } from "../libre/app/app.js?v=0.9.2";
-import { deCorto, descifrar } from "./corto.js?v=0.6.1";
-import { SUPABASE_URL, SUPABASE_CLAVE } from "./config.js?v=0.6.1";
-import { html } from "../libre/comun/html.js?v=0.9.2";
+import { arrancar, pintar, hayPlan, volverAlPlan } from "../libre/app/app.js?v=0.9.3";
+import { deCorto, descifrar } from "./corto.js?v=0.6.2";
+import { SUPABASE_URL, SUPABASE_CLAVE } from "./config.js?v=0.6.2";
+import { html } from "../libre/comun/html.js?v=0.9.3";
 
-const VERSION = "0.6.1";   // la de Pro y Go, con SemVer: npm run version X. La de libre/ es otra (ADR 0107)
+const VERSION = "0.6.2";   // la de Pro y Go, con SemVer: npm run version X. La de libre/ es otra (ADR 0107)
 
 // Logo de las pantallas de llegada: el símbolo de Go con su propio fondo, que no cambia con el tema (el --accent de
 // .logo, sí). De Iris, 008-pwa-entreno/logo/v02-go-g/simbolo.svg.

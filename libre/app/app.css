@@ -79,6 +79,17 @@ a.mbtn{text-decoration:none}
 .steps{display:grid;gap:10px;counter-reset:s}
 .steps div{display:flex;gap:10px;align-items:flex-start;font-size:15px}
 .steps div::before{counter-increment:s;content:counter(s);flex:none;width:28px;height:28px;border-radius:50%;background:var(--ink);color:var(--bg);display:grid;place-items:center;font:700 16px var(--head)}
+/* Pasos de instalar en iPhone (C2), con dibujos de Safari */
+.steps.ios{gap:14px}
+.steps.ios div>span{flex:1;min-width:0;padding-top:2px}
+.steps.ios svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.steps.ios .en{width:19px;height:19px;vertical-align:-4px}
+.dib{display:flex;align-items:center;margin-top:8px;height:44px;font:400 14px system-ui,sans-serif;pointer-events:none;user-select:none;-webkit-user-select:none}
+.dib i{font-style:normal}
+.dib .fila{flex:1;background:var(--card);border:1px solid var(--line);height:40px;border-radius:10px;display:flex;align-items:center;padding:0 12px;gap:10px;color:var(--ink);justify-content:space-between}
+.dib .int{width:44px;height:26px;border-radius:13px;background:var(--ok);padding:2px;flex:none}
+.dib .int::after{content:"";display:block;width:22px;height:22px;border-radius:50%;background:#fff;margin-left:18px}
+.note.ya{display:grid;justify-items:center;text-align:center}
 .ico{display:inline-grid;place-items:center;width:22px;height:22px;border:1.5px solid currentColor;border-radius:5px;font-size:13px;vertical-align:0}
 .row{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:15px}
 .row b{text-align:right}

@@ -1,6 +1,6 @@
 // Textos de Pro en las pantallas que comparte con Libre: los mismos nombres que en libre/editor/estado.js, donde están
 // los de Libre (ADR 0087; test/textos.test.js falla si falta o sobra uno). Se aplican al importarlo (editor.js).
-import { textos } from "../libre/editor/estado.js?v=0.9.2";
+import { textos } from "../libre/editor/estado.js?v=0.9.3";
 
 export const textosPro = {
   titulo: cli => `Plan de ${cli || "cliente nuevo"}`,

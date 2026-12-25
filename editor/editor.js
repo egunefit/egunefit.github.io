@@ -2,25 +2,25 @@
 // el almacén. Lo demás de Pro, de abajo arriba (cada módulo solo importa de los anteriores): sesion.js (ed, nube y
 // sincronizar), pant-excel.js, copia.js, entrar.js, planes.js (Mis planes) y equipo.js. La lógica sin pantallas, en
 // web/libre/nucleo/ y clientes.js.
-import { ultimoPlan, guardarGenerado, paraGenerar } from "./clientes.js?v=0.6.1";
-import { html, pon } from "../libre/comun/html.js?v=0.9.2";
-import { conBase, ponerFicha } from "../libre/nucleo/biblioteca.js?v=0.9.2";
-import { $, raiz, MOVIL, hoy, ponerPintor, pintar, cerrarDialogo, A } from "../libre/editor/armazon.js?v=0.9.2";
-import { v, ponerAlmacen, borrador } from "../libre/editor/estado.js?v=0.9.2";
-import { pantBiblioteca, filtrarLista } from "../libre/editor/biblioteca.js?v=0.9.2";
-import { pantPlan } from "../libre/editor/plan.js?v=0.9.2";
-import { pantGenerar } from "../libre/editor/generar.js?v=0.9.2";
-import { pintarMovil, iniciarMovil } from "../libre/editor/movil.js?v=0.9.2";
+import { ultimoPlan, guardarGenerado, paraGenerar } from "./clientes.js?v=0.6.2";
+import { html, pon } from "../libre/comun/html.js?v=0.9.3";
+import { conBase, ponerFicha } from "../libre/nucleo/biblioteca.js?v=0.9.3";
+import { $, raiz, MOVIL, hoy, ponerPintor, pintar, cerrarDialogo, A } from "../libre/editor/armazon.js?v=0.9.3";
+import { v, ponerAlmacen, borrador } from "../libre/editor/estado.js?v=0.9.3";
+import { pantBiblioteca, filtrarLista } from "../libre/editor/biblioteca.js?v=0.9.3";
+import { pantPlan } from "../libre/editor/plan.js?v=0.9.3";
+import { pantGenerar } from "../libre/editor/generar.js?v=0.9.3";
+import { pintarMovil, iniciarMovil } from "../libre/editor/movil.js?v=0.9.3";
 import { abrirCopiaNube, bannerPestanas, borradorGuardado, clienteBorrado, conectar, ed, fichaNueva, guardar, nube, otrasPestanas, recuperacion,
-  textoGuardado } from "./sesion.js?v=0.6.1";
-import { BOTONES_EXCEL, pantExcel } from "./pant-excel.js?v=0.6.1";
-import { copiaVieja, textoCopia } from "./copia.js?v=0.6.1";
-import { abrirRecuperacion, pantAcceso } from "./entrar.js?v=0.6.1";
+  textoGuardado } from "./sesion.js?v=0.6.2";
+import { BOTONES_EXCEL, pantExcel } from "./pant-excel.js?v=0.6.2";
+import { copiaVieja, textoCopia } from "./copia.js?v=0.6.2";
+import { abrirRecuperacion, pantAcceso } from "./entrar.js?v=0.6.2";
 import { CLAVE_VER, borradorDe, cortoDe, cuentaPendientes, guardarBorrador, pantClienteNuevo, pantPautas,
-  pantPlanes } from "./planes.js?v=0.6.1";
-import { cargarClinica, pantClinica } from "./equipo.js?v=0.6.1";
-import { segTema } from "./apariencia.js?v=0.6.1";
-import "./textos.js?v=0.6.1";   // los de Pro, en las pantallas compartidas
+  pantPlanes } from "./planes.js?v=0.6.2";
+import { cargarClinica, pantClinica } from "./equipo.js?v=0.6.2";
+import { segTema } from "./apariencia.js?v=0.6.2";
+import "./textos.js?v=0.6.2";   // los de Pro, en las pantallas compartidas
 
 // Biblioteca completa: la base con los cambios de la clínica y las propias (conBase). Se rehace solo si cambia
 // ed.biblioteca. Para leer; lo que se guarda va a ed.biblioteca con ponerFicha.

@@ -1,6 +1,6 @@
 // Estado de la app de entrenar: llegada de un plan, registros e historial. Sin pantallas.
-import { slug, coma } from "../comun/texto.js?v=0.9.2";
-import { duracion } from "../comun/fechas.js?v=0.9.2";
+import { slug, coma } from "../comun/texto.js?v=0.9.3";
+import { duracion } from "../comun/fechas.js?v=0.9.3";
 
 /* { v: 1, plan, pesos: { [id]: kg }, cambios: { [id]: idAlternativa (fijo) },
      registros: [{ fecha, rev, id, dia?, por?, hecho?, peso?, reps?, series?, tot?, ps?, esf?, seg?, nota?, dolor? }], ultimaCopia?,

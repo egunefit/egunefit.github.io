@@ -3,16 +3,16 @@
 //   C2 instalar en iPhone · C3 entreno del día · C3b recordatorio de instalar · C4 ejercicio abierto
 //   C5 historial · C7 llega un plan nuevo · C8 ajustes
 //   E1 sin plan · E2 enlace incompleto · E3 llega un plan anterior · E4 archivo que no sirve · E5 historial vacío
-import { ErrorPlan, ErrorVersion, migrarEstado, DESCANSO, TOPES, validarEstado } from "../nucleo/formato.js?v=0.9.2";
-import { deEnlace, mismoPlan } from "../nucleo/enlace.js?v=0.9.2";
-import { leerArchivo, exportarCopia, exportarTabla } from "../nucleo/archivo.js?v=0.9.2";
+import { ErrorPlan, ErrorVersion, migrarEstado, DESCANSO, TOPES, validarEstado } from "../nucleo/formato.js?v=0.9.3";
+import { deEnlace, mismoPlan } from "../nucleo/enlace.js?v=0.9.3";
+import { leerArchivo, exportarCopia, exportarTabla } from "../nucleo/archivo.js?v=0.9.3";
 import { comparar, diferencias, aplicarPlan, volverAPlan, estadoVacio, registrar, idPropio, cuenta, recientes, registroDe, fichaDe,
-  actualDe, seriesDe, cambiaSeries, segDe, repsDe, rellenoDe, estaHecho, diaQueToca, textoSesion } from "../nucleo/estado.js?v=0.9.2";
-import { idYouTube, urlVideo } from "../nucleo/edicion.js?v=0.9.2";
-import { ZONAS, BIBLIOTECA, buscarEjercicio, sinonimoDe, zonaDe, entradaDe, palabras } from "../nucleo/biblioteca.js?v=0.9.2";
-import { normal, unir, plural, coma } from "../comun/texto.js?v=0.9.2";
-import { isoDe, deIso, esFecha, formatear, minSeg, duracion } from "../comun/fechas.js?v=0.9.2";
-import { esc, html, pon } from "../comun/html.js?v=0.9.2";
+  actualDe, seriesDe, cambiaSeries, segDe, repsDe, rellenoDe, estaHecho, diaQueToca, textoSesion } from "../nucleo/estado.js?v=0.9.3";
+import { idYouTube, urlVideo } from "../nucleo/edicion.js?v=0.9.3";
+import { ZONAS, BIBLIOTECA, buscarEjercicio, sinonimoDe, zonaDe, entradaDe, palabras } from "../nucleo/biblioteca.js?v=0.9.3";
+import { normal, unir, plural, coma } from "../comun/texto.js?v=0.9.3";
+import { isoDe, deIso, esFecha, formatear, minSeg, duracion } from "../comun/fechas.js?v=0.9.3";
+import { esc, html, pon } from "../comun/html.js?v=0.9.3";
 
 // Lo propio de cada app (su rama; en Libre, libre.js), que llega por arrancar (ADR 0074). Su HTML llega marcado
 // (html`…` de comun/html.js). nombre: el del icono; sw: ruta de su service worker desde la página;
@@ -72,7 +72,7 @@ const leerAjustes = () => {
 let ajustes = leerAjustes();
 const ponerAjuste = (k, v) => { ajustes = { ...ajustes, [k]: v }; try { if (!vista) localStorage.setItem(AJUSTES, JSON.stringify(ajustes)); } catch { /* vale hasta cerrar */ } };
 const ponerTema = t => globalThis.aplicarTema?.(t);
-const VERSION = "0.9.2";   // SemVer: cambiarla al publicar
+const VERSION = "0.9.3";   // SemVer: cambiarla al publicar
 // Rueda de Ajustes: forma de Lucide «settings» (ISC), 24 px en un toque de 44.
 const RUEDA = html`<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
   <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/>
@@ -428,10 +428,21 @@ const franjaCopia = () => avisarCopia
       <button class="x" data-a="cerrarCopia" aria-label="Cerrar">✕</button></div>`
   : "";
 
-// Pasos de C2; abrir: qué hacer en el último, tras «Abre la app desde el icono».
-const pasosIphone = abrir => html`<div class="steps">
-      <div><span>Toca <span class="ico" aria-hidden="true">⬆</span> <b>Compartir</b>. Si no lo ves, está en el menú de la barra de direcciones (⋯ o ≡).</span></div>
-      <div><span>Elige <b>Añadir a pantalla de inicio</b>.</span></div>
+// Dibujos de los pasos de C2: los iconos de Safari. nombre: el que lee VoiceOver, si el texto de al lado no lo dice.
+const icono = (trazo, clase = "", nombre = "") =>
+  html`<svg class="${clase}" viewBox="0 0 24 24" ${nombre ? html`role="img" aria-label="${nombre}"` : html`aria-hidden="true"`}>${trazo}</svg>`;
+const MENU = html`<rect x="4" y="4" width="16" height="10" rx="2.5"/><path d="M4 17.5h16M4 21h10"/>`;
+const COMPARTIR = html`<path d="M8.5 9H7a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2h-1.5M12 15V3M8.5 6.2 12 2.8l3.5 3.4"/>`;
+const MAS = html`<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M12 8.5v7M8.5 12h7"/>`;
+
+// Pasos de C2; abrir: qué hacer en el último, tras «Abre la app desde el icono». Los dibujos (.dib) no son botones y van ocultos: repiten el texto.
+// El sitio de Compartir cambia con la versión y los ajustes de Safari: el paso 1 los nombra todos (ADR 0046).
+const pasosIphone = abrir => html`<div class="steps ios">
+      <div><span>En Safari, toca ${icono(COMPARTIR, "en")} <b>Compartir</b>. Si no está a la vista, búscalo en los botones junto a la dirección: ⋯ o ${icono(MENU, "en", "el menú de la página")}.</span></div>
+      <div><span>Elige <b>Añadir a pantalla de inicio</b>. Si no aparece, baja o toca <b>Ver más</b>.
+        <span class="dib" aria-hidden="true"><i class="fila">Añadir a pantalla de inicio ${icono(MAS)}</i></span></span></div>
+      <div><span>Deja activado <b>Abrir como app web</b> y toca <b>Añadir</b>.
+        <span class="dib" aria-hidden="true"><i class="fila">Abrir como app web <i class="int"></i></i></span></span></div>
       <div><span>Abre <b>${rama.nombre}</b> desde el icono${abrir}.</span></div>
     </div>`;
 
@@ -455,7 +466,7 @@ function pantallaInstalar(plan) {
     ${pasosIphone(". Tu plan ya estará dentro")}
     <button class="mbtn alt" data-a="seguir">Seguir en Safari</button>
     <p class="note c">Funciona, pero tu historial puede borrarse.</p>
-    <p class="note c">¿Ya la tienes instalada? <button class="lnk" data-a="copiar">Copia este enlace</button> y pégalo dentro de la app.</p>
+    <div class="note ya">¿Ya la tienes instalada? Pega dentro el enlace de tu plan.<button class="lnk" data-a="copiar">Copiar enlace</button></div>
   </div>`, {
     seguir: () => { rama.enSafari?.seguir(); llega(plan, false); },
     copiar: () => navigator.clipboard.writeText(location.href).then(

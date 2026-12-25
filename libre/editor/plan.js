@@ -1,17 +1,17 @@
 // El plan en el PC: días, bloques, ejercicios, panel de añadir y pautas del plan. Lee y guarda el
 // borrador por el almacén (estado.js). «Descartar los cambios» (data-a="descartar") lo define quien monta el editor.
-import { TOPES, DESCANSO } from "../nucleo/formato.js?v=0.9.2";
-import { REG_DE_ZONA, zonaDe, porSinonimo, entradaDe as entradaBase } from "../nucleo/biblioteca.js?v=0.9.2";
+import { TOPES, DESCANSO } from "../nucleo/formato.js?v=0.9.3";
+import { REG_DE_ZONA, zonaDe, porSinonimo, entradaDe as entradaBase } from "../nucleo/biblioteca.js?v=0.9.3";
 import { nuevoId, fijarPeso, moverEjercicio, pasoEjercicio, alternativas, urlVideo, conTexto,
-  cambiarNombre } from "../nucleo/edicion.js?v=0.9.2";
-import { normal } from "../comun/texto.js?v=0.9.2";
-import { html, pon } from "../comun/html.js?v=0.9.2";
-import { enSemanas } from "../comun/fechas.js?v=0.9.2";
+  cambiarNombre } from "../nucleo/edicion.js?v=0.9.3";
+import { normal } from "../comun/texto.js?v=0.9.3";
+import { html, pon } from "../comun/html.js?v=0.9.3";
+import { enSemanas } from "../comun/fechas.js?v=0.9.3";
 import { $, tactil, hoy, fecha, entero, nombreFicha, pintar, aviso, abrirDialogo, cerrarDialogo, contador,
-  actualizarContador, A, C, capa, dlg } from "./armazon.js?v=0.9.2";
-import { v, almacen, bib, borrador, pautasGuardadas, textos } from "./estado.js?v=0.9.2";
+  actualizarContador, A, C, capa, dlg } from "./armazon.js?v=0.9.3";
+import { v, almacen, bib, borrador, pautasGuardadas, textos } from "./estado.js?v=0.9.3";
 import { seVe, formFicha, coincide, nombreZona, claveZona, ocultar, fichasVivas, fichasOcultas, miniatura,
-  chipsZona } from "./biblioteca.js?v=0.9.2";
+  chipsZona, cajaDuracion, avisarDuracion } from "./biblioteca.js?v=0.9.3";
 
 // Bloques con los que empieza un día nuevo.
 const BLOQUES = [{ n: "Movilidad" }, { n: "Cardio", elegir: true }, { n: "Fuerza" }, { n: "Core" }];
@@ -193,7 +193,7 @@ function filaEjercicio(b, e, bi, j, fija, cols) {
   const vacio = html`placeholder="—"`;
   const campo = {
     series: () => celda(e, "series", bi, j, html`type="number" min="1" max="${TOPES.series}" ${vacio}`, `Series de ${nm}`),
-    desc: () => celda(e, "desc", bi, j, vacio, `Duración de ${nm}`),
+    desc: () => celda(e, "desc", bi, j, html`id="d-${bi}-${j}" aria-describedby="d-${bi}-${j}-avisa" ${vacio}`, `Duración de ${nm}`),
     reps: () => celda(e, "reps", bi, j, vacio, `Reps de ${nm}`),
     peso: () => html`<input class="inp c" type="number" min="0" step="0.5" data-c="peso" data-id="${e.id}" value="${b.pesos[e.id]?.kg ?? ""}" ${vacio} aria-label="Peso inicial de ${nm} (kg)">`,
     des: () => celda(e, "des", bi, j, html`type="number" min="0" step="5" ${vacio} title="Vacío: ${DESCANSO} s"`, `Descanso de ${nm} (s)`),
@@ -204,6 +204,7 @@ function filaEjercicio(b, e, bi, j, fija, cols) {
     <td class="nm">${seVe(bib()[e.id]) ? html`<button class="lnk ej" data-a="fichaDia" data-id="${e.id}" title="Ver la ficha">${nm}</button>` : html`<b>${nm}</b>`} ${marcaCambio(b, e, v.dia)}${url ? html` <a class="vid" href="${url}" target="_blank" rel="noopener" title="Ver el vídeo" aria-label="Vídeo de ${nm}">▶</a>` : ""}${f.oculta ? html` <small class="warn">oculto en la biblioteca</small>` : f.archivada && !f.base ? html` <small class="warn">borrado de la biblioteca</small>` : ""}
       ${alt.length ? html`<small>alternativa: ${alt.map(a => nombreFicha(bib()[a])).join(", ")}</small>` : ""}
       ${(almacen.historial?.(e) ?? []).map(s => html`<small class="hist">${s}</small>`)}
+      ${f.reg === "t" ? cajaDuracion(`d-${bi}-${j}`, e.desc) : ""}
       <input class="inp" data-c="notaGen" data-id="${e.id}" value="${b.notas?.[e.id]}" placeholder="Nota para todos los días (opcional)" aria-label="Nota de ${nm} para todos los días">
       ${celda(e, "nota", bi, j, html`placeholder="Nota solo de este día (opcional)"`, `Nota de ${nm} solo de este día`, "inp")}</td>
     ${cols.map(([k, , , r]) => html`<td>${r.includes(f.reg) ? campo[k]() : no}</td>`)}
@@ -212,11 +213,14 @@ function filaEjercicio(b, e, bi, j, fija, cols) {
 }
 
 const ENTEROS = ["series", "des", "esf"];
-C.ej = c => editar(b => {
-  const e = bloquesDelDia(b)[c.dataset.b].ej[c.dataset.j], k = c.dataset.k;
-  const valor = ENTEROS.includes(k) ? entero(c) : c.value.trim() || undefined;
-  if (valor === undefined) delete e[k]; else e[k] = valor;
-});
+C.ej = c => {
+  if (c.dataset.k === "desc") avisarDuracion(c);
+  editar(b => {
+    const e = bloquesDelDia(b)[c.dataset.b].ej[c.dataset.j], k = c.dataset.k;
+    const valor = ENTEROS.includes(k) ? entero(c) : c.value.trim() || undefined;
+    if (valor === undefined) delete e[k]; else e[k] = valor;
+  });
+};
 // Nota general del ejercicio (borrador.notas, la misma en todos los días): a quien entrena le llega junto a la del día.
 C.notaGen = c => editar(b => {
   const notas = { ...b.notas };

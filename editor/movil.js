@@ -1,22 +1,22 @@
 // Editor en el móvil, lo de Pro: Mis planes, Nuevo plan, ⋯ del cliente, Reenviar, Pautas guardadas, Ajustes y
 // Equipo. Se suma al de libre/editor/movil.js (sus m, PANT, PADRE, SECCIONES, acc, cam y extra); lo carga inicio.js.
-import { TOPES } from "../libre/nucleo/formato.js?v=0.9.2";
-import { nuevoId, nombreCompleto, nombreDe } from "../libre/nucleo/edicion.js?v=0.9.2";
-import { normal, largo } from "../libre/comun/texto.js?v=0.9.2";
-import { html, pon } from "../libre/comun/html.js?v=0.9.2";
-import { enSemanas, fechaTs } from "../libre/comun/fechas.js?v=0.9.2";
-import { borradorGuardado, ed, nube } from "./sesion.js?v=0.6.1";
-import { textoCopia } from "./copia.js?v=0.6.1";
+import { TOPES } from "../libre/nucleo/formato.js?v=0.9.3";
+import { nuevoId, nombreCompleto, nombreDe } from "../libre/nucleo/edicion.js?v=0.9.3";
+import { normal, largo } from "../libre/comun/texto.js?v=0.9.3";
+import { html, pon } from "../libre/comun/html.js?v=0.9.3";
+import { enSemanas, fechaTs } from "../libre/comun/fechas.js?v=0.9.3";
+import { borradorGuardado, ed, nube } from "./sesion.js?v=0.6.2";
+import { textoCopia } from "./copia.js?v=0.6.2";
 import { segVerPro, clientesConocidos, abrirCliente, empezar, conPautas, mando, otrasPro, nombreDePro, susCosas,
-  borradorDe, clientes, corta, porApellido, porFecha, fichaDe, renombrar, ponerRevisar, pendientesMios, noSeReenvia } from "./planes.js?v=0.6.1";
-import { cargarClinica, tuCuenta, botonesMiembro } from "./equipo.js?v=0.6.1";
-import { segTema } from "./apariencia.js?v=0.6.1";
-import { $, diasDesde, aviso, abrirDialogo, cerrarDialogo, pintar, A, C, apilar } from "../libre/editor/armazon.js?v=0.9.2";
-import { v } from "../libre/editor/estado.js?v=0.9.2";
-import { SEMANAS } from "../libre/editor/plan.js?v=0.9.2";
-import { abrirVista } from "../libre/editor/generar.js?v=0.9.2";
+  borradorDe, clientes, corta, porApellido, porFecha, fichaDe, renombrar, ponerRevisar, pendientesMios, noSeReenvia } from "./planes.js?v=0.6.2";
+import { cargarClinica, tuCuenta, botonesMiembro } from "./equipo.js?v=0.6.2";
+import { segTema } from "./apariencia.js?v=0.6.2";
+import { $, diasDesde, aviso, abrirDialogo, cerrarDialogo, pintar, A, C, apilar } from "../libre/editor/armazon.js?v=0.9.3";
+import { v } from "../libre/editor/estado.js?v=0.9.3";
+import { SEMANAS } from "../libre/editor/plan.js?v=0.9.3";
+import { abrirVista } from "../libre/editor/generar.js?v=0.9.3";
 import { PANT, PADRE, SECCIONES, acc, cam, extra, m, barra, cabecera, buscable, obligatorio, hojaEnlace,
-  formPauta } from "../libre/editor/movil.js?v=0.9.2";
+  formPauta } from "../libre/editor/movil.js?v=0.9.3";
 
 // Las pantallas, la barra y los «atrás» de Pro, sobre los del móvil de libre/editor/movil.js.
 Object.assign(PANT, { planes: pantPlanes, nuevo: pantNuevo, pautas: pantPautas, ajustes: pantAjustes, equipo: pantEquipo });

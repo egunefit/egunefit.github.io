@@ -1,12 +1,12 @@
 // Archivos que se guardan y se abren: copia de la app, tabla CSV y archivo .plan. Sin pantallas.
 import { ErrorPlan, REGISTROS, futura, esObjeto, migrarPlan, migrarEstado, completarBase, validarPlan, validarEstado,
   exigirIds, idsDeFichas, idsDePlan, idsDeRegistros, idsDeEstado, exigirTipos, tiposDePlan, tiposDePlanGuardado,
-  tiposDeBorrador, tiposDeFichas, tiposDeEstado, tiposDeRegistros } from "./formato.js?v=0.9.2";
-import { esBase } from "./biblioteca.js?v=0.9.2";
-import { planParaEnviar } from "./enlace.js?v=0.9.2";
-import { cuenta } from "./estado.js?v=0.9.2";
-import { coma } from "../comun/texto.js?v=0.9.2";
-import { esFecha } from "../comun/fechas.js?v=0.9.2";
+  tiposDeBorrador, tiposDeFichas, tiposDeEstado, tiposDeRegistros } from "./formato.js?v=0.9.3";
+import { esBase } from "./biblioteca.js?v=0.9.3";
+import { planParaEnviar } from "./enlace.js?v=0.9.3";
+import { cuenta } from "./estado.js?v=0.9.3";
+import { coma } from "../comun/texto.js?v=0.9.3";
+import { esFecha } from "../comun/fechas.js?v=0.9.3";
 
 export const APP = "plan-entreno";   // marca de los archivos de EguneFit
 
